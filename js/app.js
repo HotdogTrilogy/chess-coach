@@ -8,9 +8,23 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const CDN_ENGINE = 'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-asm.js';
 const LOCAL_ENGINE = 'engine/stockfish-19-lite-single.js';
 // Use the faster engine shipped with the hosted version when it's there; otherwise the CDN one.
-async function pickEngine() {
-  try { const r = await fetch('engine/stockfish-19-lite-single.wasm', { method: 'HEAD' }); if (r.ok) return LOCAL_ENGINE; } catch (e) { /* not hosted with engine */ }
-  return CDN_ENGINE;
+async function engineCandidates() {
+  const list = [];
+  try {
+    const r = await fetch('engine/stockfish-19-lite-single.wasm', { method: 'HEAD' });
+    if (r.ok && typeof WebAssembly === 'object') list.push(LOCAL_ENGINE);
+  } catch (e) { /* not hosted with engine */ }
+  list.push(CDN_ENGINE); // plain-JavaScript engine: slower, but works where WebAssembly is blocked
+  return list;
+}
+async function startPool(size) {
+  let lastErr;
+  for (const url of await engineCandidates()) {
+    const pool = new EnginePool(url, size);
+    try { await pool.init(); console.info('Engine started:', url); return pool; }
+    catch (e) { lastErr = e; console.warn('Engine failed:', url, e); pool.terminate(); }
+  }
+  throw lastErr || new Error('No engine available');
 }
 
 const state = { platform: 'chesscom', pool: null, stop: false, report: null, user: '', games: [] };
@@ -113,9 +127,9 @@ async function runAnalysis(text, user, max, cls, fromUpload = false) {
   const movetime = parseInt($('depth').value, 10);
   const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   try {
-    if (!state.pool) { $('progText').textContent = 'Starting the engine…'; state.pool = new EnginePool(await pickEngine(), size); await state.pool.init(); }
+    if (!state.pool) { $('progText').textContent = 'Starting the engine…'; state.pool = await startPool(size); }
   } catch (e) {
-    $('progText').innerHTML = '<span class="err">The chess engine could not start in this browser.</span> Try a recent Chrome, Safari or Firefox.';
+    $('progText').innerHTML = `<span class="err">The chess engine could not start in this browser.</span> Try a recent Chrome, Safari or Firefox. <span class="small muted">(${esc(e && e.message || e)})</span>`;
     return;
   }
   const totalPos = games.reduce((s, g) => s + g.plies.length + 1, 0);

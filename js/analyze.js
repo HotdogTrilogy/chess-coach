@@ -16,6 +16,11 @@ export class Engine {
       this.worker = new Worker(url); // engine shipped next to the page (hosted version)
     }
     this.handlers = [];
+    this.failed = null;
+    this.worker.onerror = (e) => {
+      this.failed = new Error('Engine worker error: ' + (e.message || 'failed to load'));
+      for (const h of [...this.handlers]) h('__error__');
+    };
     this.worker.onmessage = (e) => {
       const line = typeof e.data === 'string' ? e.data : String(e.data);
       for (const h of [...this.handlers]) h(line);
@@ -25,7 +30,10 @@ export class Engine {
   waitFor(prefix, timeout = 30000) {
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => { off(); reject(new Error('Engine timeout')); }, timeout);
-      const h = (line) => { if (line.startsWith(prefix)) { clearTimeout(t); off(); resolve(line); } };
+      const h = (line) => {
+        if (line === '__error__') { clearTimeout(t); off(); reject(this.failed); return; }
+        if (line.startsWith(prefix)) { clearTimeout(t); off(); resolve(line); }
+      };
       const off = () => { this.handlers = this.handlers.filter((x) => x !== h); };
       this.handlers.push(h);
     });
@@ -73,12 +81,18 @@ export class Engine {
 
 export class EnginePool {
   constructor(url, size) { this.url = url; this.size = size; this.engines = []; this.free = []; this.waiters = []; }
-  async init() {
-    for (let i = 0; i < this.size; i++) {
+  async init(timeout = 20000) {
+    // Start the first engine alone so a broken engine fails fast, then the rest in parallel.
+    const start = async () => {
       const e = new Engine(this.url);
-      await e.init();
-      this.engines.push(e); this.free.push(e);
-    }
+      try {
+        await Promise.race([e.init(), new Promise((_, rej) => setTimeout(() => rej(new Error('Engine start timeout')), timeout))]);
+      } catch (err) { e.terminate(); throw err; }
+      return e;
+    };
+    const first = await start();
+    const rest = await Promise.all(Array.from({ length: this.size - 1 }, () => start().catch(() => null)));
+    for (const e of [first, ...rest]) if (e) { this.engines.push(e); this.free.push(e); }
   }
   acquire() {
     if (this.free.length) return Promise.resolve(this.free.pop());
