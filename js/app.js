@@ -1,0 +1,436 @@
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
+import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
+import { EnginePool, parseGames, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js';
+import { fetchChessCom, fetchLichess, downloadLinks } from './fetchgames.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CDN_ENGINE = 'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-asm.js';
+const LOCAL_ENGINE = 'engine/stockfish-19-lite-single.js';
+// Use the faster engine shipped with the hosted version when it's there; otherwise the CDN one.
+async function pickEngine() {
+  try { const r = await fetch('engine/stockfish-19-lite-single.wasm', { method: 'HEAD' }); if (r.ok) return LOCAL_ENGINE; } catch (e) { /* not hosted with engine */ }
+  return CDN_ENGINE;
+}
+
+const state = { platform: 'chesscom', pool: null, stop: false, report: null, user: '', games: [] };
+
+/* ---------- settings memory ---------- */
+function loadPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem('wsc-prefs') || '{}');
+    if (p.platform) setPlatform(p.platform);
+    if (p.user) $('username').value = p.user;
+    if (p.count) $('count').value = p.count;
+    if (p.cls) $('cls').value = p.cls;
+    if (p.depth) $('depth').value = p.depth;
+  } catch (e) { /* storage unavailable */ }
+}
+function savePrefs() {
+  try { localStorage.setItem('wsc-prefs', JSON.stringify({ platform: state.platform, user: $('username').value.trim(), count: $('count').value, cls: $('cls').value, depth: $('depth').value })); } catch (e) { /* ignore */ }
+}
+function setPlatform(v) {
+  state.platform = v;
+  document.querySelectorAll('#platform button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+}
+document.querySelectorAll('#platform button').forEach((b) => b.addEventListener('click', () => setPlatform(b.dataset.v)));
+
+function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
+function setErr(id, msg) { $(id).textContent = msg || ''; show(id, !!msg); }
+
+/* ---------- getting games ---------- */
+$('go').addEventListener('click', async () => {
+  const user = $('username').value.trim();
+  setErr('setupErr', '');
+  if (!user) { setErr('setupErr', 'Enter your username first.'); return; }
+  savePrefs();
+  const max = parseInt($('count').value, 10), cls = $('cls').value;
+  $('go').disabled = true; $('go').textContent = 'Fetching your games…';
+  try {
+    const text = state.platform === 'lichess'
+      ? await fetchLichess(user, max, cls, (s) => { $('go').textContent = s; })
+      : await fetchChessCom(user, max, cls, (s) => { $('go').textContent = s; });
+    await runAnalysis(text, user, max, cls);
+  } catch (e) {
+    if (e.notFound) setErr('setupErr', `Couldn't find "${user}" on ${state.platform === 'lichess' ? 'Lichess' : 'Chess.com'}. Check the spelling.`);
+    else openUpload(true);
+  } finally { $('go').disabled = false; $('go').textContent = 'Analyze my games'; }
+});
+
+$('showUpload').addEventListener('click', (e) => { e.preventDefault(); openUpload(false); });
+
+function openUpload(blocked) {
+  const user = $('username').value.trim();
+  const links = downloadLinks(state.platform, user, $('count').value, $('cls').value);
+  $('uploadWhy').textContent = blocked
+    ? "This page can't download your games by itself here, so it takes two quick steps:"
+    : 'Add a PGN file of your games:';
+  $('dlLinks').innerHTML = links.length
+    ? links.map((l) => `<a class="btn secondary" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')
+    : '<span class="muted small">Enter your username above to get download links.</span>';
+  if (state.platform === 'chesscom' && links.length) $('dlLinks').insertAdjacentHTML('beforeend', '<p class="small muted" style="flex-basis:100%">Each link has one month of games. Use one or several.</p>');
+  $('upUser').value = user;
+  show('upload'); $('upload').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+const drop = $('drop');
+['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+drop.addEventListener('drop', async (e) => { e.preventDefault(); await readFiles(e.dataTransfer.files); });
+$('file').addEventListener('change', async (e) => { await readFiles(e.target.files); });
+async function readFiles(files) {
+  const texts = [];
+  for (const f of files) texts.push(await f.text());
+  $('paste').value = texts.join('\n\n');
+}
+
+$('goUpload').addEventListener('click', async () => {
+  setErr('uploadErr', '');
+  const text = $('paste').value;
+  if (!text.trim()) { setErr('uploadErr', 'Pick a .pgn file or paste your games first.'); return; }
+  await runAnalysis(text, $('upUser').value.trim() || $('username').value.trim(), parseInt($('count').value, 10), $('cls').value, true);
+});
+
+/* ---------- analysis run ---------- */
+async function runAnalysis(text, user, max, cls, fromUpload = false) {
+  const parsed = parseGames(text, user);
+  let games = filterByClass(parsed.games, cls);
+  if (!games.length && parsed.games.length && cls !== 'all') {
+    games = parsed.games; // nothing in that time control — use everything rather than fail
+  }
+  games = games.slice(0, max);
+  if (!games.length) {
+    const msg = parsed.total
+      ? `Found ${parsed.total} games but none were played by "${user}". Check the username.`
+      : 'No games found in that text. Make sure it is a PGN file.';
+    if (fromUpload) setErr('uploadErr', msg); else setErr('setupErr', msg);
+    return;
+  }
+  state.user = parsed.user;
+  show('setup', false); show('upload', false); show('report', false); show('progress');
+  $('progress').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  state.stop = false;
+  const movetime = parseInt($('depth').value, 10);
+  const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  try {
+    if (!state.pool) { $('progText').textContent = 'Starting the engine…'; state.pool = new EnginePool(await pickEngine(), size); await state.pool.init(); }
+  } catch (e) {
+    $('progText').innerHTML = '<span class="err">The chess engine could not start in this browser.</span> Try a recent Chrome, Safari or Firefox.';
+    return;
+  }
+  const totalPos = games.reduce((s, g) => s + g.plies.length + 1, 0);
+  let done = 0; const t0 = performance.now();
+  const origAnalyse = state.pool.analyse.bind(state.pool);
+  state.pool.analyse = async (fen, mt) => { const r = await origAnalyse(fen, mt); done++; tick(); return r; };
+  function tick() {
+    const pct = Math.min(100, (done / totalPos) * 100);
+    $('progBar').style.width = pct.toFixed(1) + '%';
+    const el = (performance.now() - t0) / 1000;
+    const eta = done > 20 ? Math.max(0, (el / done) * (totalPos - done)) : null;
+    $('progText').textContent = `${done} of ${totalPos} positions checked` + (eta !== null ? ` · about ${fmtTime(eta)} left` : '');
+  }
+  $('progTitle').textContent = `Analyzing ${games.length} game${games.length > 1 ? 's' : ''} as ${state.user}…`;
+  const analysed = [];
+  for (let gi = 0; gi < games.length; gi++) {
+    if (state.stop) break;
+    const g = await analyseGame(games[gi], state.pool, movetime, () => state.stop);
+    if (g) analysed.push(g);
+  }
+  state.pool.analyse = origAnalyse;
+  show('progress', false);
+  if (!analysed.length) { show('setup'); setErr('setupErr', 'Stopped before any game finished. Try again with fewer games or Quick depth.'); return; }
+  state.games = analysed;
+  state.report = buildReport(analysed);
+  renderReport();
+}
+function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; }
+$('stop').addEventListener('click', () => { state.stop = true; $('stop').disabled = true; $('progText').textContent = 'Finishing the current game…'; setTimeout(() => { $('stop').disabled = false; }, 3000); });
+$('again').addEventListener('click', () => { show('report', false); show('setup'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
+function openTab(t) {
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  ['overview', 'weak', 'openings', 'puzzles', 'coach'].forEach((x) => show('t-' + x, x === t));
+  if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
+  $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ---------- report rendering ---------- */
+function themeLink(theme, label) {
+  return `<a class="btn secondary" href="https://lichess.org/training/${encodeURIComponent(theme)}" target="_blank" rel="noopener">${esc(label || 'Lichess puzzles')} ↗</a>`;
+}
+function weaknessTheme(w) {
+  if (w.tag === 'endgameError') {
+    const counts = {};
+    w.examples.forEach((e) => { if (e.m.endTheme) counts[e.m.endTheme] = (counts[e.m.endTheme] || 0) + 1; });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'endgame';
+  }
+  if (w.tag === 'missedMate') {
+    const n = Math.min(...w.examples.map((e) => e.m.mateIn || 9));
+    return n <= 3 ? 'mateIn' + n : 'mate';
+  }
+  return w.info.theme;
+}
+const THEME_NAMES = { pawnEndgame: 'pawn endgames', rookEndgame: 'rook endgames', queenEndgame: 'queen endgames', knightEndgame: 'knight endgames', bishopEndgame: 'bishop endgames', queenRookEndgame: 'queen & rook endgames', endgame: 'endgames', mateIn1: 'mate in 1', mateIn2: 'mate in 2', mateIn3: 'mate in 3', mate: 'checkmates', hangingPiece: 'hanging pieces', fork: 'forks', backRankMate: 'back-rank mates', defensiveMove: 'defensive moves', promotion: 'promotion', middlegame: 'middlegame tactics', quietMove: 'quiet moves', opening: 'opening tactics' };
+
+function renderReport() {
+  const r = state.report;
+  show('report');
+  renderOverview(r); renderWeak(r); renderOpenings(r); renderPuzzles(r); renderCoach(r);
+  openTab('overview');
+}
+
+function renderOverview(r) {
+  const g = r.games;
+  const pct = (x) => Math.round(x);
+  const per = (n) => (n / g).toFixed(1);
+  const phases = ['opening', 'middlegame', 'endgame'];
+  const accs = phases.map((p) => r.phase[p].avgAcc).filter((x) => x !== null);
+  const worstPhase = phases.filter((p) => r.phase[p].n >= 5).sort((a, b) => r.phase[a].avgAcc - r.phase[b].avgAcc)[0];
+  const top = r.weaknesses.filter((w) => w.tag !== 'openingSlip' || w.count >= 2).slice(0, 3);
+  let html = `<div class="card">
+    <h2>Your snapshot</h2>
+    <p class="muted small">${g} game${g > 1 ? 's' : ''} as <b>${esc(state.user)}</b></p>
+    <div class="tiles">
+      <div class="tile"><div class="v">${r.record.win}–${r.record.draw}–${r.record.loss}</div><div class="k">Won–drawn–lost</div></div>
+      <div class="tile"><div class="v">${pct(r.accuracy)}%</div><div class="k">Avg. accuracy</div></div>
+      <div class="tile"><div class="v">${per(r.counts.blunder)}</div><div class="k">Blunders / game</div></div>
+      <div class="tile"><div class="v">${per(r.counts.mistake)}</div><div class="k">Mistakes / game</div></div>
+    </div>
+  </div>
+  <div class="card"><h2>Accuracy by game phase</h2>
+    ${phases.map((p) => { const a = r.phase[p].avgAcc; if (a === null) return ''; const weak = p === worstPhase && accs.length > 1; return `<div class="bar"><span>${p[0].toUpperCase() + p.slice(1)}</span><div class="track"><div class="fill ${weak ? 'weak' : ''}" style="width:${a.toFixed(0)}%"></div></div><b>${pct(a)}%</b></div>`; }).join('')}
+    ${worstPhase && accs.length > 1 ? `<p class="small muted" style="margin-top:8px">Your ${worstPhase} is your weakest phase.${worstPhase === 'endgame' ? ' Converting won endgames is the cheapest rating you can gain.' : worstPhase === 'opening' ? ' Fixing a few early lines will pay off quickly.' : ''}</p>` : ''}
+  </div>`;
+  if (r.lowTime.of >= 4 && r.lowTime.share >= 0.3) {
+    html += `<div class="card weak-card"><h3>⏱ The clock is costing you</h3><p>${pct(r.lowTime.share * 100)}% of your mistakes came when you were low on time. Spend less time on early moves, and use increment games to build a time buffer.</p></div>`;
+  }
+  html += `<div class="card"><h2>Focus on these first</h2>`;
+  if (!top.length) html += `<p>No big recurring mistakes found in these games. Nice! Try more games or Deep analysis for a finer read.</p>`;
+  top.forEach((w, i) => {
+    const theme = weaknessTheme(w);
+    html += `<div class="card weak-card ${i === 0 ? 'top' : ''}" style="margin:10px 0">
+      <h3>${i + 1}. ${esc(w.info.label)}</h3>
+      <p class="small muted">${w.count} time${w.count > 1 ? 's' : ''} in ${w.games} game${w.games > 1 ? 's' : ''} · cost about ${pct(w.avgLoss)}% win chance each time</p>
+      <p>${esc(w.info.tip)}</p>
+      <div class="actions">
+        <button class="btn" data-pz="${esc(w.tag)}">Practice your ${w.count} position${w.count > 1 ? 's' : ''}</button>
+        ${themeLink(theme, 'Lichess: ' + (THEME_NAMES[theme] || theme))}
+      </div></div>`;
+  });
+  html += `</div>`;
+  $('t-overview').innerHTML = html;
+  bindPzButtons($('t-overview'));
+}
+
+function bindPzButtons(root) {
+  root.querySelectorAll('[data-pz]').forEach((b) => b.addEventListener('click', () => { setPzFilter(b.dataset.pz); openTab('puzzles'); }));
+}
+
+function renderWeak(r) {
+  let html = `<div class="card"><h2>Every pattern found</h2><p class="muted small">Ranked by how much win chance each pattern cost you in total. Only mistakes and blunders count here.</p></div>`;
+  if (!r.weaknesses.length) html += `<div class="card"><p>No mistakes big enough to flag.</p></div>`;
+  for (const w of r.weaknesses) {
+    const theme = weaknessTheme(w);
+    const ex = w.examples.slice().sort((a, b) => b.m.loss - a.m.loss).slice(0, 3);
+    html += `<div class="card">
+      <h3>${esc(w.info.label)} <span class="pill">${w.count}×</span></h3>
+      <p>${esc(w.info.tip)}</p>
+      ${ex.map(({ g, m }) => `<div class="slip"><span class="pill ${m.cls}">${m.cls}</span> Move ${Math.floor(m.i / 2) + 1} vs ${esc(g.opponent)}: you played <b>${esc(m.san)}</b>${m.bestSan ? `, best was <b>${esc(m.bestSan)}</b>` : ''}${m.replySan && (w.tag === 'hanging' || w.tag === 'allowedFork' || w.tag === 'allowedMate' || w.tag === 'backRank') ? ` (they could answer <b>${esc(m.replySan)}</b>)` : ''}${g.link ? ` · <a href="${esc(g.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}</div>`).join('')}
+      <div class="actions"><button class="btn" data-pz="${esc(w.tag)}">Practice these</button>${themeLink(theme, 'Lichess: ' + (THEME_NAMES[theme] || theme))}</div>
+    </div>`;
+  }
+  $('t-weak').innerHTML = html;
+  bindPzButtons($('t-weak'));
+}
+
+function renderOpenings(r) {
+  let html = `<div class="card"><h2>Your openings</h2><p class="muted small">"Leaves the opening" is your average engine standing after move 10. Tap an opening to see where you go wrong.</p></div>`;
+  for (const col of ['w', 'b']) {
+    const ops = r.openings.filter((o) => o.color === col);
+    if (!ops.length) continue;
+    html += `<div class="card"><h2>As ${col === 'w' ? 'White' : 'Black'}</h2>`;
+    for (const o of ops) {
+      const standing = o.wpOut >= 58 ? '<span style="color:var(--good)">better</span>' : o.wpOut <= 42 ? '<span style="color:var(--blunder)">worse</span>' : 'about equal';
+      const lichessName = o.family.replace(/[^A-Za-z0-9'\- ]/g, '').trim().replace(/\s+/g, '_');
+      html += `<details class="op"><summary><span><b>${esc(o.family)}</b><br><span class="small muted">${o.games} game${o.games > 1 ? 's' : ''} · ${o.w}W ${o.d}D ${o.l}L · leaves the opening ${standing}</span></span><span class="score">${Math.round(o.score * 100)}%</span></summary>
+        <div style="margin-top:8px">
+        ${o.slipGroups.length ? o.slipGroups.slice(0, 4).map((s) => `<div class="slip">
+            <span class="pill ${s.loss >= 15 ? 'blunder' : s.loss >= 10 ? 'mistake' : 'inaccuracy'}">${s.times > 1 ? s.times + '× ' : ''}move ${s.moveNo}</span>
+            After <span class="small">${esc(lineToText(s.line).slice(-80))}</span>: you played <b>${esc(s.played)}</b>, stronger is <b>${esc(s.best)}</b>.
+            <a href="https://lichess.org/analysis/${esc(s.fen.replace(/ /g, '_'))}" target="_blank" rel="noopener">Explore ↗</a>
+          </div>`).join('') : '<p class="small muted">No early slips — your opening play here is solid.</p>'}
+        <div class="actions"><a class="btn secondary" href="https://lichess.org/opening/${encodeURIComponent(lichessName)}" target="_blank" rel="noopener">Opening theory ↗</a></div>
+        </div></details>`;
+    }
+    html += `</div>`;
+  }
+  $('t-openings').innerHTML = html;
+}
+
+/* ---------- puzzles ---------- */
+const pz = { list: [], all: [], idx: 0, filter: 'all', solved: new Set(), tried: new Set(), chess: null, done: false };
+function renderPuzzles(r) {
+  pz.all = r.puzzles; pz.solved = new Set(); pz.tried = new Set();
+  const tags = {};
+  r.puzzles.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
+  $('pzFilters').innerHTML = `<button data-f="all">All (${r.puzzles.length})</button>` +
+    Object.entries(tags).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<button data-f="${esc(t)}">${esc(TAGS[t]?.label || t)} (${n})</button>`).join('');
+  $('pzFilters').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setPzFilter(b.dataset.f)));
+  setPzFilter('all');
+}
+function setPzFilter(f) {
+  pz.filter = f;
+  $('pzFilters').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === f));
+  pz.list = f === 'all' ? pz.all : pz.all.filter((p) => (p.tags || []).includes(f));
+  pz.idx = 0; loadPuzzle();
+}
+function dests(chess) {
+  const d = new Map();
+  for (const m of chess.moves({ verbose: true })) { if (!d.has(m.from)) d.set(m.from, []); d.get(m.from).push(m.to); }
+  return d;
+}
+function loadPuzzle() {
+  const p = pz.list[pz.idx];
+  if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
+  pz.chess = new Chess(p.fen); pz.done = false;
+  const color = p.color === 'w' ? 'white' : 'black';
+  const cfg = {
+    fen: p.fen, orientation: color, turnColor: color, lastMove: undefined, check: pz.chess.inCheck(),
+    movable: { free: false, color, dests: dests(pz.chess), showDests: true, events: { after: onUserMove } },
+    drawable: { autoShapes: [] }, highlight: { lastMove: true, check: true }, animation: { enabled: true, duration: 200 },
+  };
+  if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
+  setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
+  $('pzMeta').innerHTML = `Puzzle ${pz.idx + 1} of ${pz.list.length} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
+  updateScore();
+}
+function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
+function updateScore() { $('pzScore').textContent = pz.tried.size ? `Solved ${pz.solved.size} of ${pz.tried.size} tried` : ''; }
+
+async function onUserMove(orig, dest) {
+  const p = pz.list[pz.idx];
+  if (!p || pz.done) return;
+  const piece = pz.chess.get(orig);
+  let promo;
+  if (piece && piece.type === 'p' && (dest[1] === '8' || dest[1] === '1')) promo = (p.best.slice(0, 4) === orig + dest && p.best[4]) ? p.best[4] : 'q';
+  const uci = orig + dest + (promo || '');
+  pz.tried.add(p.id);
+  const fenBefore = pz.chess.fen();
+  const mv = pz.chess.move({ from: orig, to: dest, promotion: promo || 'q' });
+  if (!mv) { loadPuzzle(); return; }
+  if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) {
+    return solved(p, `✓ <b>${esc(mv.san)}</b> — that's it!`);
+  }
+  if (pz.chess.isCheckmate()) return solved(p, `✓ <b>${esc(mv.san)}</b> is checkmate!`);
+  // Check whether it's an equally good alternative
+  setFeedback('Checking your move…');
+  try {
+    const ref = await state.pool.analyse(fenBefore, 250);
+    const alt = await state.pool.analyse(pz.chess.fen(), 250);
+    const pov = (w) => (p.color === 'w' ? w : 100 - w);
+    const loss = pov(winPctWhite(ref)) - pov(winPctWhite(alt));
+    if (loss <= 4) return solved(p, `✓ <b>${esc(mv.san)}</b> works too. The engine's first choice was <b>${esc(p.bestSan)}</b>.`);
+  } catch (e) { /* fall through */ }
+  setFeedback(`✗ <b>${esc(mv.san)}</b> isn't it${mv.san === p.played ? ' — that is what you played in the game' : ''}. Try again.`, 'bad');
+  setTimeout(() => { if (pz.list[pz.idx] === p && !pz.done) { pz.chess = new Chess(p.fen); state.cg.set({ fen: p.fen, lastMove: undefined, movable: { color: p.color === 'w' ? 'white' : 'black', dests: dests(pz.chess) }, turnColor: p.color === 'w' ? 'white' : 'black' }); } }, 900);
+}
+function solved(p, msg) {
+  pz.solved.add(p.id); pz.done = true;
+  state.cg.set({ movable: { color: undefined, dests: new Map() } });
+  const line = p.pvSan && p.pvSan.length > 1 ? `<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>` : '';
+  setFeedback(`${msg} In the game you played ${esc(p.played)}.${line}`, 'ok');
+  updateScore();
+}
+function lineFrom(p) {
+  const startNo = p.moveNo; let out = ''; let n = startNo; let white = p.color === 'w';
+  p.pvSan.forEach((s, i) => { if (white) out += `${n}. ${s} `; else out += (i === 0 ? `${n}… ` : '') + s + ' '; if (!white) n++; white = !white; });
+  return out.trim();
+}
+$('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } });
+$('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
+$('pzHint').addEventListener('click', () => {
+  const p = pz.list[pz.idx]; if (!p) return;
+  const from = p.best.slice(0, 2);
+  const piece = new Chess(p.fen).get(from);
+  const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+  state.cg.setAutoShapes([{ orig: from, brush: 'green' }]);
+    const theme = { missedMate: 'There is a forced mate.', missedFork: 'Look for a fork.', missedWin: 'Something is free to take.', missedTactic: 'Look at checks and captures.' }[p.primary] || '';
+  setFeedback(`Hint: move your <b>${names[piece?.type] || 'piece'}</b> on ${from}. ${theme}`);
+});
+$('pzShow').addEventListener('click', () => {
+  const p = pz.list[pz.idx]; if (!p) return;
+  pz.tried.add(p.id); pz.done = true;
+  state.cg.setAutoShapes([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }]);
+  state.cg.set({ movable: { color: undefined, dests: new Map() } });
+  setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. You played ${esc(p.played)}${p.replySan ? ` (they could answer ${esc(p.replySan)})` : ''}.<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>`);
+  updateScore();
+});
+
+/* ---------- AI coach ---------- */
+async function getSample() {
+  try { if (window.claude && typeof window.claude.use === 'function') return await window.claude.use('sample'); } catch (e) { /* none */ }
+  return null;
+}
+function coachSummary(r) {
+  return {
+    player: state.user, games: r.games, record: r.record, avgAccuracy: Math.round(r.accuracy),
+    blundersPerGame: +(r.counts.blunder / r.games).toFixed(1), mistakesPerGame: +(r.counts.mistake / r.games).toFixed(1),
+    accuracyByPhase: Object.fromEntries(Object.entries(r.phase).map(([k, v]) => [k, v.avgAcc === null ? null : Math.round(v.avgAcc)])),
+    mistakesUnderTimePressurePct: r.lowTime.of ? Math.round(r.lowTime.share * 100) : null,
+    weaknesses: r.weaknesses.slice(0, 6).map((w) => ({
+      pattern: w.info.label, times: w.count, games: w.games, avgWinChanceLost: Math.round(w.avgLoss),
+      examples: w.examples.slice(0, 2).map(({ g, m }) => ({ fen: g.plies[m.i].before, played: m.san, best: m.bestSan, opponentReply: m.replySan, moveNumber: Math.floor(m.i / 2) + 1 })),
+    })),
+    openings: r.openings.slice(0, 8).map((o) => ({
+      side: o.color === 'w' ? 'White' : 'Black', opening: o.family, mostCommonLine: o.topName, games: o.games,
+      scorePct: Math.round(o.score * 100), avgWinChanceAfterMove10: Math.round(o.wpOut),
+      earlySlips: o.slipGroups.slice(0, 2).map((s) => ({ afterMoves: lineToText(s.line), played: s.played, better: s.best, times: s.times })),
+    })),
+  };
+}
+async function renderCoach(r) {
+  const el = $('t-coach');
+  el.innerHTML = `<div class="card"><h2>AI coach</h2><p class="muted">Claude reads your results and writes a short training plan: what to fix first, what to study in your openings, and a weekly routine.</p><div id="coachBody"><p class="small muted">Checking whether AI coaching is available here…</p></div></div>`;
+  const sample = await getSample();
+  const body = $('coachBody');
+  if (!sample) {
+    document.querySelector('#tabs button[data-t=coach]').classList.add('hidden');
+    return;
+  }
+  body.innerHTML = `<button class="btn" id="coachGo">Write my training plan</button><div class="coach-out" id="coachOut"></div>`;
+  $('coachGo').addEventListener('click', async () => {
+    $('coachGo').disabled = true; $('coachGo').textContent = 'Writing…';
+    const prompt = `You are an experienced, encouraging chess coach. Below is an engine-based analysis of a player's recent online games (JSON). Write a personalized coaching plan for them.
+
+Rules:
+- Base every point on the data. Refer to their actual openings, moves and patterns.
+- Sections, using markdown "## " headings: "What's costing you the most" (top 2-3 issues, why they happen, one concrete habit each), "Your openings" (for their 2-3 most played openings: the key ideas and plans they should know, and fix any repeated slips listed — give the better move and the idea behind it), "This week's training plan" (a 7-day routine of 20-30 min/day mixing puzzles of their weak themes, one opening line, and one endgame topic if relevant).
+- Be concise: under 450 words. Use short bullet points. No preamble.
+
+DATA:
+${JSON.stringify(coachSummary(r))}`;
+    try {
+      const res = await sample(prompt, { modelTier: 'default', onText: ({ text }) => { $('coachOut').innerHTML = md(text); } });
+      $('coachOut').innerHTML = md(res.text);
+      $('coachGo').textContent = 'Rewrite plan'; $('coachGo').disabled = false;
+    } catch (e) {
+      $('coachGo').disabled = false; $('coachGo').textContent = 'Write my training plan';
+      $('coachOut').innerHTML = e && e.code === 'not_granted' ? '<p class="small muted">AI coaching was not allowed. You can still use every other tab.</p>' : `<p class="err">Couldn't get a plan right now${e && e.code === 'rate_limited' ? ' (too many requests — try again in a minute)' : ''}.</p>`;
+    }
+  });
+}
+function md(t) {
+  const lines = esc(t).split('\n'); let html = ''; let inList = false;
+  for (const raw of lines) {
+    const l = raw.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    if (/^#{1,3} /.test(l)) { if (inList) { html += '</ul>'; inList = false; } html += `<h3>${l.replace(/^#{1,3} /, '')}</h3>`; }
+    else if (/^\s*[-*] /.test(l)) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${l.replace(/^\s*[-*] /, '')}</li>`; }
+    else if (l.trim()) { if (inList) { html += '</ul>'; inList = false; } html += `<p>${l}</p>`; }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
+loadPrefs();

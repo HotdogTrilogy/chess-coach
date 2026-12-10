@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Weak-Spot Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="lib/chessground.base.css">
+<link rel="stylesheet" href="lib/chessground.brown.css">
+<link rel="stylesheet" href="lib/chessground.cburnett.css">
+<style>
+:root {
+  --bg: #f6f3ee; --card: #ffffff; --ink: #1f1d1a; --muted: #6d675f; --line: #e6e0d6;
+  --accent: #3b6e4f; --accent-ink: #ffffff; --accent-soft: #e4efe7;
+  --blunder: #c0392b; --mistake: #d9822b; --inacc: #c9a227; --good: #3b8a5a;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #171614; --card: #22201d; --ink: #f1ede6; --muted: #a59e93; --line: #36322d;
+    --accent: #6fae86; --accent-ink: #0f1a13; --accent-soft: #24352a; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, -apple-system, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+h1, h2, h3 { font-family: Fraunces, Georgia, serif; line-height: 1.2; margin: 0 0 8px; }
+h1 { font-size: 28px; } h2 { font-size: 21px; } h3 { font-size: 17px; }
+p { margin: 0 0 10px; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 14px 0; }
+.hero p { color: var(--muted); max-width: 560px; }
+label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 6px; }
+input[type=text], select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12px; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 520px) { .row { grid-template-columns: 1fr 1fr; } .row > :first-child { grid-column: 1 / -1; } }
+.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+.seg button { border: 0; background: transparent; color: var(--ink); padding: 8px 14px; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 11px; padding: 12px 18px; font: inherit; font-weight: 600; cursor: pointer; background: var(--accent); color: var(--accent-ink); text-decoration: none; }
+.btn.secondary { background: var(--accent-soft); color: var(--ink); }
+.btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.wide { width: 100%; margin-top: 16px; }
+.hidden { display: none !important; }
+.progress { height: 10px; background: var(--bg); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+.progress > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 5; }
+.tabs button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 99px; font: inherit; font-weight: 600; cursor: pointer; }
+.tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.tile .v { font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 700; }
+.tile .k { font-size: 12px; color: var(--muted); }
+.bar { display: grid; grid-template-columns: 100px 1fr 52px; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+.bar .track { height: 12px; background: var(--bg); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+.bar .fill { height: 100%; background: var(--accent); border-radius: 99px; }
+.bar .fill.weak { background: var(--mistake); }
+.weak-card { border-left: 4px solid var(--mistake); }
+.weak-card.top { border-left-color: var(--blunder); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--ink); margin: 2px 4px 2px 0; }
+.pill.blunder { background: #f7d9d5; color: #7d1f15; } .pill.mistake { background: #f9e3cc; color: #7a430d; } .pill.inaccuracy { background: #f5ebc3; color: #6b5508; }
+@media (prefers-color-scheme: dark) { .pill.blunder { background: #4a2420; color: #ffcfc8; } .pill.mistake { background: #4a3420; color: #ffdcb8; } .pill.inaccuracy { background: #45401f; color: #f3e6ae; } }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; }
+.chips button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.chips button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.board-wrap { width: 100%; max-width: 440px; margin: 0 auto; }
+.board { width: 100%; aspect-ratio: 1 / 1; }
+.feedback { min-height: 48px; margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--bg); }
+.feedback.ok { background: var(--accent-soft); }
+.feedback.bad { background: #f9e3cc; color: #5a3209; }
+@media (prefers-color-scheme: dark) { .feedback.bad { background: #4a3420; color: #ffdcb8; } }
+.op { border-top: 1px solid var(--line); padding: 12px 0; }
+.op:first-of-type { border-top: 0; }
+.op summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.op summary::-webkit-details-marker { display: none; }
+.score { font-weight: 700; white-space: nowrap; }
+.slip { background: var(--bg); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 14px; }
+.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.coach-out h3 { margin-top: 16px; } .coach-out ul { padding-left: 20px; } .coach-out li { margin: 4px 0; }
+.err { color: var(--blunder); font-weight: 600; }
+footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
+.cg-wrap coords { font-size: 9px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <h1>Chess Weak-Spot Coach</h1>
+    <p>Enter your Chess.com or Lichess username. A chess engine checks your recent games right in your browser and finds your recurring mistakes. You get puzzles from your own positions, opening fixes, and themed training.</p>
+  </section>
+
+  <!-- Setup -->
+  <section class="card" id="setup">
+    <div class="seg" id="platform">
+      <button data-v="chesscom" class="on">Chess.com</button>
+      <button data-v="lichess">Lichess</button>
+    </div>
+    <div class="row">
+      <div>
+        <label for="username">Username</label>
+        <input type="text" id="username" placeholder="e.g. hikaru" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+      <div>
+        <label for="count">Games</label>
+        <select id="count"><option>10</option><option selected>20</option><option>40</option><option>60</option></select>
+      </div>
+      <div>
+        <label for="cls">Time control</label>
+        <select id="cls"><option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option><option value="rapid" selected>Rapid</option><option value="slow">Daily / Classical</option></select>
+      </div>
+    </div>
+    <label for="depth">Analysis depth</label>
+    <select id="depth">
+      <option value="80">Quick — fastest, rougher</option>
+      <option value="200" selected>Standard — recommended</option>
+      <option value="500">Deep — slower, most accurate</option>
+    </select>
+    <button class="btn wide" id="go">Analyze my games</button>
+    <p class="small muted" style="margin-top:10px">Have a PGN file already? <a href="#" id="showUpload">Upload it instead</a>.</p>
+    <p class="err hidden" id="setupErr"></p>
+  </section>
+
+  <!-- Upload fallback -->
+  <section class="card hidden" id="upload">
+    <h2>Add your games file</h2>
+    <p class="muted" id="uploadWhy">This page can't download your games by itself here. It takes two taps instead:</p>
+    <ol id="steps">
+      <li><b>Download your games</b> (opens a .pgn file):<div class="actions" id="dlLinks"></div></li>
+      <li><b>Pick that file below</b>, or paste its text.</li>
+    </ol>
+    <div class="drop" id="drop">
+      <p>Drop a .pgn file here</p>
+      <input type="file" id="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" multiple>
+    </div>
+    <label for="paste">…or paste PGN text</label>
+    <textarea id="paste" placeholder="[Event &quot;Live Chess&quot;] …"></textarea>
+    <label for="upUser">Your username in these games (optional)</label>
+    <input type="text" id="upUser" placeholder="Leave blank to detect automatically" autocapitalize="none" spellcheck="false">
+    <button class="btn wide" id="goUpload">Analyze these games</button>
+    <p class="err hidden" id="uploadErr"></p>
+  </section>
+
+  <!-- Progress -->
+  <section class="card hidden" id="progress">
+    <h2 id="progTitle">Analyzing…</h2>
+    <div class="progress"><div id="progBar"></div></div>
+    <p class="small muted" id="progText" style="margin-top:8px">Starting the engine…</p>
+    <button class="btn ghost" id="stop">Stop and show results so far</button>
+  </section>
+
+  <!-- Report -->
+  <section id="report" class="hidden">
+    <nav class="tabs" id="tabs">
+      <button data-t="overview" class="on">Overview</button>
+      <button data-t="weak">Weak spots</button>
+      <button data-t="openings">Openings</button>
+      <button data-t="puzzles">Your puzzles</button>
+      <button data-t="coach">AI coach</button>
+    </nav>
+    <div id="t-overview"></div>
+    <div id="t-weak" class="hidden"></div>
+    <div id="t-openings" class="hidden"></div>
+    <div id="t-puzzles" class="hidden">
+      <div class="card">
+        <h2>Puzzles from your games</h2>
+        <p class="muted small">Each position is one where you went wrong. Find the move you missed.</p>
+        <div class="chips" id="pzFilters"></div>
+        <div class="board-wrap"><div class="board" id="board"></div></div>
+        <div class="feedback" id="pzFeedback"></div>
+        <p class="small muted" id="pzMeta"></p>
+        <div class="actions">
+          <button class="btn ghost" id="pzPrev">◀ Prev</button>
+          <button class="btn secondary" id="pzHint">Hint</button>
+          <button class="btn secondary" id="pzShow">Show answer</button>
+          <button class="btn" id="pzNext">Next ▶</button>
+        </div>
+        <p class="small muted" id="pzScore" style="margin-top:10px"></p>
+      </div>
+    </div>
+    <div id="t-coach" class="hidden"></div>
+    <div class="actions" style="justify-content:center;margin-top:18px"><button class="btn ghost" id="again">Analyze different games</button></div>
+  </section>
+
+  <footer>
+    Games are analyzed on your device with Stockfish (GPLv3). Board by chessground (GPLv3), rules by chess.js. Themed puzzles link to Lichess's free puzzle trainer. Nothing you enter is stored anywhere except your own browser.
+  </footer>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
