@@ -144,6 +144,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       </div>
     </div>
     <button class="btn wide" id="go">Analyze my games</button>
+    <div id="savedBox" class="hidden" style="margin-top:12px"></div>
     <p class="small muted" style="margin-top:10px">Have a PGN file already? <a href="#" id="showUpload">Upload it instead</a>.</p>
     <p class="err hidden" id="setupErr"></p>
   </section>
@@ -151,6 +152,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   <!-- Upload fallback -->
   <section class="card hidden" id="upload">
     <h2>Add your games file</h2>
+    <div id="savedBoxUp" class="hidden slip"></div>
     <p class="muted" id="uploadWhy">This page can't download your games by itself here. It takes two taps instead:</p>
     <p class="small muted">Tip: add several months of games. The Habits report needs 100 or more games to find reliable patterns.</p>
     <ol id="steps">
@@ -213,7 +215,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </section>
 
   <footer>
-    Games are analyzed on your device with Stockfish (GPLv3). Board by chessground (GPLv3), rules by chess.js. Themed puzzles link to Lichess's free puzzle trainer. Nothing you enter is stored anywhere except your own browser.
+    Games are analyzed on your device with Stockfish (GPLv3). Board by chessground (GPLv3), rules by chess.js. Themed puzzles link to Lichess's free puzzle trainer. Your games are saved only in this browser, so you don't have to download them again.
   </footer>
 </main>
 <script type="module" src="js/app.js"></script>

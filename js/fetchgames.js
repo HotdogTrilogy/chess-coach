@@ -4,6 +4,7 @@
 const CC_CLASS = { bullet: ['bullet'], blitz: ['blitz'], rapid: ['rapid'], slow: ['daily'], all: null };
 const LI_PERF = { bullet: 'bullet,ultraBullet', blitz: 'blitz', rapid: 'rapid', slow: 'classical,correspondence', all: 'ultraBullet,bullet,blitz,rapid,classical,correspondence' };
 
+export class HttpError extends Error { constructor(status) { super('HTTP ' + status); this.status = status; } }
 async function getJson(url, tries = 3) {
   let r;
   for (let k = 0; k < tries; k++) {
@@ -11,7 +12,7 @@ async function getJson(url, tries = 3) {
     await new Promise((res) => setTimeout(res, 1200 * (k + 1)));
   }
   if (r.status === 404) throw Object.assign(new Error('User not found'), { notFound: true });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.ok) throw new HttpError(r.status);
   return r.json();
 }
 
@@ -24,7 +25,9 @@ export async function fetchChessCom(user, max, cls, onStatus, historyMax = max) 
   const want = Math.max(max, historyMax);
   for (let i = archives.length - 1; i >= 0 && i >= archives.length - 24 && pgns.length < want; i--) {
     onStatus && onStatus(`Downloading ${archives[i].split('/').slice(-2).join('-')} (${pgns.length} games so far)…`);
-    const { games } = await getJson(archives[i]);
+    let games;
+    try { ({ games } = await getJson(archives[i])); }
+    catch (e) { if (pgns.length >= max) break; throw e; } // older months are only for habits: keep what we have
     for (const g of games.slice().reverse()) {
       if (g.rules !== 'chess' || !g.pgn) continue;
       if (allowed && !allowed.includes(g.time_class)) continue;
@@ -38,7 +41,7 @@ export async function fetchChessCom(user, max, cls, onStatus, historyMax = max) 
 async function lichessPgn(url) {
   const r = await fetch(url, { headers: { Accept: 'application/x-chess-pgn' } });
   if (r.status === 404) throw Object.assign(new Error('User not found'), { notFound: true });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.ok) throw new HttpError(r.status);
   return r.text();
 }
 export async function fetchLichess(user, max, cls, onStatus, historyMax = max) {
@@ -50,7 +53,8 @@ export async function fetchLichess(user, max, cls, onStatus, historyMax = max) {
   if (historyMax > max) {
     onStatus && onStatus('Downloading your game history…');
     // Headers only: fast even for hundreds of games
-    history = await lichessPgn(`https://lichess.org/api/games/user/${u}?max=${historyMax}&moves=false&tags=true&perfType=${perf}`);
+    try { history = await lichessPgn(`https://lichess.org/api/games/user/${u}?max=${historyMax}&moves=false&tags=true&perfType=${perf}`); }
+    catch (e) { console.warn('History download failed; using recent games only', e); }
   }
   return { pgn, history };
 }

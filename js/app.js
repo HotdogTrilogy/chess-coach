@@ -1,7 +1,8 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
 import { EnginePool, parseGames, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js';
-import { fetchChessCom, fetchLichess, downloadLinks } from './fetchgames.js';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js';
+import { loadSaved, saveGames, forget } from './store.js';
 import { parseHistory, buildHabits } from './habits.js';
 
 const $ = (id) => document.getElementById(id);
@@ -66,9 +67,14 @@ $('go').addEventListener('click', async () => {
     const got = state.platform === 'lichess'
       ? await fetchLichess(user, max, cls, (s) => { $('go').textContent = s; }, hist)
       : await fetchChessCom(user, max, cls, (s) => { $('go').textContent = s; }, hist);
-    await runAnalysis(got.pgn, user, max, cls, false, got.history);
+    const rec = await saveGames(user, state.platform, got.history + '\n\n' + got.pgn);
+    await runAnalysis(rec ? rec.pgn : got.pgn, user, max, cls, false, rec ? rec.pgn : got.history);
   } catch (e) {
-    if (e.notFound) setErr('setupErr', `Couldn't find "${user}" on ${state.platform === 'lichess' ? 'Lichess' : 'Chess.com'}. Check the spelling.`);
+    const site = state.platform === 'lichess' ? 'Lichess' : 'Chess.com';
+    const saved = await loadSaved(user);
+    if (e.notFound) setErr('setupErr', `Couldn't find "${user}" on ${site}. Check the spelling.`);
+    else if (e instanceof HttpError) setErr('setupErr', `${site} didn't send your games right now (error ${e.status}). Wait a minute and try again${saved ? ', or analyze your saved games below' : ''}.`);
+    else if (saved) { setErr('setupErr', `${site} can't be reached from this page, so your saved games are shown below.`); renderSaved(); }
     else openUpload(true);
   } finally { $('go').disabled = false; $('go').textContent = 'Analyze my games'; }
 });
@@ -86,6 +92,7 @@ function openUpload(blocked) {
     : '<span class="muted small">Enter your username above to get download links.</span>';
   if (state.platform === 'chesscom' && links.length) $('dlLinks').insertAdjacentHTML('beforeend', '<p class="small muted" style="flex-basis:100%">Each link has one month of games. Use one or several.</p>');
   $('upUser').value = user;
+  renderSaved();
   show('upload'); $('upload').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -104,17 +111,36 @@ $('goUpload').addEventListener('click', async () => {
   setErr('uploadErr', '');
   const text = $('paste').value;
   if (!text.trim()) { setErr('uploadErr', 'Pick a .pgn file or paste your games first.'); return; }
-  await runAnalysis(text, $('upUser').value.trim() || $('username').value.trim(), parseInt($('count').value, 10), $('cls').value, true);
+  const who = parseGames(text, $('upUser').value.trim() || $('username').value.trim()).user;
+  const rec = who ? await saveGames(who, null, text) : null;
+  const all = rec ? rec.pgn : text;
+  await runAnalysis(all, who, parseInt($('count').value, 10), $('cls').value, true, all);
 });
+
+/* ---------- games saved in this browser ---------- */
+async function renderSaved() {
+  const user = $('username').value.trim() || $('upUser').value.trim();
+  const rec = await loadSaved(user);
+  for (const id of ['savedBox', 'savedBoxUp']) {
+    const el = $(id);
+    if (!rec) { el.innerHTML = ''; show(id, false); continue; }
+    const when = new Date(rec.savedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    el.innerHTML = `<p class="small"><b>Saved in this browser:</b> ${rec.count} games for ${esc(rec.display)} (updated ${esc(when)}).${id === 'savedBoxUp' ? ' A new file adds to these, so you only need games played since then.' : ''}</p>
+      <div class="actions"><button class="btn secondary" data-saved="go">Analyze saved games</button><button class="btn ghost" data-saved="forget">Forget them</button></div>`;
+    el.querySelector('[data-saved=go]').addEventListener('click', () => runAnalysis(rec.pgn, rec.display, parseInt($('count').value, 10), $('cls').value, false, rec.pgn));
+    el.querySelector('[data-saved=forget]').addEventListener('click', async () => { await forget(rec.user); renderSaved(); });
+    show(id);
+  }
+}
+$('username').addEventListener('change', renderSaved);
+$('username').addEventListener('blur', renderSaved);
+$('upUser').addEventListener('change', renderSaved);
 
 /* ---------- analysis run ---------- */
 async function runAnalysis(text, user, max, cls, fromUpload = false, historyText = null) {
-  const parsed = parseGames(text, user);
-  let games = filterByClass(parsed.games, cls);
-  if (!games.length && parsed.games.length && cls !== 'all') {
-    games = parsed.games; // nothing in that time control — use everything rather than fail
-  }
-  games = games.slice(0, max);
+  let parsed = parseGames(text, user, { limit: max, cls });
+  if (!parsed.games.length && cls !== 'all') parsed = parseGames(text, user, { limit: max }); // nothing in that time control: use everything rather than fail
+  let games = parsed.games.slice(0, max);
   if (!games.length) {
     const msg = parsed.total
       ? `Found ${parsed.total} games but none were played by "${user}". Check the username.`
@@ -166,7 +192,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
 }
 function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; }
 $('stop').addEventListener('click', () => { state.stop = true; $('stop').disabled = true; $('progText').textContent = 'Finishing the current game…'; setTimeout(() => { $('stop').disabled = false; }, 3000); });
-$('again').addEventListener('click', () => { show('report', false); show('setup'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+$('again').addEventListener('click', () => { show('report', false); show('setup'); renderSaved(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
@@ -500,3 +526,4 @@ function md(t) {
 }
 
 loadPrefs();
+renderSaved();

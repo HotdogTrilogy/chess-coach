@@ -176,10 +176,22 @@ export function openingFamily(name) {
   return m ? m[1] : name;
 }
 
-export function parseGames(text, username) {
+function quickTag(pgn, tag) { return (pgn.match(new RegExp('\\[' + tag + ' "([^"]*)"\\]')) || [])[1] || ''; }
+function classOk(cls, tc) {
+  if (!cls || cls === 'all') return true;
+  const c = parseTimeControl(tc).cls;
+  return cls === 'slow' ? (c === 'classical' || c === 'daily') : c === cls;
+}
+// opts.limit: stop after this many of the user's games; opts.cls: time-control filter (checked before the slow full parse)
+export function parseGames(text, username, opts = {}) {
   const games = [];
   const errors = [];
+  const want = (username || '').trim().toLowerCase();
   for (const pgn of splitPgns(text)) {
+    if (want && quickTag(pgn, 'White').toLowerCase() !== want && quickTag(pgn, 'Black').toLowerCase() !== want) continue;
+    if (!classOk(opts.cls, quickTag(pgn, 'TimeControl'))) continue;
+    if (!/\n\s*\n\s*1\./.test(pgn)) continue; // headers only (no moves): history-only game
+    if (opts.limit && games.length >= opts.limit) break;
     try {
       const c = new Chess();
       c.loadPgn(pgn);
