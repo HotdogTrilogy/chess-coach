@@ -4,7 +4,10 @@ import { createClient } from '@supabase/supabase-js';
 import { makeSync } from '../js/synccore.js';
 
 const URL = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!URL || !KEY) { console.log('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets are not set yet: nothing to do.'); process.exit(0); }
+if (!URL || !KEY) {
+  console.log(`Missing repository secret(s): ${[!URL && 'SUPABASE_URL', !KEY && 'SUPABASE_SERVICE_ROLE_KEY'].filter(Boolean).join(', ')}. Add them under Settings → Secrets and variables → Actions → Secrets → Repository secrets.`);
+  process.exit(0);
+}
 
 const db = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const headers = { 'User-Agent': 'chess-weak-spot-coach/1.0 (+https://github.com/HotdogTrilogy/chess-coach)' };

@@ -21,5 +21,5 @@ jobs:
       - run: npm install --no-save --no-package-lock @supabase/supabase-js@2
       - run: node sync/server-sync.mjs
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
