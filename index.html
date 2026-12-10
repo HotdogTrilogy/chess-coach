@@ -32,10 +32,11 @@ a { color: var(--accent); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 14px 0; }
 .hero p { color: var(--muted); max-width: 560px; }
 label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 6px; }
-input[type=text], select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+input[type=text], input[type=password], select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
 textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12px; }
 .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-@media (max-width: 520px) { .row { grid-template-columns: 1fr 1fr; } .row > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .row { grid-template-columns: 1fr 1fr; } .row:not(.row2) > :first-child { grid-column: 1 / -1; } }
+.row.row2 { grid-template-columns: 1fr 1fr; }
 .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
 .seg button { border: 0; background: transparent; color: var(--ink); padding: 8px 14px; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
@@ -98,6 +99,17 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12
 .hrow .n { text-align: right; white-space: nowrap; }
 .hrow.few { opacity: .55; }
 @media (max-width: 520px) { .hrow { grid-template-columns: 1fr 70px; } .hrow .track { grid-column: 1 / -1; grid-row: 2; } }
+body.signed-in .guest-only { display: none !important; }
+body.signed-in #setupTitle { display: block !important; }
+body.signed-in #setup .row { grid-template-columns: 1fr 1fr; }
+.acct-tabs { display: flex; gap: 6px; margin: 4px 0 6px; }
+.acct-tabs button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 99px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.acct-tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.acct-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--muted); margin: 6px 0; }
+.ok-msg { color: var(--good); font-weight: 600; }
+.linkbtn { background: none; border: 0; color: var(--accent); text-decoration: underline; font: inherit; cursor: pointer; padding: 0; }
+.syncpill { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; font-size: 13px; z-index: 20; max-width: 92vw; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--accent); color: var(--accent-ink); padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 21; max-width: 92vw; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
 footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
 .cg-wrap coords { font-size: 9px; }
 </style>
@@ -109,14 +121,19 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
     <p>Enter your Chess.com or Lichess username. A chess engine checks your recent games right in your browser and finds your recurring mistakes. You get puzzles from your own positions, opening fixes, and themed training.</p>
   </section>
 
+  <!-- Account (shown only where accounts work) -->
+  <section class="card hidden" id="acct"></section>
+
   <!-- Setup -->
   <section class="card" id="setup">
-    <div class="seg" id="platform">
+    <h2 class="hidden" id="setupTitle">Analysis settings</h2>
+    <h3 class="hidden guest-only" id="guestTitle">Or try it without an account</h3>
+    <div class="seg guest-only" id="platform">
       <button data-v="chesscom" class="on">Chess.com</button>
       <button data-v="lichess">Lichess</button>
     </div>
     <div class="row">
-      <div>
+      <div class="guest-only">
         <label for="username">Username</label>
         <input type="text" id="username" placeholder="e.g. hikaru" autocomplete="off" autocapitalize="none" spellcheck="false">
       </div>
@@ -138,14 +155,14 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <option value="500">Deep — slower, most accurate</option>
     </select>
       </div>
-      <div>
+      <div class="guest-only">
         <label for="hist">Games for habits</label>
         <select id="hist"><option>200</option><option>400</option><option selected>600</option><option>1000</option></select>
       </div>
     </div>
     <button class="btn wide" id="go">Analyze my games</button>
-    <div id="savedBox" class="hidden" style="margin-top:12px"></div>
-    <p class="small muted" style="margin-top:10px">Have a PGN file already? <a href="#" id="showUpload">Upload it instead</a>.</p>
+    <div id="savedBox" class="hidden guest-only" style="margin-top:12px"></div>
+    <p class="small muted guest-only" style="margin-top:10px">Have a PGN file already? <a href="#" id="showUpload">Upload it instead</a>.</p>
     <p class="err hidden" id="setupErr"></p>
   </section>
 
@@ -215,9 +232,11 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </section>
 
   <footer>
-    Games are analyzed on your device with Stockfish (GPLv3). Board by chessground (GPLv3), rules by chess.js. Themed puzzles link to Lichess's free puzzle trainer. Your games are saved only in this browser, so you don't have to download them again. Game data comes from the public Chess.com and Lichess APIs. This app is not affiliated with or endorsed by Chess.com or Lichess.
+    Games are analyzed on your device with Stockfish (GPLv3). Board by chessground (GPLv3), rules by chess.js. Themed puzzles link to Lichess's free puzzle trainer. Without an account, your games are saved only in this browser. With an account, they're stored in your private account and only you can see them. Game data comes from the public Chess.com and Lichess APIs. This app is not affiliated with or endorsed by Chess.com or Lichess.
   </footer>
 </main>
+<div id="syncPill" class="syncpill hidden"></div>
+<div id="toast" class="toast hidden"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

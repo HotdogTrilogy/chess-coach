@@ -270,3 +270,21 @@ function rightNow(H, recs, tod, now) {
 
 const pct = (x) => Math.round(x * 100) + '%';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Saved-game rows (from an account) → the same records parseHistory makes from PGN.
+const ROW_CLASS = { bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical', daily: 'daily' };
+export function rowsToRecords(rows) {
+  const recs = rows.filter((r) => r.score !== null && r.score !== undefined && r.color).map((r) => {
+    const myElo = r.my_rating ?? NaN, opElo = r.opp_rating ?? NaN;
+    return {
+      start: r.started_at ? new Date(r.started_at) : (r.ended_at ? new Date(r.ended_at) : null),
+      end: r.ended_at ? new Date(r.ended_at) : null,
+      score: r.score, color: r.color, cls: ROW_CLASS[r.time_class] || 'rapid', myElo, opElo,
+      expected: (!isNaN(myElo) && !isNaN(opElo)) ? 1 / (1 + Math.pow(10, (opElo - myElo) / 400)) : 0.5,
+      onTime: r.termination === 'timeout', resigned: r.termination === 'resigned', moves: r.plies ? Math.ceil(r.plies / 2) : null,
+      id: r.platform + r.game_id,
+    };
+  });
+  recs.sort((a, b) => (a.start?.getTime() || 0) - (b.start?.getTime() || 0));
+  return recs;
+}

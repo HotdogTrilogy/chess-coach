@@ -186,9 +186,10 @@ function classOk(cls, tc) {
 export function parseGames(text, username, opts = {}) {
   const games = [];
   const errors = [];
-  const want = (username || '').trim().toLowerCase();
+  // username may be one name or a list (e.g. Chess.com and Lichess names for one account)
+  const names = new Set((Array.isArray(username) ? username : [username]).map((n) => (n || '').trim().toLowerCase()).filter(Boolean));
   for (const pgn of splitPgns(text)) {
-    if (want && quickTag(pgn, 'White').toLowerCase() !== want && quickTag(pgn, 'Black').toLowerCase() !== want) continue;
+    if (names.size && !names.has(quickTag(pgn, 'White').toLowerCase()) && !names.has(quickTag(pgn, 'Black').toLowerCase())) continue;
     if (!classOk(opts.cls, quickTag(pgn, 'TimeControl'))) continue;
     if (!/\n\s*\n\s*1\./.test(pgn)) continue; // headers only (no moves): history-only game
     if (opts.limit && games.length >= opts.limit) break;
@@ -219,17 +220,17 @@ export function parseGames(text, username, opts = {}) {
     } catch (e) { errors.push(e.message); }
   }
   // Decide which side is the user
-  let user = (username || '').trim().toLowerCase();
-  if (!user) {
+  if (!names.size) {
     const counts = {};
     for (const g of games) for (const n of [g.white, g.black]) counts[n.toLowerCase()] = (counts[n.toLowerCase()] || 0) + 1;
-    user = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (top) names.add(top);
   }
   const mine = [];
-  let display = user;
+  let display = [...names][0] || '';
   for (const g of games) {
-    if (g.white.toLowerCase() === user) { g.userColor = 'w'; display = g.white; }
-    else if (g.black.toLowerCase() === user) { g.userColor = 'b'; display = g.black; }
+    if (names.has(g.white.toLowerCase())) { g.userColor = 'w'; display = g.white; }
+    else if (names.has(g.black.toLowerCase())) { g.userColor = 'b'; display = g.black; }
     else continue;
     g.opponent = g.userColor === 'w' ? g.black : g.white;
     g.userElo = g.userColor === 'w' ? g.whiteElo : g.blackElo;

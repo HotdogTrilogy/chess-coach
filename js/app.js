@@ -3,7 +3,8 @@ import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist
 import { EnginePool, parseGames, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js';
 import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js';
 import { loadSaved, saveGames, forget } from './store.js';
-import { parseHistory, buildHabits } from './habits.js';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js';
+import { initAccounts, accountActive, analyzeAccount } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,6 +58,7 @@ function setErr(id, msg) { $(id).textContent = msg || ''; show(id, !!msg); }
 
 /* ---------- getting games ---------- */
 $('go').addEventListener('click', async () => {
+  if (accountActive()) { await analyzeAccount(); return; }
   const user = $('username').value.trim();
   setErr('setupErr', '');
   if (!user) { setErr('setupErr', 'Enter your username first.'); return; }
@@ -137,22 +139,43 @@ $('username').addEventListener('blur', renderSaved);
 $('upUser').addEventListener('change', renderSaved);
 
 /* ---------- analysis run ---------- */
-async function runAnalysis(text, user, max, cls, fromUpload = false, historyText = null) {
+function filterRecs(recs, cls) {
+  return cls && cls !== 'all' ? recs.filter((r) => (cls === 'slow' ? (r.cls === 'classical' || r.cls === 'daily') : r.cls === cls)) : recs;
+}
+// Signed-in users: analyze straight from their saved games
+async function analyzeRows(rows, names) {
+  const max = parseInt($('count').value, 10), cls = $('cls').value;
+  savePrefs();
+  const pgnText = rows.filter((r) => r.pgn).map((r) => r.pgn).join('\n\n');
+  state.accountRows = rows;
+  await runAnalysis(pgnText, names, max, cls, false, null, rows);
+}
+// Signed-in users: refresh Habits when more history arrives
+let habitsTimer = null;
+function rowsChanged(rows) {
+  state.accountRows = rows;
+  if (!state.report) return;
+  clearTimeout(habitsTimer);
+  habitsTimer = setTimeout(() => {
+    try { state.habits = buildHabits(filterRecs(rowsToRecords(rows), $('cls').value)); renderHabits(state.habits); renderOverview(state.report); } catch (e) { console.warn(e); }
+  }, 1500);
+}
+
+async function runAnalysis(text, user, max, cls, fromUpload = false, historyText = null, rows = null) {
   let parsed = parseGames(text, user, { limit: max, cls });
   if (!parsed.games.length && cls !== 'all') parsed = parseGames(text, user, { limit: max }); // nothing in that time control: use everything rather than fail
   let games = parsed.games.slice(0, max);
   if (!games.length) {
     const msg = parsed.total
-      ? `Found ${parsed.total} games but none were played by "${user}". Check the username.`
+      ? `Found ${parsed.total} games but none were played by "${[].concat(user).join(' / ')}". Check the username.`
       : 'No games found in that text. Make sure it is a PGN file.';
     if (fromUpload) setErr('uploadErr', msg); else setErr('setupErr', msg);
     return;
   }
   state.user = parsed.user;
   try {
-    let recs = parseHistory(historyText || text, parsed.user);
-    if (cls && cls !== 'all') recs = recs.filter((r) => (cls === 'slow' ? (r.cls === 'classical' || r.cls === 'daily') : r.cls === cls));
-    state.habits = buildHabits(recs);
+    const recs = rows ? rowsToRecords(rows) : parseHistory(historyText || text, parsed.user);
+    state.habits = buildHabits(filterRecs(recs, cls));
   } catch (e) { console.warn('Habits failed', e); state.habits = null; }
   show('setup', false); show('upload', false); show('report', false); show('progress');
   $('progress').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -188,6 +211,9 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
   if (!analysed.length) { show('setup'); setErr('setupErr', 'Stopped before any game finished. Try again with fewer games or Quick depth.'); return; }
   state.games = analysed;
   state.report = buildReport(analysed);
+  if (rows && state.accountRows) { // more history may have arrived while the engine was working
+    try { state.habits = buildHabits(filterRecs(rowsToRecords(state.accountRows), cls)); } catch (e) { /* keep earlier habits */ }
+  }
   renderReport();
 }
 function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; }
@@ -527,3 +553,4 @@ function md(t) {
 
 loadPrefs();
 renderSaved();
+initAccounts({ analyze: analyzeRows, rowsChanged, show, esc });

@@ -1,0 +1,176 @@
+// Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { makeSync } from './synccore.js';
+
+let db = null;
+export async function client() {
+  if (db) return db;
+  if (!SUPABASE_URL || !SUPABASE_KEY) return null;
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    db = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    // Is the database reachable from this page? (It isn't inside Claude's preview.)
+    const probe = await Promise.race([fetch(SUPABASE_URL + '/auth/v1/health', { headers: { apikey: SUPABASE_KEY } }).then((r) => r.ok || r.status < 500), new Promise((r) => setTimeout(() => r(false), 6000))]).catch(() => false);
+    if (!probe) { db = null; return null; }
+    return db;
+  } catch (e) { console.warn('Accounts unavailable', e); db = null; return null; }
+}
+
+/* ---------- auth ---------- */
+export async function currentUser() { const c = await client(); if (!c) return null; const { data } = await c.auth.getSession(); return data.session ? data.session.user : null; }
+export async function signUp(email, password) {
+  const c = await client();
+  const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) throw error;
+  if (!data.session) throw new Error('Check your email to confirm your account, then sign in.');
+  return data.user;
+}
+export async function signIn(email, password) { const c = await client(); const { data, error } = await c.auth.signInWithPassword({ email, password }); if (error) throw error; return data.user; }
+export async function signOut() { const c = await client(); await c.auth.signOut(); }
+export async function sendReset(email) { const c = await client(); const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error; }
+export async function setPassword(password) { const c = await client(); const { error } = await c.auth.updateUser({ password }); if (error) throw error; }
+export async function onAuth(fn) { const c = await client(); if (c) c.auth.onAuthStateChange((event, session) => fn(event, session ? session.user : null)); }
+export async function deleteAccount(userId) { const c = await client(); const { error } = await c.rpc('delete_my_account'); if (error) throw error; await mirrorClear(userId); await c.auth.signOut(); }
+
+/* ---------- profile ---------- */
+export async function getProfile(userId) {
+  const c = await client();
+  const { data, error } = await c.from('profiles').select('*').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+export async function saveProfile(userId, chesscom, lichess) {
+  const c = await client();
+  const { error } = await c.from('profiles').upsert({ user_id: userId, chesscom: chesscom || null, lichess: lichess || null, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) throw error;
+}
+export async function touch(userId) { const c = await client(); await c.from('profiles').update({ last_seen: new Date().toISOString() }).eq('user_id', userId); }
+// Drop a site's saved games (e.g. when the username for it changes)
+export async function unlink(userId, platform) {
+  const c = await client();
+  await c.from('games').delete().eq('user_id', userId).eq('platform', platform);
+  await c.from('sync_state').delete().eq('user_id', userId).eq('platform', platform);
+  const m = await mirrorGet(userId);
+  if (m) { m.rows = m.rows.filter((r) => r.platform !== platform); await mirrorPut(userId, m); }
+}
+
+/* ---------- local copy of the user's games (saves downloads on every visit) ---------- */
+function idb() {
+  return new Promise((res, rej) => {
+    const q = indexedDB.open('wsc-cloud', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('mirror');
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+}
+async function mirrorGet(userId) { try { const d = await idb(); return await new Promise((res) => { const r = d.transaction('mirror').objectStore('mirror').get(userId); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
+async function mirrorPut(userId, val) { try { const d = await idb(); await new Promise((res) => { const t = d.transaction('mirror', 'readwrite'); t.objectStore('mirror').put(val, userId); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* no storage: fine */ } }
+async function mirrorClear(userId) { try { const d = await idb(); await new Promise((res) => { const t = d.transaction('mirror', 'readwrite'); t.objectStore('mirror').delete(userId); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* ignore */ } }
+
+const KEEP_PGN = 300;
+function mergeRows(base, add) {
+  const map = new Map(base.map((r) => [r.platform + r.game_id, r]));
+  for (const r of add) { const k = r.platform + r.game_id; const old = map.get(k); if (!old || (r.pgn && !old.pgn)) map.set(k, r); }
+  const rows = [...map.values()].sort((a, b) => (b.ended_at || b.started_at || '').localeCompare(a.ended_at || a.started_at || ''));
+  let withPgn = 0;
+  for (const r of rows) if (r.pgn) { withPgn++; if (withPgn > KEEP_PGN) r.pgn = null; }
+  return rows;
+}
+
+/* ---------- the sync manager ---------- */
+// Keeps `games` (all of the user's games) current and calls back as things change.
+export class GameLibrary {
+  constructor(user, profile, { onChange, onStatus, onNewGames }) {
+    this.user = user; this.profile = profile;
+    this.onChange = onChange || (() => {}); this.onStatus = onStatus || (() => {}); this.onNewGames = onNewGames || (() => {});
+    this.rows = []; this.stopped = false; this.busy = false; this.backfill = {};
+  }
+  platforms() { return ['chesscom', 'lichess'].filter((p) => this.profile && this.profile[p]); }
+  async sync() { const c = await client(); return makeSync({ db: c, userId: this.user.id }); }
+
+  // Load the local copy, then fetch anything the server has that this device doesn't.
+  async load() {
+    const c = await client();
+    const m = await mirrorGet(this.user.id);
+    this.rows = m ? m.rows : [];
+    const since = (m && m.lastInserted) || '';
+    let latest = since;
+    const fresh = [];
+    for (let from = 0; ; from += 1000) {
+      // Only rows added to the server since this device last looked (new games, or history the background job downloaded)
+      let q = c.from('games').select('*').eq('user_id', this.user.id).order('inserted_at', { ascending: true }).order('game_id').range(from, from + 999);
+      if (since) q = q.gt('inserted_at', since);
+      const { data, error } = await q;
+      if (error) throw error;
+      for (const { user_id, ...r } of data) { fresh.push(r); if (r.inserted_at > latest) latest = r.inserted_at; }
+      if (data.length < 1000) break;
+    }
+    this.lastInserted = latest;
+    await this.add(fresh, false);
+    return this.rows;
+  }
+  async add(rows, notify = true) {
+    if (!rows.length) return;
+    const before = this.rows.length;
+    this.rows = mergeRows(this.rows, rows);
+    await mirrorPut(this.user.id, { rows: this.rows, lastInserted: this.lastInserted || '', savedAt: Date.now() });
+    if (notify && this.rows.length !== before) this.onChange(this.rows);
+  }
+  // Right after sign-up: newest 60 games per site, then everything else in the background.
+  async firstDownload() {
+    const s = await this.sync();
+    for (const p of this.platforms()) {
+      const st = await s.getState(p);
+      if (st && st.username.toLowerCase() === this.profile[p].toLowerCase()) continue;
+      this.onStatus(`Downloading your latest ${p === 'lichess' ? 'Lichess' : 'Chess.com'} games…`);
+      const rows = await s.initial(p, this.profile[p]);
+      await this.add(rows, false);
+    }
+    this.onStatus('');
+  }
+  // New games since last time (on open and every few minutes)
+  async checkNew() {
+    if (this.busy) return [];
+    this.busy = true;
+    try {
+      const s = await this.sync();
+      const found = [];
+      for (const p of this.platforms()) {
+        try { found.push(...await s.incremental(p)); } catch (e) { console.warn('Sync failed for', p, e); }
+      }
+      if (found.length) {
+        await this.add(found);
+        this.onNewGames(found);
+        const c = await client(); c.rpc('prune_pgns', { keep: KEEP_PGN }).then(() => {}, () => {});
+      }
+      return found;
+    } finally { this.busy = false; }
+  }
+  // Download the rest of the history while the page is open (the server job also does this).
+  async runBackfill() {
+    const s = await this.sync();
+    for (const p of this.platforms()) {
+      for (;;) {
+        if (this.stopped) return;
+        const st = await s.getState(p);
+        if (!st || st.backfill_done) break;
+        this.backfill[p] = true;
+        this.onStatus(`Downloading your ${p === 'lichess' ? 'Lichess' : 'Chess.com'} history… ${this.rows.filter((r) => r.platform === p).length.toLocaleString()} games so far`);
+        let res;
+        try { res = await s.backfillStep(p, 2); } catch (e) { console.warn('History download paused', e); this.onStatus(''); return; }
+        await this.add(res.rows);
+        if (res.done) break;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      this.backfill[p] = false;
+    }
+    this.onStatus('');
+  }
+  startPolling(minutes = 3) {
+    this.stopPolling();
+    this.timer = setInterval(() => { if (!document.hidden) this.checkNew(); }, minutes * 60000);
+    this.visHandler = () => { if (!document.hidden) this.checkNew(); };
+    document.addEventListener('visibilitychange', this.visHandler);
+  }
+  stopPolling() { clearInterval(this.timer); if (this.visHandler) document.removeEventListener('visibilitychange', this.visHandler); }
+  stop() { this.stopped = true; this.stopPolling(); }
+}
