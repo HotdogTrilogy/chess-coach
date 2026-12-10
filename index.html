@@ -84,6 +84,20 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12
 .drop.over { border-color: var(--accent); background: var(--accent-soft); }
 .coach-out h3 { margin-top: 16px; } .coach-out ul { padding-left: 20px; } .coach-out li { margin: 4px 0; }
 .err { color: var(--blunder); font-weight: 600; }
+.now { border-left: 4px solid var(--mistake); }
+.now.good { border-left-color: var(--good); }
+.now p { margin: 6px 0; }
+.insight { border-left: 4px solid var(--mistake); }
+.insight.good { border-left-color: var(--good); }
+.insight .tip { background: var(--bg); border-radius: 10px; padding: 8px 12px; margin-top: 8px; font-size: 14px; }
+.hrow { display: grid; grid-template-columns: minmax(120px, 34%) 1fr 92px; align-items: center; gap: 10px; margin: 7px 0; font-size: 14px; }
+.hrow .track { height: 12px; background: var(--bg); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); position: relative; }
+.hrow .fill { height: 100%; background: var(--muted); opacity: .45; border-radius: 99px; }
+.hrow .fill.bad { background: var(--mistake); opacity: 1; } .hrow .fill.good { background: var(--good); opacity: 1; } .hrow .fill.maybe { opacity: .5; }
+.hrow .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: .5; }
+.hrow .n { text-align: right; white-space: nowrap; }
+.hrow.few { opacity: .55; }
+@media (max-width: 520px) { .hrow { grid-template-columns: 1fr 70px; } .hrow .track { grid-column: 1 / -1; grid-row: 2; } }
 footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
 .cg-wrap coords { font-size: 9px; }
 </style>
@@ -115,12 +129,20 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
         <select id="cls"><option value="all">All</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option><option value="rapid" selected>Rapid</option><option value="slow">Daily / Classical</option></select>
       </div>
     </div>
+    <div class="row" style="grid-template-columns:1fr 1fr">
+      <div>
     <label for="depth">Analysis depth</label>
     <select id="depth">
       <option value="80">Quick — fastest, rougher</option>
       <option value="200" selected>Standard — recommended</option>
       <option value="500">Deep — slower, most accurate</option>
     </select>
+      </div>
+      <div>
+        <label for="hist">Games for habits</label>
+        <select id="hist"><option>200</option><option>400</option><option selected>600</option><option>1000</option></select>
+      </div>
+    </div>
     <button class="btn wide" id="go">Analyze my games</button>
     <p class="small muted" style="margin-top:10px">Have a PGN file already? <a href="#" id="showUpload">Upload it instead</a>.</p>
     <p class="err hidden" id="setupErr"></p>
@@ -130,6 +152,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   <section class="card hidden" id="upload">
     <h2>Add your games file</h2>
     <p class="muted" id="uploadWhy">This page can't download your games by itself here. It takes two taps instead:</p>
+    <p class="small muted">Tip: add several months of games. The Habits report needs 100 or more games to find reliable patterns.</p>
     <ol id="steps">
       <li><b>Download your games</b> (opens a .pgn file):<div class="actions" id="dlLinks"></div></li>
       <li><b>Pick that file below</b>, or paste its text.</li>
@@ -158,12 +181,14 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   <section id="report" class="hidden">
     <nav class="tabs" id="tabs">
       <button data-t="overview" class="on">Overview</button>
+      <button data-t="habits">Habits</button>
       <button data-t="weak">Weak spots</button>
       <button data-t="openings">Openings</button>
       <button data-t="puzzles">Your puzzles</button>
       <button data-t="coach">AI coach</button>
     </nav>
     <div id="t-overview"></div>
+    <div id="t-habits" class="hidden"></div>
     <div id="t-weak" class="hidden"></div>
     <div id="t-openings" class="hidden"></div>
     <div id="t-puzzles" class="hidden">

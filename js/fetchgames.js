@@ -15,32 +15,44 @@ async function getJson(url, tries = 3) {
   return r.json();
 }
 
-export async function fetchChessCom(user, max, cls, onStatus) {
+// Returns { pgn: newest `max` games (full, for engine analysis), history: up to `historyMax` games (for habits) }
+export async function fetchChessCom(user, max, cls, onStatus, historyMax = max) {
   const u = encodeURIComponent(user.trim().toLowerCase());
   const { archives } = await getJson(`https://api.chess.com/pub/player/${u}/games/archives`);
   const pgns = [];
   const allowed = CC_CLASS[cls] || null;
-  for (let i = archives.length - 1; i >= 0 && i >= archives.length - 12 && pgns.length < max; i--) {
-    onStatus && onStatus(`Downloading ${archives[i].split('/').slice(-2).join('-')}…`);
+  const want = Math.max(max, historyMax);
+  for (let i = archives.length - 1; i >= 0 && i >= archives.length - 24 && pgns.length < want; i--) {
+    onStatus && onStatus(`Downloading ${archives[i].split('/').slice(-2).join('-')} (${pgns.length} games so far)…`);
     const { games } = await getJson(archives[i]);
     for (const g of games.slice().reverse()) {
       if (g.rules !== 'chess' || !g.pgn) continue;
       if (allowed && !allowed.includes(g.time_class)) continue;
       pgns.push(g.pgn);
-      if (pgns.length >= max) break;
+      if (pgns.length >= want) break;
     }
   }
-  return pgns.join('\n\n');
+  return { pgn: pgns.slice(0, max).join('\n\n'), history: pgns.join('\n\n') };
 }
 
-export async function fetchLichess(user, max, cls, onStatus) {
-  onStatus && onStatus('Downloading from Lichess…');
-  const u = encodeURIComponent(user.trim());
-  const url = `https://lichess.org/api/games/user/${u}?max=${max}&opening=true&clocks=true&perfType=${LI_PERF[cls] || LI_PERF.all}`;
+async function lichessPgn(url) {
   const r = await fetch(url, { headers: { Accept: 'application/x-chess-pgn' } });
   if (r.status === 404) throw Object.assign(new Error('User not found'), { notFound: true });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.text();
+}
+export async function fetchLichess(user, max, cls, onStatus, historyMax = max) {
+  onStatus && onStatus('Downloading from Lichess…');
+  const u = encodeURIComponent(user.trim());
+  const perf = LI_PERF[cls] || LI_PERF.all;
+  const pgn = await lichessPgn(`https://lichess.org/api/games/user/${u}?max=${max}&opening=true&clocks=true&perfType=${perf}`);
+  let history = pgn;
+  if (historyMax > max) {
+    onStatus && onStatus('Downloading your game history…');
+    // Headers only: fast even for hundreds of games
+    history = await lichessPgn(`https://lichess.org/api/games/user/${u}?max=${historyMax}&moves=false&tags=true&perfType=${perf}`);
+  }
+  return { pgn, history };
 }
 
 export function downloadLinks(platform, user, max, cls) {

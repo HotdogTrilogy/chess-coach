@@ -2,6 +2,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/ches
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
 import { EnginePool, parseGames, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js';
 import { fetchChessCom, fetchLichess, downloadLinks } from './fetchgames.js';
+import { parseHistory, buildHabits } from './habits.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,10 +39,11 @@ function loadPrefs() {
     if (p.count) $('count').value = p.count;
     if (p.cls) $('cls').value = p.cls;
     if (p.depth) $('depth').value = p.depth;
+    if (p.hist) $('hist').value = p.hist;
   } catch (e) { /* storage unavailable */ }
 }
 function savePrefs() {
-  try { localStorage.setItem('wsc-prefs', JSON.stringify({ platform: state.platform, user: $('username').value.trim(), count: $('count').value, cls: $('cls').value, depth: $('depth').value })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem('wsc-prefs', JSON.stringify({ platform: state.platform, user: $('username').value.trim(), count: $('count').value, cls: $('cls').value, depth: $('depth').value, hist: $('hist').value })); } catch (e) { /* ignore */ }
 }
 function setPlatform(v) {
   state.platform = v;
@@ -58,13 +60,13 @@ $('go').addEventListener('click', async () => {
   setErr('setupErr', '');
   if (!user) { setErr('setupErr', 'Enter your username first.'); return; }
   savePrefs();
-  const max = parseInt($('count').value, 10), cls = $('cls').value;
+  const max = parseInt($('count').value, 10), cls = $('cls').value, hist = parseInt($('hist').value, 10);
   $('go').disabled = true; $('go').textContent = 'Fetching your games…';
   try {
-    const text = state.platform === 'lichess'
-      ? await fetchLichess(user, max, cls, (s) => { $('go').textContent = s; })
-      : await fetchChessCom(user, max, cls, (s) => { $('go').textContent = s; });
-    await runAnalysis(text, user, max, cls);
+    const got = state.platform === 'lichess'
+      ? await fetchLichess(user, max, cls, (s) => { $('go').textContent = s; }, hist)
+      : await fetchChessCom(user, max, cls, (s) => { $('go').textContent = s; }, hist);
+    await runAnalysis(got.pgn, user, max, cls, false, got.history);
   } catch (e) {
     if (e.notFound) setErr('setupErr', `Couldn't find "${user}" on ${state.platform === 'lichess' ? 'Lichess' : 'Chess.com'}. Check the spelling.`);
     else openUpload(true);
@@ -106,7 +108,7 @@ $('goUpload').addEventListener('click', async () => {
 });
 
 /* ---------- analysis run ---------- */
-async function runAnalysis(text, user, max, cls, fromUpload = false) {
+async function runAnalysis(text, user, max, cls, fromUpload = false, historyText = null) {
   const parsed = parseGames(text, user);
   let games = filterByClass(parsed.games, cls);
   if (!games.length && parsed.games.length && cls !== 'all') {
@@ -121,6 +123,11 @@ async function runAnalysis(text, user, max, cls, fromUpload = false) {
     return;
   }
   state.user = parsed.user;
+  try {
+    let recs = parseHistory(historyText || text, parsed.user);
+    if (cls && cls !== 'all') recs = recs.filter((r) => (cls === 'slow' ? (r.cls === 'classical' || r.cls === 'daily') : r.cls === cls));
+    state.habits = buildHabits(recs);
+  } catch (e) { console.warn('Habits failed', e); state.habits = null; }
   show('setup', false); show('upload', false); show('report', false); show('progress');
   $('progress').scrollIntoView({ behavior: 'smooth', block: 'start' });
   state.stop = false;
@@ -165,7 +172,7 @@ $('again').addEventListener('click', () => { show('report', false); show('setup'
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
 function openTab(t) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-  ['overview', 'weak', 'openings', 'puzzles', 'coach'].forEach((x) => show('t-' + x, x === t));
+  ['overview', 'habits', 'weak', 'openings', 'puzzles', 'coach'].forEach((x) => show('t-' + x, x === t));
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
   $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -191,7 +198,7 @@ const THEME_NAMES = { pawnEndgame: 'pawn endgames', rookEndgame: 'rook endgames'
 function renderReport() {
   const r = state.report;
   show('report');
-  renderOverview(r); renderWeak(r); renderOpenings(r); renderPuzzles(r); renderCoach(r);
+  renderOverview(r); renderHabits(state.habits); renderWeak(r); renderOpenings(r); renderPuzzles(r); renderCoach(r);
   openTab('overview');
 }
 
@@ -203,7 +210,10 @@ function renderOverview(r) {
   const accs = phases.map((p) => r.phase[p].avgAcc).filter((x) => x !== null);
   const worstPhase = phases.filter((p) => r.phase[p].n >= 5).sort((a, b) => r.phase[a].avgAcc - r.phase[b].avgAcc)[0];
   const top = r.weaknesses.filter((w) => w.tag !== 'openingSlip' || w.count >= 2).slice(0, 3);
-  let html = `<div class="card">
+  const hb = state.habits;
+  let html = '';
+  if (hb && hb.now.length) html += nowCard(hb.now);
+  html += `<div class="card">
     <h2>Your snapshot</h2>
     <p class="muted small">${g} game${g > 1 ? 's' : ''} as <b>${esc(state.user)}</b></p>
     <div class="tiles">
@@ -219,6 +229,11 @@ function renderOverview(r) {
   </div>`;
   if (r.lowTime.of >= 4 && r.lowTime.share >= 0.3) {
     html += `<div class="card weak-card"><h3>⏱ The clock is costing you</h3><p>${pct(r.lowTime.share * 100)}% of your mistakes came when you were low on time. Spend less time on early moves, and use increment games to build a time buffer.</p></div>`;
+  }
+  if (hb && hb.insights.length) {
+    html += `<div class="card"><h2>Your habits</h2><p class="small muted">Patterns in when and how you play, from ${hb.total} games.</p>
+      ${hb.insights.slice(0, 2).map((i) => `<p><b>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}.</b> ${esc(i.text.tip || '')}</p>`).join('')}
+      <div class="actions"><button class="btn secondary" data-tab="habits">See all habits</button></div></div>`;
   }
   html += `<div class="card"><h2>Focus on these first</h2>`;
   if (!top.length) html += `<p>No big recurring mistakes found in these games. Nice! Try more games or Deep analysis for a finer read.</p>`;
@@ -236,10 +251,44 @@ function renderOverview(r) {
   html += `</div>`;
   $('t-overview').innerHTML = html;
   bindPzButtons($('t-overview'));
+  $('t-overview').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
 }
 
 function bindPzButtons(root) {
   root.querySelectorAll('[data-pz]').forEach((b) => b.addEventListener('click', () => { setPzFilter(b.dataset.pz); openTab('puzzles'); }));
+}
+
+function nowCard(notes) {
+  const bad = notes.some((n) => n.tone === 'bad');
+  return `<div class="card now ${bad ? '' : 'good'}"><h3>${bad ? '⚠️ Before you play' : '✅ Good time to play'}</h3>${notes.map((n) => `<p>${esc(n.text)}</p>`).join('')}</div>`;
+}
+function fmtDate(d) { return d ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '?'; }
+function renderHabits(H) {
+  const el = $('t-habits');
+  if (!H || !H.total) { el.innerHTML = `<div class="card"><h2>Habits</h2><p>No game history with dates was found, so habits can't be measured.</p></div>`; return; }
+  let html = `<div class="card"><h2>Your habits</h2>
+    <p class="muted small">Based on ${H.total} games${H.range && H.range.from ? ` from ${fmtDate(H.range.from)} to ${fmtDate(H.range.to)}` : ''}. Times are in your time zone (${esc(H.tz)}).</p>
+    ${H.total < 100 ? `<p class="small">With only ${H.total} games, only the strongest patterns show up. Choose more "Games for habits" for a clearer picture.</p>` : ''}
+  </div>`;
+  if (H.now.length) html += nowCard(H.now);
+  if (H.insights.length) {
+    html += H.insights.map((i) => `<div class="card insight ${i.text.tone}"><h3>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}</h3><p>${esc(i.text.body)}</p>${i.text.tip ? `<div class="tip"><b>Try this:</b> ${esc(i.text.tip)}</div>` : ''}</div>`).join('');
+  } else {
+    html += `<div class="card"><p>No strong patterns found yet. Your results look about the same no matter when or how you play. The details are below.</p></div>`;
+  }
+  if (H.possible.length) {
+    html += `<div class="card"><h3>Possible patterns</h3><p class="small muted">These lean one way but could still be chance. They'll firm up or disappear as you play more games.</p>
+      ${H.possible.slice(0, 4).map((i) => `<p class="small"><b>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}?</b> ${esc(i.text.body)}</p>`).join('')}</div>`;
+  }
+  for (const d of H.dimensions) {
+    if (!d.rows.length) continue;
+    html += `<div class="card"><h3>${esc(d.title)}</h3>
+      ${d.rows.map((r) => { const few = r.a.n < 12; const cls = r.sig ? (r.diff < 0 ? 'bad' : 'good') : r.maybe ? (r.diff < 0 ? 'bad maybe' : 'good maybe') : ''; return `<div class="hrow ${few ? 'few' : ''}"><span>${esc(r.label)}</span><div class="track"><div class="fill ${cls}" style="width:${Math.round(r.a.score * 100)}%"></div><div class="mid"></div></div><span class="n"><b>${Math.round(r.a.score * 100)}%</b> <span class="small muted">· ${r.a.n}</span></span></div>`; }).join('')}
+      ${d.id === 'afterLoss' && H.requeue && H.requeue.a.n >= 12 ? `<p class="small muted">Starting a new game within 1 minute of a loss: ${Math.round(H.requeue.a.score * 100)}% over ${H.requeue.a.n} games, vs ${Math.round(H.requeue.b.score * 100)}% when you wait longer.</p>` : ''}
+    </div>`;
+  }
+  html += `<div class="card"><p class="small muted"><b>How this works.</b> Bars show your score (wins + half of draws) with the number of games after the dot. The middle line marks 50%. A pattern is flagged in color only when it holds up after adjusting for your opponents' ratings and is unlikely to be chance. Lighter colors mark possible patterns. Faded rows have too few games to judge. "Sitting" means games played with less than 45 minutes between them.</p></div>`;
+  el.innerHTML = html;
 }
 
 function renderWeak(r) {
@@ -388,7 +437,9 @@ async function getSample() {
   return null;
 }
 function coachSummary(r) {
+  const hb = state.habits;
   return {
+    habits: hb ? hb.insights.map((i) => i.text.title + ': ' + i.text.body) : [],
     player: state.user, games: r.games, record: r.record, avgAccuracy: Math.round(r.accuracy),
     blundersPerGame: +(r.counts.blunder / r.games).toFixed(1), mistakesPerGame: +(r.counts.mistake / r.games).toFixed(1),
     accuracyByPhase: Object.fromEntries(Object.entries(r.phase).map(([k, v]) => [k, v.avgAcc === null ? null : Math.round(v.avgAcc)])),
@@ -420,6 +471,7 @@ async function renderCoach(r) {
 
 Rules:
 - Base every point on the data. Refer to their actual openings, moves and patterns.
+- If "habits" has entries (patterns in when/how they play), weave the strongest into "What's costing you the most" and the training plan (e.g. when to play, session limits).
 - Sections, using markdown "## " headings: "What's costing you the most" (top 2-3 issues, why they happen, one concrete habit each), "Your openings" (for their 2-3 most played openings: the key ideas and plans they should know, and fix any repeated slips listed — give the better move and the idea behind it), "This week's training plan" (a 7-day routine of 20-30 min/day mixing puzzles of their weak themes, one opening line, and one endgame topic if relevant).
 - Be concise: under 450 words. Use short bullet points. No preamble.
 
