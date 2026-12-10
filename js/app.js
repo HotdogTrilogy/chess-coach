@@ -294,7 +294,7 @@ function renderHabits(H) {
   if (!H || !H.total) { el.innerHTML = `<div class="card"><h2>Habits</h2><p>No game history with dates was found, so habits can't be measured.</p></div>`; return; }
   let html = `<div class="card"><h2>Your habits</h2>
     <p class="muted small">Based on ${H.total} games${H.range && H.range.from ? ` from ${fmtDate(H.range.from)} to ${fmtDate(H.range.to)}` : ''}. Times are in your time zone (${esc(H.tz)}).</p>
-    ${H.total < 100 ? `<p class="small">With only ${H.total} games, only the strongest patterns show up. Choose more "Games for habits" for a clearer picture.</p>` : ''}
+    ${H.total < 100 ? `<p class="small">With ${H.total} games so far, only the strongest patterns can show up. Habits get sharper as your history grows. 100+ games is a good start.</p>` : ''}
   </div>`;
   if (H.now.length) html += nowCard(H.now);
   if (H.insights.length) {
