@@ -1,6 +1,6 @@
 // Remembers a player's games in this browser (IndexedDB), so they never have to download them twice.
 // New games are merged with what's already saved. Nothing leaves the device.
-import { splitPgns } from './analyze.js';
+import { splitPgns } from './analyze.js?v=202612111703';
 
 const DB = 'wsc-games', STORE = 'players';
 

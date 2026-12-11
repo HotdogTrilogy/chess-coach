@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js';
-import { loadSaved, saveGames, forget } from './store.js';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js';
-import { initAccounts, accountActive, analyzeAccount } from './account.js';
-import { getEvals, putEvals, gameKey } from './evalcache.js';
+import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=202612111703';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=202612111703';
+import { loadSaved, saveGames, forget } from './store.js?v=202612111703';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=202612111703';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=202612111703';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=202612111703';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
