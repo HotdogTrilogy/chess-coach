@@ -32,7 +32,7 @@ a { color: var(--accent); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 14px 0; }
 .hero p { color: var(--muted); max-width: 560px; }
 label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 6px; }
-input[type=text], input[type=password], select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+input[type=text], input[type=password], input[type=date], select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
 textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12px; }
 .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 @media (max-width: 520px) { .row { grid-template-columns: 1fr 1fr; } .row:not(.row2) > :first-child { grid-column: 1 / -1; } }
@@ -120,6 +120,19 @@ body.signed-in #setup .row { grid-template-columns: 1fr 1fr; }
 .syncpill { background: var(--ink); color: var(--bg); padding: 5px 12px; border-radius: 99px; font-size: 12px; line-height: 1.4; box-shadow: 0 2px 10px rgba(0,0,0,.15); opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 94vw; }
 .newpill { background: var(--accent); color: var(--accent-ink); animation: pillin .25s ease-out; }
 @keyframes pillin { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: .92; } }
+.bgpill { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; }
+.ring { width: 12px; height: 12px; border-radius: 50%; flex: none; background: conic-gradient(var(--bg) calc(var(--p) * 1%), rgba(127,127,127,.35) 0); }
+.iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(127,127,127,.25); color: inherit; cursor: pointer; padding: 0; }
+.iconbtn svg { width: 10px; height: 10px; fill: currentColor; }
+.range-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.range-row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.range-row > div { flex: 1 1 160px; }
+.delta { font-size: 12px; font-weight: 600; margin-left: 4px; }
+.delta.up { color: var(--good); } .delta.down { color: var(--blunder); }
+.optable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.optable td, .optable th { padding: 7px 4px; border-top: 1px solid var(--line); text-align: left; }
+.optable th { font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }
+.optable td.n { text-align: right; white-space: nowrap; }
 .pillbtn { margin-left: 6px; background: transparent; color: inherit; border: 0; padding: 0; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; opacity: .8; }
 footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
 .cg-wrap coords { font-size: 9px; }
@@ -215,6 +228,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <button data-t="weak">Weak spots</button>
       <button data-t="openings">Openings</button>
       <button data-t="puzzles">Your puzzles</button>
+      <button data-t="range">By date</button>
       <button data-t="coach">AI coach</button>
     </nav>
     <div id="t-overview"></div>
@@ -238,6 +252,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
         <p class="small muted" id="pzScore" style="margin-top:10px"></p>
       </div>
     </div>
+    <div id="t-range" class="hidden"></div>
     <div id="t-coach" class="hidden"></div>
     <div class="actions" style="justify-content:center;margin-top:18px"><button class="btn ghost" id="again">Analyze different games</button></div>
   </section>

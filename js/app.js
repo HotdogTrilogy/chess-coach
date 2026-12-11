@@ -242,27 +242,42 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
 }
 
 /* ---------- analyze every remaining game in the background ---------- */
-const bg = { ctx: '', analysed: new Map(), token: 0, paused: false, left: 0, total: 0, queue: [], queued: new Set(), running: false, args: null };
+const bg = { ctx: '', analysed: new Map(), token: 0, paused: false, left: 0, total: 0, queue: [], queued: new Set(), dates: new Map(), running: false, args: null, priorityFrom: '' };
+// Newest first; games inside the "By date" period (if one is picked) jump the line
+function sortQueue() {
+  const pf = bg.priorityFrom;
+  bg.queue.sort((a, b) => {
+    const da = pgnDate(a), db = pgnDate(b);
+    if (pf) { const ia = da >= pf, ib = db >= pf; if (ia !== ib) return ia ? -1 : 1; }
+    return db > da ? 1 : db < da ? -1 : 0;
+  });
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function stopBackground() { bg.token++; bg.args = null; bg.queue = []; bg.queued = new Set(); bg.running = false; bgPill(''); }
-function bgPill(html) { const el = $('bgPill'); el.innerHTML = html; el.classList.toggle('hidden', !html); }
+function bgPill(html) { const el = $('bgPill'); el.classList.remove('bgpill'); el.innerHTML = html; el.classList.toggle('hidden', !html); }
+const ICON_PAUSE = '<svg viewBox="0 0 10 10"><rect x="1.5" y="1" width="2.5" height="8" rx=".6"/><rect x="6" y="1" width="2.5" height="8" rx=".6"/></svg>';
+const ICON_PLAY = '<svg viewBox="0 0 10 10"><path d="M2.5 1.2v7.6a.5.5 0 0 0 .76.43l6.1-3.8a.5.5 0 0 0 0-.86l-6.1-3.8a.5.5 0 0 0-.76.43z"/></svg>';
 function bgStatus() {
-  const done = bg.total - bg.left;
-  bgPill(`${bg.paused ? 'Paused' : 'Analyzing games'} ${done.toLocaleString()}/${bg.total.toLocaleString()}<button type="button" class="pillbtn" id="bgToggle">${bg.paused ? 'Resume' : 'Pause'}</button>`);
+  const done = bg.total - bg.left, pct = bg.total ? Math.round((done / bg.total) * 100) : 0;
+  const el = $('bgPill');
+  el.classList.add('bgpill');
+  el.innerHTML = `<span class="ring" style="--p:${pct}"></span><span>${bg.paused ? 'Paused' : 'Analyzing'} ${done.toLocaleString()} / ${bg.total.toLocaleString()}</span><button type="button" class="iconbtn" id="bgToggle" aria-label="${bg.paused ? 'Resume' : 'Pause'} analysis" title="${bg.paused ? 'Resume' : 'Pause'}">${bg.paused ? ICON_PLAY : ICON_PAUSE}</button>`;
+  el.classList.remove('hidden');
   $('bgToggle').onclick = () => { bg.paused = !bg.paused; bgStatus(); };
 }
 const pgnDate = (pgn) => { const t = (k) => (pgn.match(new RegExp('\\[' + k + ' "([^"]*)"\\]')) || [])[1] || ''; return (t('UTCDate') || t('Date')) + ' ' + t('UTCTime'); };
 // Adds games to the background queue (starting the worker if needed). Newest games go first.
 function startBackground(text, names, cls, movetime) {
   const same = bg.args && bg.args.cls === cls && bg.args.movetime === movetime && bg.args.names.join('/') === names.join('/');
-  if (!same) { bg.token++; bg.queue = []; bg.queued = new Set(); bg.running = false; bg.total = 0; bg.left = 0; }
+  if (!same) { bg.token++; bg.queue = []; bg.queued = new Set(); bg.dates = new Map(); bg.running = false; bg.total = 0; bg.left = 0; }
   bg.args = { names, cls, movetime };
   const known = new Set([...bg.analysed.values()].map((g) => g.link).filter(Boolean));
   const add = candidatePgns(text, names, cls).filter((pgn) => { const k = pgnKey(pgn); return !k || (!known.has(k) && !bg.queued.has(k)); });
   if (!add.length && !bg.running) return;
   add.forEach((pgn) => { const k = pgnKey(pgn); if (k) bg.queued.add(k); });
+  for (const pgn of candidatePgns(text, names, cls)) bg.dates.set(pgnKey(pgn) || pgn.slice(0, 200), pgnDate(pgn));
   bg.queue.push(...add);
-  bg.queue.sort((a, b) => (pgnDate(b) > pgnDate(a) ? 1 : -1));
+  sortQueue();
   bg.left = bg.queue.length; bg.total = bg.analysed.size + bg.left;
   if (!bg.running) runBackground(bg.token);
   else bgStatus();
@@ -305,6 +320,7 @@ function refreshReport() {
   state.report = buildReport(state.games);
   const r = state.report;
   renderOverview(r); renderWeak(r); renderOpenings(r); updatePuzzles(r);
+  if (range.from && !$('t-range').classList.contains('hidden')) renderRangeResults();
 }
 function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; }
 $('stop').addEventListener('click', () => { state.stop = true; $('stop').disabled = true; $('progText').textContent = 'Finishing the current game…'; setTimeout(() => { $('stop').disabled = false; }, 3000); });
@@ -314,7 +330,8 @@ $('again').addEventListener('click', () => { show('report', false); show('setup'
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
 function openTab(t) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-  ['overview', 'habits', 'weak', 'openings', 'puzzles', 'coach'].forEach((x) => show('t-' + x, x === t));
+  ['overview', 'habits', 'weak', 'openings', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
+  if (t === 'range') renderRange();
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
   $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -431,6 +448,93 @@ function renderHabits(H) {
   }
   html += `<div class="card"><p class="small muted"><b>How this works.</b> Bars show your score (wins + half of draws) with the number of games after the dot. The middle line marks 50%. A pattern is flagged in color only when it holds up after adjusting for your opponents' ratings and is unlikely to be chance. Lighter colors mark possible patterns. Faded rows have too few games to judge. "Sitting" means games played with less than 45 minutes between them.</p></div>`;
   el.innerHTML = html;
+}
+
+/* ---------- By date: everything from a chosen day through now (self-contained tab) ---------- */
+const range = { from: '' }; // 'YYYY-MM-DD' (local)
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function daysAgo(n) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return isoDay(d); }
+// local midnight of the picked day, written like PGN UTC dates ("YYYY.MM.DD HH:MM:SS") for comparisons
+function rangeThreshold(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  const t = new Date(y, m - 1, d, 0, 0, 0);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${t.getUTCFullYear()}.${p(t.getUTCMonth() + 1)}.${p(t.getUTCDate())} ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}:${p(t.getUTCSeconds())}`;
+}
+function gameDateStr(g) { const h = g.headers || {}; return (h.UTCDate || h.Date || '') + ' ' + (h.UTCTime || ''); }
+function renderRange() {
+  const el = $('t-range');
+  if (!el.dataset.built) {
+    el.dataset.built = '1';
+    const picks = [['Last 7 days', 7], ['Last 30 days', 30], ['Last 3 months', 91], ['This year', null]];
+    el.innerHTML = `<div class="card">
+      <h2>Games since a date</h2>
+      <p class="muted small">Pick a start date to see how you've played from then until now.</p>
+      <div class="range-picks">${picks.map(([l, n]) => `<button type="button" class="btn ghost" data-days="${n === null ? 'year' : n}" style="padding:7px 12px;font-size:13px">${l}</button>`).join('')}</div>
+      <div class="range-row"><div><label for="rangeFrom">From</label><input type="date" id="rangeFrom" max="${isoDay(new Date())}"></div></div>
+    </div><div id="rangeOut"></div>`;
+    el.querySelectorAll('[data-days]').forEach((b) => b.addEventListener('click', () => {
+      const v = b.dataset.days;
+      setRange(v === 'year' ? `${new Date().getFullYear()}-01-01` : daysAgo(Number(v)));
+    }));
+    $('rangeFrom').addEventListener('change', (e) => { if (e.target.value) setRange(e.target.value); });
+  }
+  if (!range.from) setRange(daysAgo(30)); else renderRangeResults();
+}
+function setRange(day) {
+  range.from = day;
+  $('rangeFrom').value = day;
+  bg.priorityFrom = rangeThreshold(day);
+  if (bg.queue.length) sortQueue(); // analyze this period's games first
+  renderRangeResults();
+}
+function renderRangeResults() {
+  const out = $('rangeOut'); if (!out) return;
+  const th = rangeThreshold(range.from);
+  const games = [...bg.analysed.values()].filter((g) => gameDateStr(g) >= th);
+  const inPeriod = [...bg.dates.values()].filter((d) => d >= th).length;
+  const total = Math.max(inPeriod, games.length);
+  const fromLabel = new Date(range.from + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const progress = total > games.length ? `<p class="small muted">${games.length.toLocaleString()} of ${total.toLocaleString()} games in this period analyzed so far. These are being analyzed first, and this page updates as they finish.</p>` : '';
+  if (!games.length) {
+    out.innerHTML = `<div class="card"><p>${total ? 'Games from this period are being analyzed now. Results will appear here shortly.' : `No games since ${esc(fromLabel)}${state.games && state.games.length ? ' in the games loaded' : ''}.`}</p>${progress}</div>`;
+    return;
+  }
+  const r = buildReport(games);
+  const all = state.report;
+  const n = r.games, pct = (x) => Math.round(x);
+  const delta = (v, base, higherIsBetter, fmt = (x) => x) => {
+    if (!all || base === null || base === undefined || !isFinite(base)) return '';
+    const d = v - base; if (Math.abs(d) < (fmt === pct ? 1 : 0.1)) return '<span class="delta">same as overall</span>';
+    const good = higherIsBetter ? d > 0 : d < 0;
+    return `<span class="delta ${good ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmt === pct ? Math.abs(Math.round(d)) + ' pts' : Math.abs(d).toFixed(1)} vs overall</span>`;
+  };
+  const perA = all ? (k) => all.counts[k] / all.games : () => null;
+  const phases = ['opening', 'middlegame', 'endgame'];
+  const top = r.weaknesses.slice(0, 3);
+  const worst = games.flatMap((g) => g.userMoves.filter((m) => m.cls === 'blunder').map((m) => ({ g, m }))).sort((a, b) => b.m.loss - a.m.loss).slice(0, 5);
+  const ops = r.openings.slice(0, 8);
+  out.innerHTML = `
+    <div class="card">
+      <h3>Since ${esc(fromLabel)}</h3>
+      <p class="muted small">${n.toLocaleString()} game${n > 1 ? 's' : ''} analyzed</p>
+      ${progress}
+      <div class="tiles">
+        <div class="tile"><div class="v">${r.record.win}–${r.record.draw}–${r.record.loss}</div><div class="k">Won–drawn–lost · ${pct(((r.record.win + r.record.draw / 2) / n) * 100)}% score</div></div>
+        <div class="tile"><div class="v">${pct(r.accuracy)}%</div><div class="k">Accuracy ${all ? delta(r.accuracy, all.accuracy, true, pct) : ''}</div></div>
+        <div class="tile"><div class="v">${(r.counts.blunder / n).toFixed(1)}</div><div class="k">Blunders / game ${delta(r.counts.blunder / n, perA('blunder'), false)}</div></div>
+        <div class="tile"><div class="v">${(r.counts.mistake / n).toFixed(1)}</div><div class="k">Mistakes / game ${delta(r.counts.mistake / n, perA('mistake'), false)}</div></div>
+      </div>
+    </div>
+    <div class="card"><h3>Accuracy by game phase</h3>
+      ${phases.map((p) => { const a = r.phase[p].avgAcc; if (a === null) return ''; return `<div class="bar"><span>${p[0].toUpperCase() + p.slice(1)}</span><div class="track"><div class="fill" style="width:${a.toFixed(0)}%"></div></div><b>${pct(a)}%</b></div>`; }).join('')}
+    </div>
+    <div class="card"><h3>Biggest problems in this period</h3>
+      ${top.length ? top.map((w) => { const theme = weaknessTheme(w); return `<div class="slip"><b>${esc(w.info.label)}</b> <span class="pill">${w.count}×</span><br><span class="small">${esc(w.info.tip)}</span><div class="actions">${themeLink(theme, 'Lichess: ' + (THEME_NAMES[theme] || theme))}</div></div>`; }).join('') : '<p class="small muted">No mistakes big enough to flag.</p>'}
+    </div>
+    ${worst.length ? `<div class="card"><h3>Worst moments</h3>${worst.map(({ g, m }) => `<div class="slip"><span class="pill blunder">blunder</span> ${esc(g.date || '')} vs ${esc(g.opponent)}, move ${Math.floor(m.i / 2) + 1}: you played <b>${esc(m.san)}</b>${m.bestSan ? `, best was <b>${esc(m.bestSan)}</b>` : ''}${g.link ? ` · <a href="${esc(g.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}</div>`).join('')}</div>` : ''}
+    ${ops.length ? `<div class="card"><h3>Openings in this period</h3><table class="optable"><tr><th>Opening</th><th>Side</th><th class="n">Games</th><th class="n">Score</th></tr>
+      ${ops.map((o) => `<tr><td>${esc(o.family)}</td><td>${o.color === 'w' ? 'White' : 'Black'}</td><td class="n">${o.games}</td><td class="n">${Math.round(o.score * 100)}%</td></tr>`).join('')}</table></div>` : ''}`;
 }
 
 function renderWeak(r) {
