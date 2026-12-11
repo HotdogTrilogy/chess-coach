@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=202612111703';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=202612111703';
-import { loadSaved, saveGames, forget } from './store.js?v=202612111703';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=202612111703';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=202612111703';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=202612111703';
+import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211170437';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211170437';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211170437';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211170437';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211170437';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211170437';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -66,7 +66,7 @@ let dvdRaf = null;
   if (!box || !logo) return;
   const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let x = Math.random() * 0.6 + 0.1, y = Math.random() * 0.5 + 0.1, ci = 0, last = performance.now();
-  let vx = (Math.random() < 0.5 ? -1 : 1) * 110, vy = (Math.random() < 0.5 ? -1 : 1) * 85; // px per second
+  let vx = (Math.random() < 0.5 ? -1 : 1) * 70, vy = (Math.random() < 0.5 ? -1 : 1) * 52; // px per second (slow drift)
   let px = null, py = null;
   const step = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
