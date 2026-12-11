@@ -182,6 +182,18 @@ function classOk(cls, tc) {
   const c = parseTimeControl(tc).cls;
   return cls === 'slow' ? (c === 'classical' || c === 'daily') : c === cls;
 }
+// PGN strings of `names`' standard games with moves in time control `cls` (fast: no full parse)
+export function candidatePgns(text, names, cls) {
+  const set = new Set([].concat(names).map((n) => (n || '').trim().toLowerCase()).filter(Boolean));
+  return splitPgns(text).filter((pgn) =>
+    (!set.size || set.has(quickTag(pgn, 'White').toLowerCase()) || set.has(quickTag(pgn, 'Black').toLowerCase()))
+    && classOk(cls, quickTag(pgn, 'TimeControl')) && /\n\s*\n\s*1\./.test(pgn)
+    && !(quickTag(pgn, 'Variant') && !/standard|from position/i.test(quickTag(pgn, 'Variant'))));
+}
+export function pgnKey(pgn) {
+  const l = quickTag(pgn, 'Link'), site = quickTag(pgn, 'Site');
+  return l && l.startsWith('http') ? l : (site.startsWith('http') ? site : null);
+}
 // opts.limit: stop after this many of the user's games; opts.cls: time-control filter (checked before the slow full parse)
 export function parseGames(text, username, opts = {}) {
   const games = [];
@@ -336,10 +348,12 @@ async function evalPosition(pool, fen, movetime) {
   return pool.analyse(fen, movetime);
 }
 
-export async function analyseGame(game, pool, movetime, shouldStop) {
+// `cached`: engine results saved from an earlier run (skips the engine entirely)
+export async function analyseGame(game, pool, movetime, shouldStop, cached = null) {
   const fens = [game.plies[0].before, ...game.plies.map((p) => p.after)];
-  const evals = await Promise.all(fens.map((f) => (shouldStop() ? Promise.resolve(null) : evalPosition(pool, f, movetime))));
+  const evals = cached || await Promise.all(fens.map((f) => (shouldStop() ? Promise.resolve(null) : evalPosition(pool, f, movetime))));
   if (evals.some((e) => e === null)) return null;
+  game.rawEvals = evals;
   const moves = [];
   const initialBase = game.tc.base;
   game.plies.forEach((p, i) => {

@@ -66,14 +66,14 @@ async function mirrorGet(userId) { try { const d = await idb(); return await new
 async function mirrorPut(userId, val) { try { const d = await idb(); await new Promise((res) => { const t = d.transaction('mirror', 'readwrite'); t.objectStore('mirror').put(val, userId); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* no storage: fine */ } }
 async function mirrorClear(userId) { try { const d = await idb(); await new Promise((res) => { const t = d.transaction('mirror', 'readwrite'); t.objectStore('mirror').delete(userId); t.oncomplete = res; t.onerror = res; }); } catch (e) { /* ignore */ } }
 
-const KEEP_PGN = 300;
 function mergeRows(base, add) {
   const map = new Map(base.map((r) => [r.platform + r.game_id, r]));
-  for (const r of add) { const k = r.platform + r.game_id; const old = map.get(k); if (!old || (r.pgn && !old.pgn)) map.set(k, r); }
-  const rows = [...map.values()].sort((a, b) => (b.ended_at || b.started_at || '').localeCompare(a.ended_at || a.started_at || ''));
-  let withPgn = 0;
-  for (const r of rows) if (r.pgn) { withPgn++; if (withPgn > KEEP_PGN) r.pgn = null; }
-  return rows;
+  for (const r of add) {
+    const k = r.platform + r.game_id; const old = map.get(k);
+    if (!old) map.set(k, r);
+    else if (r.pgn && !old.pgn) map.set(k, { ...old, ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== undefined)) });
+  }
+  return [...map.values()].sort((a, b) => (b.ended_at || b.started_at || '').localeCompare(a.ended_at || a.started_at || ''));
 }
 
 /* ---------- the sync manager ---------- */
@@ -109,7 +109,7 @@ export class GameLibrary {
     return this.rows;
   }
   async add(rows, notify = true) {
-    if (!rows.length) return;
+    if (!rows.length) { await mirrorPut(this.user.id, { rows: this.rows, lastInserted: this.lastInserted || '', savedAt: Date.now() }); return; }
     const before = this.rows.length;
     this.rows = mergeRows(this.rows, rows);
     await mirrorPut(this.user.id, { rows: this.rows, lastInserted: this.lastInserted || '', savedAt: Date.now() });
@@ -121,7 +121,7 @@ export class GameLibrary {
     for (const p of this.platforms()) {
       const st = await s.getState(p);
       if (st && st.username.toLowerCase() === this.profile[p].toLowerCase()) continue;
-      this.onStatus(`Downloading your latest ${p === 'lichess' ? 'Lichess' : 'Chess.com'} games…`);
+      this.onStatus(`Downloading your latest ${p === 'lichess' ? 'Lichess' : 'Chess.com'} games`);
       const rows = await s.initial(p, this.profile[p]);
       await this.add(rows, false);
     }
@@ -140,7 +140,6 @@ export class GameLibrary {
       if (found.length) {
         await this.add(found);
         this.onNewGames(found);
-        const c = await client(); c.rpc('prune_pgns', { keep: KEEP_PGN }).then(() => {}, () => {});
       }
       return found;
     } finally { this.busy = false; }
@@ -154,11 +153,26 @@ export class GameLibrary {
         const st = await s.getState(p);
         if (!st || st.backfill_done) break;
         this.backfill[p] = true;
-        this.onStatus(`Downloading your ${p === 'lichess' ? 'Lichess' : 'Chess.com'} history… ${this.rows.filter((r) => r.platform === p).length.toLocaleString()} games so far`);
+        this.onStatus(`Downloading ${p === 'lichess' ? 'Lichess' : 'Chess.com'} history · ${this.rows.filter((r) => r.platform === p).length.toLocaleString()} games`);
         let res;
         try { res = await s.backfillStep(p, 2); } catch (e) { console.warn('History download paused', e); this.onStatus(''); return; }
         await this.add(res.rows);
         if (res.done) break;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      // Games saved earlier without their moves: fetch the moves so every game can be analyzed
+      for (;;) {
+        if (this.stopped) return;
+        const missing = this.rows.filter((r) => r.platform === p && r.pgn === null).length;
+        if (!missing) break;
+        this.backfill[p] = true;
+        this.onStatus(`Downloading moves · ${missing.toLocaleString()} older games left`);
+        let res;
+        try { res = await s.fillPgnStep(p, 3); } catch (e) { console.warn('Move download paused', e); this.onStatus(''); return; }
+        if (res.rows.length) await this.add(res.rows.map((r) => ({ ...r, platform: p })));
+        // mark games the site no longer has, locally too, so the count goes down
+        if (res.done) { this.rows.forEach((r) => { if (r.platform === p && r.pgn === null) r.pgn = ''; }); await this.add([], false); break; }
+        if (!res.rows.length) break; // nothing more could be fetched right now
         await new Promise((r) => setTimeout(r, 400));
       }
       this.backfill[p] = false;

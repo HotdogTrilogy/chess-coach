@@ -28,20 +28,20 @@ const active = new Set((await all(() => db.from('profiles').select('user_id').gt
 const states = (await all(() => db.from('sync_state').select('user_id, platform, backfill_done'))).filter((s) => active.has(s.user_id));
 console.log(`${active.size} active accounts, ${states.length} linked sites`);
 
-let newGames = 0, oldGames = 0, failures = 0;
+let newGames = 0, oldGames = 0, movesFilled = 0, failures = 0;
 // New games first for everyone, then history for whoever still needs it
 for (const pass of ['new', 'history']) {
   for (const s of states) {
     if (Date.now() > deadline) { console.log('Time budget used up; continuing next run.'); break; }
-    if (pass === 'history' && s.backfill_done) continue;
     const sync = makeSync({ db, userId: s.user_id, headers, pause: 250 });
     try {
       if (pass === 'new') newGames += (await sync.incremental(s.platform)).length;
-      else oldGames += (await sync.backfillStep(s.platform, 6)).rows.length;
+      else if (!s.backfill_done) oldGames += (await sync.backfillStep(s.platform, 6)).rows.length;
+      else movesFilled += (await sync.fillPgnStep(s.platform, 6)).rows.length; // moves for games saved without them
     } catch (e) {
       failures++;
       console.warn(`${pass} sync failed for ${s.platform} account of user ${s.user_id.slice(0, 8)}: ${e.message}`);
     }
   }
 }
-console.log(`Saved ${newGames} new games and ${oldGames} older games. ${failures} failures.`);
+console.log(`Saved ${newGames} new games and ${oldGames} older games; added moves to ${movesFilled} games. ${failures} failures.`);

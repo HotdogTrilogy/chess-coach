@@ -1,10 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { EnginePool, parseGames, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js';
+import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js';
 import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js';
 import { loadSaved, saveGames, forget } from './store.js';
 import { parseHistory, buildHabits, rowsToRecords } from './habits.js';
 import { initAccounts, accountActive, analyzeAccount } from './account.js';
+import { getEvals, putEvals, gameKey } from './evalcache.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,6 +140,13 @@ $('username').addEventListener('blur', renderSaved);
 $('upUser').addEventListener('change', renderSaved);
 
 /* ---------- analysis run ---------- */
+async function ensurePool() {
+  if (state.pool) return state.pool;
+  $('progText').textContent = 'Starting the engine…';
+  const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  state.pool = await startPool(size);
+  return state.pool;
+}
 function filterRecs(recs, cls) {
   return cls && cls !== 'all' ? recs.filter((r) => (cls === 'slow' ? (r.cls === 'classical' || r.cls === 'daily') : r.cls === cls)) : recs;
 }
@@ -158,10 +166,13 @@ function rowsChanged(rows) {
   clearTimeout(habitsTimer);
   habitsTimer = setTimeout(() => {
     try { state.habits = buildHabits(filterRecs(rowsToRecords(rows), $('cls').value)); renderHabits(state.habits); renderOverview(state.report); } catch (e) { console.warn(e); }
+    // New games (or moves for older ones) arrived: fold them into the background analysis
+    if (bg.args) startBackground(rows.filter((r) => r.pgn).map((r) => r.pgn).join('\n\n'), bg.args.names, bg.args.cls, bg.args.movetime);
   }, 1500);
 }
 
 async function runAnalysis(text, user, max, cls, fromUpload = false, historyText = null, rows = null) {
+  stopBackground();
   let parsed = parseGames(text, user, { limit: max, cls });
   if (!parsed.games.length && cls !== 'all') parsed = parseGames(text, user, { limit: max }); // nothing in that time control: use everything rather than fail
   let games = parsed.games.slice(0, max);
@@ -181,17 +192,21 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
   $('progress').scrollIntoView({ behavior: 'smooth', block: 'start' });
   state.stop = false;
   const movetime = parseInt($('depth').value, 10);
-  const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
-  try {
-    if (!state.pool) { $('progText').textContent = 'Starting the engine…'; state.pool = await startPool(size); }
-  } catch (e) {
-    $('progText').innerHTML = `<span class="err">The chess engine could not start in this browser.</span> Try a recent Chrome, Safari or Firefox. <span class="small muted">(${esc(e && e.message || e)})</span>`;
-    return;
+  // Games analyzed before (at this depth or deeper) come straight from the saved results
+  const cached = new Map();
+  for (const g of games) { const ev = await getEvals(g, movetime); if (ev) cached.set(g, ev); }
+  const todo = games.filter((g) => !cached.has(g));
+  if (todo.length) {
+    try { await ensurePool(); }
+    catch (e) {
+      $('progText').innerHTML = `<span class="err">The chess engine could not start in this browser.</span> Try a recent Chrome, Safari or Firefox. <span class="small muted">(${esc(e && e.message || e)})</span>`;
+      return;
+    }
   }
-  const totalPos = games.reduce((s, g) => s + g.plies.length + 1, 0);
+  const totalPos = todo.reduce((s, g) => s + g.plies.length + 1, 0);
   let done = 0; const t0 = performance.now();
-  const origAnalyse = state.pool.analyse.bind(state.pool);
-  state.pool.analyse = async (fen, mt) => { const r = await origAnalyse(fen, mt); done++; tick(); return r; };
+  const origAnalyse = state.pool ? state.pool.analyse.bind(state.pool) : null;
+  if (state.pool) state.pool.analyse = async (fen, mt) => { const r = await origAnalyse(fen, mt); done++; tick(); return r; };
   function tick() {
     const pct = Math.min(100, (done / totalPos) * 100);
     $('progBar').style.width = pct.toFixed(1) + '%';
@@ -199,22 +214,97 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
     const eta = done > 20 ? Math.max(0, (el / done) * (totalPos - done)) : null;
     $('progText').textContent = `${done} of ${totalPos} positions checked` + (eta !== null ? ` · about ${fmtTime(eta)} left` : '');
   }
-  $('progTitle').textContent = `Analyzing ${games.length} game${games.length > 1 ? 's' : ''} as ${state.user}…`;
+  // Analysis kept from earlier in this visit (same player, time control and depth) is reused
+  const ctx = [[].concat(user).join('/'), cls, movetime].join('|');
+  if (bg.ctx !== ctx) { bg.ctx = ctx; bg.analysed = new Map(); }
+  const already = games.length - todo.length;
+  $('progTitle').textContent = todo.length
+    ? `Analyzing ${todo.length} new game${todo.length > 1 ? 's' : ''}${already ? ` (${already} already done)` : ''}…`
+    : 'Loading your analysis…';
+  $('progBar').style.width = '0%';
   const analysed = [];
   for (let gi = 0; gi < games.length; gi++) {
     if (state.stop) break;
-    const g = await analyseGame(games[gi], state.pool, movetime, () => state.stop);
-    if (g) analysed.push(g);
+    const pre = cached.get(games[gi]) || null;
+    const g = await analyseGame(games[gi], state.pool, movetime, () => state.stop, pre);
+    if (g) { analysed.push(g); bg.analysed.set(gameKey(g), g); if (!pre) putEvals(g, movetime, g.rawEvals); }
   }
-  state.pool.analyse = origAnalyse;
+  if (origAnalyse) state.pool.analyse = origAnalyse;
   show('progress', false);
   if (!analysed.length) { show('setup'); setErr('setupErr', 'Stopped before any game finished. Try again with fewer games or Quick depth.'); return; }
-  state.games = analysed;
-  state.report = buildReport(analysed);
+  state.games = [...bg.analysed.values()];
+  state.report = buildReport(state.games);
   if (rows && state.accountRows) { // more history may have arrived while the engine was working
     try { state.habits = buildHabits(filterRecs(rowsToRecords(state.accountRows), cls)); } catch (e) { /* keep earlier habits */ }
   }
   renderReport();
+  if (!state.stop) startBackground(text, [].concat(user), cls, movetime);
+}
+
+/* ---------- analyze every remaining game in the background ---------- */
+const bg = { ctx: '', analysed: new Map(), token: 0, paused: false, left: 0, total: 0, queue: [], queued: new Set(), running: false, args: null };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function stopBackground() { bg.token++; bg.args = null; bg.queue = []; bg.queued = new Set(); bg.running = false; bgPill(''); }
+function bgPill(html) { const el = $('bgPill'); el.innerHTML = html; el.classList.toggle('hidden', !html); }
+function bgStatus() {
+  const done = bg.total - bg.left;
+  bgPill(`${bg.paused ? 'Paused' : 'Analyzing games'} ${done.toLocaleString()}/${bg.total.toLocaleString()}<button type="button" class="pillbtn" id="bgToggle">${bg.paused ? 'Resume' : 'Pause'}</button>`);
+  $('bgToggle').onclick = () => { bg.paused = !bg.paused; bgStatus(); };
+}
+const pgnDate = (pgn) => { const t = (k) => (pgn.match(new RegExp('\\[' + k + ' "([^"]*)"\\]')) || [])[1] || ''; return (t('UTCDate') || t('Date')) + ' ' + t('UTCTime'); };
+// Adds games to the background queue (starting the worker if needed). Newest games go first.
+function startBackground(text, names, cls, movetime) {
+  const same = bg.args && bg.args.cls === cls && bg.args.movetime === movetime && bg.args.names.join('/') === names.join('/');
+  if (!same) { bg.token++; bg.queue = []; bg.queued = new Set(); bg.running = false; bg.total = 0; bg.left = 0; }
+  bg.args = { names, cls, movetime };
+  const known = new Set([...bg.analysed.values()].map((g) => g.link).filter(Boolean));
+  const add = candidatePgns(text, names, cls).filter((pgn) => { const k = pgnKey(pgn); return !k || (!known.has(k) && !bg.queued.has(k)); });
+  if (!add.length && !bg.running) return;
+  add.forEach((pgn) => { const k = pgnKey(pgn); if (k) bg.queued.add(k); });
+  bg.queue.push(...add);
+  bg.queue.sort((a, b) => (pgnDate(b) > pgnDate(a) ? 1 : -1));
+  bg.left = bg.queue.length; bg.total = bg.analysed.size + bg.left;
+  if (!bg.running) runBackground(bg.token);
+  else bgStatus();
+}
+async function runBackground(token) {
+  const alive = () => token === bg.token;
+  bg.running = true;
+  bgStatus();
+  let sinceRefresh = 0, lastRefresh = Date.now();
+  try {
+    while (alive() && bg.queue.length) {
+      const pgn = bg.queue.shift();
+      const { movetime, names } = bg.args;
+      const { games } = parseGames(pgn, names);
+      const g = games[0];
+      if (g && !bg.analysed.has(gameKey(g))) {
+        while (alive() && (bg.paused || document.hidden)) await sleep(1000);
+        if (!alive()) return;
+        const pre = await getEvals(g, movetime);
+        if (!pre) { try { await ensurePool(); } catch (e) { bgPill(''); return; } }
+        const done = await analyseGame(g, state.pool, movetime, () => !alive(), pre);
+        if (!alive()) return;
+        if (done) { bg.analysed.set(gameKey(done), done); if (!pre) putEvals(done, movetime, done.rawEvals); sinceRefresh++; }
+        await sleep(pre ? 0 : 30); // stay responsive
+      }
+      bg.left = bg.queue.length; bg.total = bg.analysed.size + bg.left;
+      bgStatus();
+      if (sinceRefresh >= 10 || (sinceRefresh && Date.now() - lastRefresh > 20000)) { refreshReport(); sinceRefresh = 0; lastRefresh = Date.now(); }
+    }
+    if (!alive()) return;
+    refreshReport();
+    bgPill(`✓ All ${bg.analysed.size.toLocaleString()} games analyzed`);
+    setTimeout(() => { if (alive() && !bg.queue.length) bgPill(''); }, 6000);
+  } finally { if (alive()) bg.running = false; }
+}
+// Re-render with every game analyzed so far, without moving the user off the tab they're on
+function refreshReport() {
+  if (!state.report) return;
+  state.games = [...bg.analysed.values()];
+  state.report = buildReport(state.games);
+  const r = state.report;
+  renderOverview(r); renderWeak(r); renderOpenings(r); updatePuzzles(r);
 }
 function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; }
 $('stop').addEventListener('click', () => { state.stop = true; $('stop').disabled = true; $('progText').textContent = 'Finishing the current game…'; setTimeout(() => { $('stop').disabled = false; }, 3000); });
@@ -267,7 +357,7 @@ function renderOverview(r) {
   if (hb && hb.now.length) html += nowCard(hb.now);
   html += `<div class="card">
     <h2>Your snapshot</h2>
-    <p class="muted small">${g} game${g > 1 ? 's' : ''} as <b>${esc(state.user)}</b></p>
+    <p class="muted small">${g.toLocaleString()} game${g > 1 ? 's' : ''} analyzed as <b>${esc(state.user)}</b>${bg.left > 0 && bg.ctx ? ` · the other ${bg.left.toLocaleString()} are being analyzed in the background, and this page updates as they finish` : ''}</p>
     <div class="tiles">
       <div class="tile"><div class="v">${r.record.win}–${r.record.draw}–${r.record.loss}</div><div class="k">Won–drawn–lost</div></div>
       <div class="tile"><div class="v">${pct(r.accuracy)}%</div><div class="k">Avg. accuracy</div></div>
@@ -386,14 +476,28 @@ function renderOpenings(r) {
 
 /* ---------- puzzles ---------- */
 const pz = { list: [], all: [], idx: 0, filter: 'all', solved: new Set(), tried: new Set(), chess: null, done: false };
+const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.solved = new Set(); pz.tried = new Set();
+  renderPzChips(r);
+  setPzFilter('all');
+}
+// New puzzles arrived from background analysis: keep the current puzzle on screen
+function updatePuzzles(r) {
+  const cur = pz.list[pz.idx];
+  pz.all = r.puzzles;
+  renderPzChips(r);
+  pz.list = pz.filter === 'all' ? pz.all : pz.all.filter((p) => (p.tags || []).includes(pz.filter));
+  $('pzFilters').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === pz.filter));
+  const k = cur ? pz.list.findIndex((p) => pkey(p) === pkey(cur)) : -1;
+  if (k >= 0) { pz.idx = k; updateMeta(); } else { pz.idx = 0; loadPuzzle(); }
+}
+function renderPzChips(r) {
   const tags = {};
   r.puzzles.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
   $('pzFilters').innerHTML = `<button data-f="all">All (${r.puzzles.length})</button>` +
     Object.entries(tags).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<button data-f="${esc(t)}">${esc(TAGS[t]?.label || t)} (${n})</button>`).join('');
   $('pzFilters').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setPzFilter(b.dataset.f)));
-  setPzFilter('all');
 }
 function setPzFilter(f) {
   pz.filter = f;
@@ -418,7 +522,12 @@ function loadPuzzle() {
   };
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
   setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
-  $('pzMeta').innerHTML = `Puzzle ${pz.idx + 1} of ${pz.list.length} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
+  updateMeta();
+  updateScore();
+}
+function updateMeta() {
+  const p = pz.list[pz.idx]; if (!p) return;
+  $('pzMeta').innerHTML = `Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
   updateScore();
 }
 function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
@@ -431,7 +540,7 @@ async function onUserMove(orig, dest) {
   let promo;
   if (piece && piece.type === 'p' && (dest[1] === '8' || dest[1] === '1')) promo = (p.best.slice(0, 4) === orig + dest && p.best[4]) ? p.best[4] : 'q';
   const uci = orig + dest + (promo || '');
-  pz.tried.add(p.id);
+  pz.tried.add(pkey(p));
   const fenBefore = pz.chess.fen();
   const mv = pz.chess.move({ from: orig, to: dest, promotion: promo || 'q' });
   if (!mv) { loadPuzzle(); return; }
@@ -442,6 +551,7 @@ async function onUserMove(orig, dest) {
   // Check whether it's an equally good alternative
   setFeedback('Checking your move…');
   try {
+    await ensurePool();
     const ref = await state.pool.analyse(fenBefore, 250);
     const alt = await state.pool.analyse(pz.chess.fen(), 250);
     const pov = (w) => (p.color === 'w' ? w : 100 - w);
@@ -452,7 +562,7 @@ async function onUserMove(orig, dest) {
   setTimeout(() => { if (pz.list[pz.idx] === p && !pz.done) { pz.chess = new Chess(p.fen); state.cg.set({ fen: p.fen, lastMove: undefined, movable: { color: p.color === 'w' ? 'white' : 'black', dests: dests(pz.chess) }, turnColor: p.color === 'w' ? 'white' : 'black' }); } }, 900);
 }
 function solved(p, msg) {
-  pz.solved.add(p.id); pz.done = true;
+  pz.solved.add(pkey(p)); pz.done = true;
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
   const line = p.pvSan && p.pvSan.length > 1 ? `<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>` : '';
   setFeedback(`${msg} In the game you played ${esc(p.played)}.${line}`, 'ok');
@@ -476,7 +586,7 @@ $('pzHint').addEventListener('click', () => {
 });
 $('pzShow').addEventListener('click', () => {
   const p = pz.list[pz.idx]; if (!p) return;
-  pz.tried.add(p.id); pz.done = true;
+  pz.tried.add(pkey(p)); pz.done = true;
   state.cg.setAutoShapes([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }]);
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
   setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. You played ${esc(p.played)}${p.replySan ? ` (they could answer ${esc(p.replySan)})` : ''}.<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>`);
@@ -553,4 +663,4 @@ function md(t) {
 
 loadPrefs();
 renderSaved();
-initAccounts({ analyze: analyzeRows, rowsChanged, show, esc });
+initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, signedOut: () => { stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });

@@ -13,7 +13,7 @@ const siteName = (p) => (p === 'lichess' ? 'Lichess' : 'Chess.com');
 
 function pill(text) { const el = $('syncPill'); el.textContent = text || ''; el.classList.toggle('hidden', !text); }
 let toastTimer;
-function toast(text) { const el = $('toast'); el.textContent = text; el.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 6000); }
+function toast(text) { const el = $('toast'); el.textContent = text; el.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 4000); }
 function friendly(e) {
   const m = (e && (e.message || e.error_description)) || String(e);
   if (/invalid login credentials/i.test(m)) return 'That email and password don\'t match. Try again or reset your password.';
@@ -143,8 +143,8 @@ async function enter(u, fresh) {
     onChange: (rows) => { renderCard(); H.rowsChanged(rows); },
     onStatus: pill,
     onNewGames: (rows) => {
-      const s = rows.slice(0, 3).map((r) => `${r.score === 1 ? 'Win' : r.score === 0 ? 'Loss' : 'Draw'} vs ${r.opp_name || '?'}`).join(', ');
-      toast(`${rows.length} new game${rows.length > 1 ? 's' : ''} saved: ${s}${rows.length > 3 ? '…' : ''}`);
+      const r = rows[0];
+      toast(rows.length === 1 ? `+1 game · ${r.score === 1 ? 'Win' : r.score === 0 ? 'Loss' : 'Draw'} vs ${r.opp_name || '?'}` : `+${rows.length} new games`);
     },
   });
   renderCard('Loading your saved games…');
@@ -155,10 +155,10 @@ async function enter(u, fresh) {
     renderCard();
     cloud.touch(user.id);
     // Older games download in the background while you use the app
-    const bg = fresh ? lib.runBackfill() : lib.checkNew().then(() => lib.runBackfill());
-    bg.then(() => renderCard(), (e) => console.warn(e));
+    lib.runBackfill().then(() => renderCard(), (e) => console.warn(e));
     lib.startPolling(3);
-    if (fresh) await analyzeAccount(true);
+    // Show the report right away: saved analysis loads instantly, only new games use the engine
+    await analyzeAccount(fresh);
   } catch (e) {
     console.error(e);
     pill('');
@@ -182,21 +182,22 @@ function renderCard(note = '') {
     <p class="small muted">${backfilling ? 'Still downloading your older games in the background. You can use the app meanwhile.' : rows.length ? 'Your games are saved and check for new ones every few minutes while the app is open.' : ''}${newest ? ` Latest game: ${new Date(newest).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : ''}</p>
     ${note ? `<p class="small">${esc(note)}</p>` : ''}
     <div class="actions">
-      <button class="btn" id="aAnalyze">Analyze my games</button>
+      <button class="btn" id="aAnalyze">Refresh analysis</button>
       <button class="btn ghost" id="aEdit">Linked accounts</button>
       <button class="btn ghost" id="aOut">Sign out</button>
     </div>`;
   $('aAnalyze').addEventListener('click', () => analyzeAccount());
   $('aEdit').addEventListener('click', () => renderLinkForm(false));
-  $('aOut').addEventListener('click', async () => { if (lib) lib.stop(); lib = null; pill(''); await cloud.signOut(); user = profile = null; mode = 'signin'; renderSignedOut(); });
+  $('aOut').addEventListener('click', async () => { if (lib) lib.stop(); lib = null; pill(''); H.signedOut(); await cloud.signOut(); user = profile = null; mode = 'signin'; renderSignedOut(); });
 }
 
 export async function analyzeAccount(skipCheck = false) {
   if (!lib) return;
-  const b = $('aAnalyze'); if (b) { b.disabled = true; b.textContent = 'Checking for new games…'; }
+  const label = (t, off) => { const b = $('aAnalyze'); if (b) { b.disabled = !!off; b.textContent = t; } };
+  label('Checking for new games…', true);
   if (!skipCheck) { try { await lib.checkNew(); } catch (e) { /* use what we have */ } }
-  await H.analyze(lib.rows, names());
-  if ($('aAnalyze')) { $('aAnalyze').disabled = false; $('aAnalyze').textContent = 'Analyze my games'; }
+  label('Analyzing…', true);
+  try { await H.analyze(lib.rows, names()); } finally { label('Refresh analysis'); }
 }
 
 function renderLinkForm(required) {
@@ -236,7 +237,7 @@ function renderLinkForm(required) {
     let armed = false;
     $('lDel').addEventListener('click', async () => {
       if (!armed) { armed = true; $('lDel').textContent = 'Tap again to permanently delete'; return; }
-      try { if (lib) lib.stop(); lib = null; pill(''); await cloud.deleteAccount(user.id); user = profile = null; mode = 'create'; renderSignedOut('Your account and saved games were deleted.'); }
+      try { if (lib) lib.stop(); lib = null; pill(''); H.signedOut(); await cloud.deleteAccount(user.id); user = profile = null; mode = 'create'; renderSignedOut('Your account and saved games were deleted.'); }
       catch (e) { err(friendly(e)); }
     });
   }
