@@ -31,6 +31,51 @@ async function startPool(size) {
   throw lastErr || new Error('No engine available');
 }
 
+/* ---------- loading screen (shown until we know what to show) ---------- */
+let loaderSafety = setTimeout(hideLoader, 20000);
+function loader(text, pct = null) {
+  if (document.body.classList.contains('loading') === false) return;
+  $('loaderText').textContent = text;
+  $('loaderBarWrap').classList.toggle('hidden', pct === null);
+  if (pct !== null) $('loaderBar').style.width = Math.max(3, Math.min(100, pct)) + '%';
+  clearTimeout(loaderSafety); loaderSafety = setTimeout(hideLoader, 20000); // never get stuck behind it
+}
+// The old TV screensaver: the logo drifts, bounces off the edges and changes color on every bounce
+const DVD_COLORS = ['#3b6e4f', '#c9a227', '#2f6fb3', '#c0392b', '#8e44ad', '#d9822b', '#16a085'];
+let dvdRaf = null;
+(function startDvd() {
+  const box = $('loader'), logo = $('dvd');
+  if (!box || !logo) return;
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let x = Math.random() * 0.6 + 0.1, y = Math.random() * 0.5 + 0.1, ci = 0, last = performance.now();
+  let vx = (Math.random() < 0.5 ? -1 : 1) * 110, vy = (Math.random() < 0.5 ? -1 : 1) * 85; // px per second
+  let px = null, py = null;
+  const step = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const W = box.clientWidth - logo.offsetWidth, H = box.clientHeight - logo.offsetHeight - 60; // leave room for the status line
+    if (px === null) { px = x * Math.max(0, W); py = y * Math.max(0, H); }
+    if (still) { px = W / 2; py = H / 2; } else {
+      px += vx * dt; py += vy * dt;
+      let bounced = false;
+      if (px <= 0) { px = 0; vx = Math.abs(vx); bounced = true; } else if (px >= W) { px = Math.max(0, W); vx = -Math.abs(vx); bounced = true; }
+      if (py <= 0) { py = 0; vy = Math.abs(vy); bounced = true; } else if (py >= H) { py = Math.max(0, H); vy = -Math.abs(vy); bounced = true; }
+      if (bounced) { ci = (ci + 1) % DVD_COLORS.length; logo.style.color = DVD_COLORS[ci]; }
+    }
+    logo.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+    if (!still) dvdRaf = requestAnimationFrame(step);
+  };
+  dvdRaf = requestAnimationFrame(step);
+})();
+function hideLoader() {
+  clearTimeout(loaderSafety);
+  cancelAnimationFrame(dvdRaf);
+  if (!document.body.classList.contains('loading')) return;
+  document.body.classList.remove('loading');
+  const el = $('loader'); el.classList.add('gone'); setTimeout(() => el.classList.add('hidden'), 350);
+  window.scrollTo({ top: 0 });
+}
+const loaderOn = () => document.body.classList.contains('loading');
+
 const state = { platform: 'chesscom', pool: null, stop: false, report: null, user: '', games: [] };
 
 /* ---------- settings memory ---------- */
@@ -181,6 +226,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
       ? `Found ${parsed.total} games but none were played by "${[].concat(user).join(' / ')}". Check the username.`
       : 'No games found in that text. Make sure it is a PGN file.';
     if (fromUpload) setErr('uploadErr', msg); else setErr('setupErr', msg);
+    hideLoader();
     return;
   }
   state.user = parsed.user;
@@ -199,6 +245,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
   if (todo.length) {
     try { await ensurePool(); }
     catch (e) {
+      hideLoader();
       $('progText').innerHTML = `<span class="err">The chess engine could not start in this browser.</span> Try a recent Chrome, Safari or Firefox. <span class="small muted">(${esc(e && e.message || e)})</span>`;
       return;
     }
@@ -213,6 +260,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
     const el = (performance.now() - t0) / 1000;
     const eta = done > 20 ? Math.max(0, (el / done) * (totalPos - done)) : null;
     $('progText').textContent = `${done} of ${totalPos} positions checked` + (eta !== null ? ` · about ${fmtTime(eta)} left` : '');
+    if (loaderOn()) loader(`Analyzing ${todo.length} new game${todo.length > 1 ? 's' : ''}` + (eta !== null ? ` · about ${fmtTime(eta)} left` : ''), pct);
   }
   // Analysis kept from earlier in this visit (same player, time control and depth) is reused
   const ctx = [[].concat(user).join('/'), cls, movetime].join('|');
@@ -231,7 +279,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
   }
   if (origAnalyse) state.pool.analyse = origAnalyse;
   show('progress', false);
-  if (!analysed.length) { show('setup'); setErr('setupErr', 'Stopped before any game finished. Try again with fewer games or Quick depth.'); return; }
+  if (!analysed.length) { hideLoader(); show('setup'); setErr('setupErr', 'Stopped before any game finished. Try again with fewer games or Quick depth.'); return; }
   state.games = [...bg.analysed.values()];
   state.report = buildReport(state.games);
   if (rows && state.accountRows) { // more history may have arrived while the engine was working
@@ -358,7 +406,9 @@ function renderReport() {
   const r = state.report;
   show('report');
   renderOverview(r); renderHabits(state.habits); renderWeak(r); renderOpenings(r); renderPuzzles(r); renderCoach(r);
+  const wasLoading = loaderOn();
   openTab('overview');
+  if (wasLoading) hideLoader();
 }
 
 function renderOverview(r) {
@@ -767,4 +817,4 @@ function md(t) {
 
 loadPrefs();
 renderSaved();
-initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, signedOut: () => { stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });
+initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, signedOut: () => { stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });

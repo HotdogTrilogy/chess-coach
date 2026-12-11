@@ -27,14 +27,14 @@ function friendly(e) {
 export async function initAccounts(hooks) {
   H = hooks;
   const c = await cloud.client();
-  if (!c) return; // accounts not set up, or not reachable from this page (e.g. inside Claude): guest mode only
+  if (!c) { H.hideLoader(); return; } // accounts not set up, or not reachable from this page (e.g. inside Claude): guest mode only
   H.show('acct'); H.show('guestTitle');
   document.body.classList.add('acct-on');
   try { if (localStorage.getItem('wsc-guest')) document.body.classList.add('guest'); } catch (e) { /* ignore */ }
   $('backToAcct').addEventListener('click', () => setGuest(false));
   cloud.onAuth((event) => { if (event === 'PASSWORD_RECOVERY') renderRecovery(); });
   const u = await cloud.currentUser();
-  if (u) await enter(u, false); else renderSignedOut();
+  if (u) { H.loader('Signing you in…'); await enter(u, false); } else { renderSignedOut(); H.hideLoader(); }
 }
 
 /* ---------- signed out ---------- */
@@ -137,7 +137,7 @@ async function enter(u, fresh) {
   user = u;
   setGuestSilently();
   profile = await cloud.getProfile(u.id);
-  if (!profile || (!profile.chesscom && !profile.lichess)) { renderLinkForm(true); return; }
+  if (!profile || (!profile.chesscom && !profile.lichess)) { H.hideLoader(); renderLinkForm(true); return; }
   document.body.classList.add('signed-in');
   if (lib) lib.stop();
   lib = new cloud.GameLibrary(user, profile, {
@@ -150,9 +150,12 @@ async function enter(u, fresh) {
   });
   renderCard('Loading your saved games…');
   try {
+    H.loader('Loading your games…');
     await lib.load();
     renderCard();
+    H.loader('Loading your analysis…');
     await syncAnalyses();
+    H.loader(lib.rows.length ? 'Checking for new games…' : 'Downloading your latest games…');
     await lib.firstDownload();      // only does work for a site that hasn't been downloaded yet
     renderCard();
     cloud.touch(user.id);
@@ -164,6 +167,7 @@ async function enter(u, fresh) {
   } catch (e) {
     console.error(e);
     pill('');
+    H.hideLoader();
     renderCard(`Couldn't load your games: ${friendly(e)}`);
   }
 }

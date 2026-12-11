@@ -134,11 +134,31 @@ body.signed-in #setup .row { grid-template-columns: 1fr 1fr; }
 .optable th { font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }
 .optable td.n, .optable th.n { text-align: right; white-space: nowrap; width: 72px; }
 .pillbtn { margin-left: 6px; background: transparent; color: inherit; border: 0; padding: 0; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; opacity: .8; }
+/* Loading screen */
+body.loading main { visibility: hidden; }
+.loader { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; align-items: center; justify-content: center; transition: opacity .3s; }
+.loader.gone { opacity: 0; pointer-events: none; }
+.dvd { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; color: var(--accent); font-family: Fraunces, Georgia, serif; font-weight: 700; font-size: clamp(22px, 5vw, 34px); white-space: nowrap; will-change: transform; transition: color .25s; user-select: none; }
+.dvd-board { width: 1.15em; height: 1.15em; border-radius: 4px; }
+.loader-status { position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(280px, 80vw); text-align: center; }
+.loader-status p { color: var(--muted); font-size: 13px; margin: 0; min-height: 20px; }
+.loader-bar { height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 14px; }
+.loader-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
 .cg-wrap coords { font-size: 9px; }
 </style>
 </head>
-<body>
+<body class="loading">
+<div id="loader" class="loader" role="status" aria-live="polite">
+  <div id="dvd" class="dvd" aria-hidden="true">
+    <svg viewBox="0 0 20 20" class="dvd-board"><rect width="10" height="10" fill="currentColor"/><rect x="10" y="10" width="10" height="10" fill="currentColor"/><rect x="10" width="10" height="10" fill="currentColor" opacity=".35"/><rect y="10" width="10" height="10" fill="currentColor" opacity=".35"/></svg>
+    <span>Chess Coach</span>
+  </div>
+  <div class="loader-status">
+    <p id="loaderText">Loading…</p>
+    <div class="loader-bar hidden" id="loaderBarWrap"><div id="loaderBar"></div></div>
+  </div>
+</div>
 <main>
   <section class="hero">
     <h1>Chess Weak-Spot Coach</h1>
