@@ -28,6 +28,9 @@ export async function initAccounts(hooks) {
   const c = await cloud.client();
   if (!c) return; // accounts not set up, or not reachable from this page (e.g. inside Claude): guest mode only
   H.show('acct'); H.show('guestTitle');
+  document.body.classList.add('acct-on');
+  try { if (localStorage.getItem('wsc-guest')) document.body.classList.add('guest'); } catch (e) { /* ignore */ }
+  $('backToAcct').addEventListener('click', () => setGuest(false));
   cloud.onAuth((event) => { if (event === 'PASSWORD_RECOVERY') renderRecovery(); });
   const u = await cloud.currentUser();
   if (u) await enter(u, false); else renderSignedOut();
@@ -36,30 +39,37 @@ export async function initAccounts(hooks) {
 /* ---------- signed out ---------- */
 function renderSignedOut(msg = '') {
   document.body.classList.remove('signed-in');
+  const create = mode === 'create';
   const el = $('acct');
   el.innerHTML = `
-    <h2>Save your games with a free account</h2>
-    <p class="muted small">Your whole game history downloads once and stays up to date automatically, so Habits and analysis are ready whenever you come back, on any device.</p>
-    <div class="acct-tabs"><button data-m="create" class="${mode === 'create' ? 'on' : ''}">Create account</button><button data-m="signin" class="${mode === 'signin' ? 'on' : ''}">Sign in</button></div>
+    <div class="acct-tabs"><button data-m="create" class="${create ? 'on' : ''}">Create account</button><button data-m="signin" class="${create ? '' : 'on'}">Sign in</button></div>
     <form id="acctForm" autocomplete="on">
       <label for="aEmail">Email</label>
       <input type="text" id="aEmail" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required>
-      <label for="aPass">Password</label>
-      <input type="password" id="aPass" autocomplete="${mode === 'create' ? 'new-password' : 'current-password'}" required>
-      ${mode === 'create' ? `
+      <label for="aPass">Password ${create ? '<span class="hint">(8+ characters)</span>' : ''}</label>
+      <input type="password" id="aPass" autocomplete="${create ? 'new-password' : 'current-password'}" required>
+      ${create ? `
+      <label>Your usernames <span class="hint">(at least one)</span></label>
       <div class="row row2">
-        <div><label for="aCc">Chess.com username</label><input type="text" id="aCc" autocapitalize="none" spellcheck="false" placeholder="optional"></div>
-        <div><label for="aLi">Lichess username</label><input type="text" id="aLi" autocapitalize="none" spellcheck="false" placeholder="optional"></div>
-      </div>
-      <p class="small muted" style="margin-top:6px">Add at least one. Only your public games are read; the app never signs in to Chess.com or Lichess.</p>` : `
-      <p class="small" style="margin-top:8px"><button type="button" class="linkbtn" id="aForgot">Forgot your password?</button></p>`}
-      <button class="btn wide" type="submit" id="aGo">${mode === 'create' ? 'Create account & analyze' : 'Sign in'}</button>
+        <input type="text" id="aCc" autocapitalize="none" spellcheck="false" placeholder="Chess.com" aria-label="Chess.com username">
+        <input type="text" id="aLi" autocapitalize="none" spellcheck="false" placeholder="Lichess" aria-label="Lichess username">
+      </div>` : `
+      <p class="small" style="margin:8px 0 0"><button type="button" class="linkbtn" id="aForgot">Forgot your password?</button></p>`}
+      <button class="btn wide" type="submit" id="aGo">${create ? 'Create account' : 'Sign in'}</button>
     </form>
-    <p class="small muted" style="margin-top:10px">Or skip the account and use the form below.</p>
-    <p class="err ${msg ? '' : 'hidden'}" id="aErr">${esc(msg)}</p>`;
+    <p class="err ${msg ? '' : 'hidden'}" id="aErr">${esc(msg)}</p>
+    <div class="or">or</div>
+    <button type="button" class="btn ghost" style="width:100%" id="aGuest">Continue without an account</button>`;
   el.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.m; renderSignedOut(); }));
   if ($('aForgot')) $('aForgot').addEventListener('click', forgot);
-  $('acctForm').addEventListener('submit', (e) => { e.preventDefault(); mode === 'create' ? createAccount() : signInFlow(); });
+  $('acctForm').addEventListener('submit', (e) => { e.preventDefault(); create ? createAccount() : signInFlow(); });
+  $('aGuest').addEventListener('click', () => setGuest(true));
+}
+function setGuestSilently() { document.body.classList.remove('guest'); try { localStorage.removeItem('wsc-guest'); } catch (e) { /* ignore */ } }
+function setGuest(on) {
+  document.body.classList.toggle('guest', on);
+  try { localStorage.setItem('wsc-guest', on ? '1' : ''); } catch (e) { /* ignore */ }
+  window.scrollTo({ top: 0 });
 }
 function err(msg) { const e = $('aErr'); if (e) { e.textContent = msg; e.classList.toggle('hidden', !msg); } }
 function busy(on, label) { const b = $('aGo'); if (b) { b.disabled = on; if (label) b.textContent = label; } }
@@ -82,17 +92,17 @@ async function createAccount() {
   err('');
   if (!email || !pass) return err('Enter an email and a password.');
   if (pass.length < 8) return err('Choose a password with at least 8 characters.');
-  if (!cc && !li) return err('Add your Chess.com or Lichess username (or both).');
+  if (!cc && !li) return err('Add your Chess.com or Lichess username, or both.');
   busy(true, 'Checking your usernames…');
   for (const [p, n] of [['chesscom', cc], ['lichess', li]]) {
-    if (n && !(await checkUsername(p, n))) { busy(false, 'Create account & analyze'); return err(`Couldn't find "${n}" on ${siteName(p)}. Check the spelling.`); }
+    if (n && !(await checkUsername(p, n))) { busy(false, 'Create account'); return err(`Couldn't find "${n}" on ${siteName(p)}. Check the spelling.`); }
   }
   try {
     busy(true, 'Creating your account…');
     const u = await cloud.signUp(email, pass);
     await cloud.saveProfile(u.id, cc, li);
     await enter(u, true);
-  } catch (e) { busy(false, 'Create account & analyze'); err(friendly(e)); }
+  } catch (e) { busy(false, 'Create account'); err(friendly(e)); }
 }
 async function signInFlow() {
   const email = $('aEmail').value.trim(), pass = $('aPass').value;
@@ -124,6 +134,7 @@ function renderRecovery() {
 /* ---------- signed in ---------- */
 async function enter(u, fresh) {
   user = u;
+  setGuestSilently();
   profile = await cloud.getProfile(u.id);
   if (!profile || (!profile.chesscom && !profile.lichess)) { renderLinkForm(true); return; }
   document.body.classList.add('signed-in');

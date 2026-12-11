@@ -100,6 +100,14 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12
 .hrow.few { opacity: .55; }
 @media (max-width: 520px) { .hrow { grid-template-columns: 1fr 70px; } .hrow .track { grid-column: 1 / -1; grid-row: 2; } }
 body.signed-in .guest-only { display: none !important; }
+/* Where accounts work: signed-out visitors see the sign-up card first; the guest form opens from a button */
+body.acct-on:not(.signed-in):not(.guest) #setup { display: none; }
+body.acct-on.guest:not(.signed-in) #acct { display: none; }
+.guest-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.guest-head h3 { margin: 0; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0; }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.hint { font-size: 12px; color: var(--muted); font-weight: 400; }
 body.signed-in #setupTitle { display: block !important; }
 body.signed-in #setup .row { grid-template-columns: 1fr 1fr; }
 .acct-tabs { display: flex; gap: 6px; margin: 4px 0 6px; }
@@ -118,7 +126,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
 <main>
   <section class="hero">
     <h1>Chess Weak-Spot Coach</h1>
-    <p>Enter your Chess.com or Lichess username. A chess engine checks your recent games right in your browser and finds your recurring mistakes. You get puzzles from your own positions, opening fixes, and themed training.</p>
+    <p>Find the mistakes you keep making, and when you make them, from your own Chess.com and Lichess games.</p>
   </section>
 
   <!-- Account (shown only where accounts work) -->
@@ -127,7 +135,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   <!-- Setup -->
   <section class="card" id="setup">
     <h2 class="hidden" id="setupTitle">Analysis settings</h2>
-    <h3 class="hidden guest-only" id="guestTitle">Or try it without an account</h3>
+    <div class="hidden guest-only guest-head" id="guestTitle"><h3>Without an account</h3><button type="button" class="linkbtn" id="backToAcct">← Sign in</button></div>
     <div class="seg guest-only" id="platform">
       <button data-v="chesscom" class="on">Chess.com</button>
       <button data-v="lichess">Lichess</button>
@@ -232,7 +240,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </section>
 
   <footer>
-    Games are analyzed on your device with Stockfish (GPLv3). Board by chessground (GPLv3), rules by chess.js. Themed puzzles link to Lichess's free puzzle trainer. Without an account, your games are saved only in this browser. With an account, they're stored in your private account and only you can see them. Game data comes from the public Chess.com and Lichess APIs. This app is not affiliated with or endorsed by Chess.com or Lichess.
+    Games are analyzed on your device with Stockfish. Not affiliated with or endorsed by Chess.com or Lichess. Built with Stockfish and chessground (GPLv3) and chess.js; themed puzzles link to Lichess.
   </footer>
 </main>
 <div id="syncPill" class="syncpill hidden"></div>
