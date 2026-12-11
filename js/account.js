@@ -1,6 +1,6 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211170437';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211170437';
+import * as cloud from './cloud.js?v=20261211171213';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211171213';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -32,6 +32,7 @@ export async function initAccounts(hooks) {
   document.body.classList.add('acct-on');
   try { if (localStorage.getItem('wsc-guest')) document.body.classList.add('guest'); } catch (e) { /* ignore */ }
   $('backToAcct').addEventListener('click', () => setGuest(false));
+  $('acctBtn').addEventListener('click', (e) => { e.stopPropagation(); $('acctMenu').classList.contains('hidden') ? openMenu() : closeMenu(); });
   cloud.onAuth((event) => { if (event === 'PASSWORD_RECOVERY') renderRecovery(); });
   const u = await cloud.currentUser();
   if (u) { H.loader('Signing you in…'); await enter(u, false); } else { renderSignedOut(); H.hideLoader(); }
@@ -40,6 +41,7 @@ export async function initAccounts(hooks) {
 /* ---------- signed out ---------- */
 function renderSignedOut(msg = '') {
   document.body.classList.remove('signed-in');
+  delete $('acct').dataset.form; H.show('acct'); hideTopbarAccount();
   const create = mode === 'create';
   const el = $('acct');
   el.innerHTML = `
@@ -149,6 +151,7 @@ async function enter(u, fresh) {
     },
   });
   renderCard('Loading your saved games…');
+  statusNote = '';
   try {
     H.loader('Loading your games…');
     await lib.load();
@@ -168,33 +171,60 @@ async function enter(u, fresh) {
     console.error(e);
     pill('');
     H.hideLoader();
-    renderCard(`Couldn't load your games: ${friendly(e)}`);
+    renderCard(`Couldn't load your games. ${friendly(e)}`);
   }
 }
 
-function renderCard(note = '') {
+// Signed in: the top bar shows the account button + one status line; the big card is only for forms
+const ICON_REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_LINK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></svg>';
+const ICON_OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H6M10.5 11l3-3-3-3M13.5 8H6"/></svg>';
+let statusNote = '', refreshing = false, agoTimer = null;
+function ago(t) {
+  if (!t) return '';
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 45) return 'just now';
+  const m = Math.round(s / 60); if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60); return `${h} hr${h > 1 ? 's' : ''} ago`;
+}
+function renderCard(note = null) {
   if (!user) return;
+  if (note !== null) statusNote = note;
   const rows = lib ? lib.rows : [];
   const by = (p) => rows.filter((r) => r.platform === p).length;
   const backfilling = lib && Object.values(lib.backfill).some(Boolean);
-  const newest = rows[0] && (rows[0].ended_at || rows[0].started_at);
-  $('acct').innerHTML = `
-    <h2>Welcome back</h2>
-    <div class="acct-meta">
-      <span>${esc(user.email)}</span>
-      ${profile.chesscom ? `<span>Chess.com: <b>${esc(profile.chesscom)}</b> (${by('chesscom').toLocaleString()} games)</span>` : ''}
-      ${profile.lichess ? `<span>Lichess: <b>${esc(profile.lichess)}</b> (${by('lichess').toLocaleString()} games)</span>` : ''}
+  // top bar
+  H.show('acctWrap');
+  $('acctInitial').textContent = (user.email || '?')[0].toUpperCase();
+  $('acctMenu').innerHTML = `
+    <div class="who"><b>${esc(user.email)}</b>
+      ${profile.chesscom ? `<span>Chess.com · ${esc(profile.chesscom)} (${by('chesscom').toLocaleString()} games)</span>` : ''}
+      ${profile.lichess ? `<span>Lichess · ${esc(profile.lichess)} (${by('lichess').toLocaleString()} games)</span>` : ''}
     </div>
-    <p class="small muted">${backfilling ? 'Still downloading your older games in the background. You can use the app meanwhile.' : rows.length ? 'Your games are saved and check for new ones every few minutes while the app is open.' : ''}${newest ? ` Latest game: ${new Date(newest).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : ''}</p>
-    ${note ? `<p class="small">${esc(note)}</p>` : ''}
-    <div class="actions">
-      <button class="btn" id="aAnalyze">Refresh analysis</button>
-      <button class="btn ghost" id="aEdit">Linked accounts</button>
-      <button class="btn ghost" id="aOut">Sign out</button>
-    </div>`;
-  $('aAnalyze').addEventListener('click', () => analyzeAccount());
-  $('aEdit').addEventListener('click', () => renderLinkForm(false));
-  $('aOut').addEventListener('click', async () => { if (lib) lib.stop(); lib = null; pill(''); setRemote(null); H.signedOut(); await cloud.signOut(); user = profile = null; mode = 'signin'; renderSignedOut(); });
+    <button type="button" role="menuitem" id="mLinks">${ICON_LINK}Linked accounts</button>
+    <button type="button" role="menuitem" id="mOut">${ICON_OUT}Sign out</button>`;
+  $('mLinks').onclick = () => { closeMenu(); renderLinkForm(false); };
+  $('mOut').onclick = () => { closeMenu(); signOutFlow(); };
+  // status line
+  const st = $('acctStatus');
+  H.show('acctStatus');
+  const text = statusNote || `${rows.length.toLocaleString()} games · ${backfilling ? 'downloading your history' : lib && lib.lastSync ? 'synced ' + ago(lib.lastSync) : 'syncing'}`;
+  st.innerHTML = `<span>${esc(text)}</span><button type="button" class="iconbtn" id="aAnalyze" aria-label="Check for new games and refresh analysis" title="Check for new games">${ICON_REFRESH}</button>`;
+  if (refreshing) st.querySelector('svg').classList.add('spin');
+  $('aAnalyze').onclick = () => analyzeAccount();
+  // the big card is hidden unless a form needs it
+  if (!$('acct').dataset.form) H.show('acct', false);
+  clearInterval(agoTimer); agoTimer = setInterval(() => { if (user && !statusNote) renderCard(); }, 30000);
+}
+function openMenu() { H.show('acctMenu'); $('acctBtn').setAttribute('aria-expanded', 'true'); const b = $('acctMenu').querySelector('button'); if (b) b.focus(); }
+function closeMenu() { H.show('acctMenu', false); $('acctBtn').setAttribute('aria-expanded', 'false'); }
+document.addEventListener('click', (e) => { const w = $('acctWrap'); if (w && !w.contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+function hideTopbarAccount() { H.show('acctWrap', false); H.show('acctStatus', false); closeMenu(); clearInterval(agoTimer); }
+async function signOutFlow() {
+  if (lib) lib.stop(); lib = null; pill(''); setRemote(null); H.signedOut();
+  await cloud.signOut(); user = profile = null; mode = 'signin';
+  hideTopbarAccount(); renderSignedOut();
 }
 
 // Bring down analysis other devices finished; send up analysis only this device has
@@ -214,14 +244,16 @@ async function syncAnalyses() {
 
 export async function analyzeAccount(skipCheck = false) {
   if (!lib) return;
-  const label = (t, off) => { const b = $('aAnalyze'); if (b) { b.disabled = !!off; b.textContent = t; } };
-  label('Checking for new games…', true);
-  if (!skipCheck) { try { await lib.checkNew(); } catch (e) { /* use what we have */ } }
-  label('Analyzing…', true);
-  try { await H.analyze(lib.rows, names()); } finally { label('Refresh analysis'); }
+  if (refreshing) return;
+  refreshing = true; renderCard();
+  try {
+    if (!skipCheck) { try { await lib.checkNew(); } catch (e) { /* use what we have */ } }
+    await H.analyze(lib.rows, names());
+  } finally { refreshing = false; renderCard(); }
 }
 
 function renderLinkForm(required) {
+  $('acct').dataset.form = '1';
   H.show('acct');
   document.body.classList.toggle('signed-in', !required);
   $('acct').innerHTML = `
@@ -239,7 +271,7 @@ function renderLinkForm(required) {
     ${required ? '' : `<details style="margin-top:16px"><summary class="small muted">Delete my account</summary>
       <p class="small">This permanently deletes your account and every saved game. Your Chess.com and Lichess accounts are not affected.</p>
       <button class="btn ghost" id="lDel">Delete my account</button></details>`}`;
-  if ($('lCancel')) $('lCancel').addEventListener('click', () => renderCard());
+  if ($('lCancel')) $('lCancel').addEventListener('click', () => { delete $('acct').dataset.form; renderCard(); });
   $('lSave').addEventListener('click', async () => {
     const cc = $('lCc').value.trim(), li = $('lLi').value.trim();
     if (!cc && !li) return err('Add at least one username.');
@@ -251,6 +283,7 @@ function renderLinkForm(required) {
         if (old && old.toLowerCase() !== n.toLowerCase()) await cloud.unlink(user.id, p);
       }
       await cloud.saveProfile(user.id, cc, li);
+      delete $('acct').dataset.form;
       await enter(user, !lib || !lib.rows.length);
     } catch (e) { $('lSave').disabled = false; $('lSave').textContent = 'Save'; err(friendly(e)); }
   });
@@ -258,7 +291,7 @@ function renderLinkForm(required) {
     let armed = false;
     $('lDel').addEventListener('click', async () => {
       if (!armed) { armed = true; $('lDel').textContent = 'Tap again to permanently delete'; return; }
-      try { if (lib) lib.stop(); lib = null; pill(''); H.signedOut(); await cloud.deleteAccount(user.id); user = profile = null; mode = 'create'; renderSignedOut('Your account and saved games were deleted.'); }
+      try { if (lib) lib.stop(); lib = null; pill(''); H.signedOut(); await cloud.deleteAccount(user.id); user = profile = null; mode = 'create'; delete $('acct').dataset.form; renderSignedOut('Your account and saved games were deleted.'); }
       catch (e) { err(friendly(e)); }
     });
   }

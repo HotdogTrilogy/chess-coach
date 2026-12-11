@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211170437';
-import { makeSync } from './synccore.js?v=20261211170437';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211171213';
+import { makeSync } from './synccore.js?v=20261211171213';
 
 let db = null;
 export async function client() {
@@ -105,6 +105,7 @@ export class GameLibrary {
       if (data.length < 1000) break;
     }
     this.lastInserted = latest;
+    this.lastSync = Date.now();
     await this.add(fresh, false);
     return this.rows;
   }
@@ -142,7 +143,7 @@ export class GameLibrary {
         this.onNewGames(found);
       }
       return found;
-    } finally { this.busy = false; }
+    } finally { this.busy = false; this.lastSync = Date.now(); }
   }
   // Download the rest of the history while the page is open (the server job also does this).
   async runBackfill() {

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="lib/chessground.cburnett.css">
 <style>
 :root {
+  --board-light: #f0d9b5; --board-dark: #b58863; /* the board's colors; the logo uses them too */
   --bg: #f6f3ee; --card: #ffffff; --ink: #1f1d1a; --muted: #6d675f; --line: #e6e0d6;
   --accent: #3b6e4f; --accent-ink: #ffffff; --accent-soft: #e4efe7;
   --blunder: #c0392b; --mistake: #d9822b; --inacc: #c9a227; --good: #3b8a5a;
@@ -134,6 +135,29 @@ body.signed-in #setup .row { grid-template-columns: 1fr 1fr; }
 .optable th { font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }
 .optable td.n, .optable th.n { text-align: right; white-space: nowrap; width: 72px; }
 .pillbtn { margin-left: 6px; background: transparent; color: inherit; border: 0; padding: 0; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; opacity: .8; }
+/* Top bar (logo + account menu) */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 10px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: Fraunces, Georgia, serif; font-weight: 700; font-size: 24px; line-height: 1; }
+.brand-board { width: 26px; height: 26px; border-radius: 5px; flex: none; }
+.sq-l { fill: var(--board-light); } .sq-d { fill: var(--board-dark); }
+.acct-wrap { position: relative; }
+.acct-btn { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font: inherit; }
+.acct-btn:hover { border-color: var(--muted); }
+.avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+.chev { width: 12px; height: 12px; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(280px, 86vw); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.menu .who { padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; font-size: 13px; }
+.menu .who b { display: block; font-size: 14px; margin-bottom: 4px; word-break: break-all; }
+.menu .who span { display: block; color: var(--muted); }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: transparent; color: var(--ink); border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--bg); outline: none; }
+.menu svg { width: 16px; height: 16px; flex: none; }
+.statusline { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: -2px 0 4px; }
+.statusline .iconbtn { background: transparent; width: 24px; height: 24px; color: var(--muted); }
+.statusline .iconbtn:hover { background: var(--line); }
+.statusline .iconbtn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; }
+.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+body.signed-in .hero { display: none; }
 /* Loading screen */
 body.loading main { visibility: hidden; }
 .loader { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; align-items: center; justify-content: center; transition: opacity .3s; }
@@ -170,8 +194,18 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </div>
 </div>
 <main>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-board" viewBox="0 0 20 20" aria-hidden="true"><rect width="10" height="10" class="sq-d"/><rect x="10" y="10" width="10" height="10" class="sq-d"/><rect x="10" width="10" height="10" class="sq-l"/><rect y="10" width="10" height="10" class="sq-l"/></svg>
+      <span>Chess Coach</span>
+    </div>
+    <div class="acct-wrap hidden" id="acctWrap">
+      <button type="button" class="acct-btn" id="acctBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar" id="acctInitial"></span><svg viewBox="0 0 12 12" class="chev" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="menu hidden" id="acctMenu" role="menu"></div>
+    </div>
+  </header>
+  <div class="statusline hidden" id="acctStatus"></div>
   <section class="hero">
-    <h1>Chess Weak-Spot Coach</h1>
     <p>Find the mistakes you keep making, and when you make them, from your own Chess.com and Lichess games.</p>
   </section>
 
@@ -292,6 +326,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211170437"></script>
+<script type="module" src="js/app.js?v=20261211171213"></script>
 </body>
 </html>
