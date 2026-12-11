@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211171213';
-import { makeSync } from './synccore.js?v=20261211171213';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211174400';
+import { makeSync } from './synccore.js?v=20261211174400';
 
 let db = null;
 export async function client() {
@@ -31,6 +31,9 @@ export async function sendReset(email) { const c = await client(); const { error
 export async function setPassword(password) { const c = await client(); const { error } = await c.auth.updateUser({ password }); if (error) throw error; }
 export async function onAuth(fn) { const c = await client(); if (c) c.auth.onAuthStateChange((event, session) => fn(event, session ? session.user : null)); }
 export async function deleteAccount(userId) { const c = await client(); const { error } = await c.rpc('delete_my_account'); if (error) throw error; await mirrorClear(userId); await c.auth.signOut(); }
+
+// Board and pieces settings ride along on the sign-in record (no table needed)
+export async function saveBoardPrefs(prefs) { const c = await client(); const { error } = await c.auth.updateUser({ data: { board: prefs } }); if (error) throw error; }
 
 /* ---------- profile ---------- */
 export async function getProfile(userId) {

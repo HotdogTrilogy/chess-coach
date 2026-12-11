@@ -356,7 +356,10 @@ export async function analyseGame(game, pool, movetime, shouldStop, cached = nul
   game.rawEvals = evals;
   const moves = [];
   const initialBase = game.tc.base;
+  const lastClock = { w: initialBase, b: initialBase };
   game.plies.forEach((p, i) => {
+    const opp = p.color === 'w' ? 'b' : 'w';
+    const clockBefore = lastClock[p.color], oppClock = lastClock[opp];
     const before = evals[i], after = evals[i + 1];
     const wb = winPctWhite(before), wa = winPctWhite(after);
     const userPov = (x) => (p.color === 'w' ? x : 100 - x);
@@ -372,6 +375,12 @@ export async function analyseGame(game, pool, movetime, shouldStop, cached = nul
       rec.clock = p.clock;
       const lowLimit = initialBase ? Math.max(15, initialBase * 0.1) : 30;
       rec.lowTime = initialBase ? p.clock < lowLimit : false;
+      if (clockBefore !== null && clockBefore !== undefined) {
+        rec.clockBefore = clockBefore;
+        rec.spent = Math.max(0, clockBefore - p.clock + (game.tc.inc || 0));
+      }
+      if (oppClock !== null && oppClock !== undefined) rec.oppClock = oppClock;
+      lastClock[p.color] = p.clock;
     }
     if (rec.best && rec.best === p.uci) { rec.loss = 0; rec.cls = 'ok'; rec.acc = 100; }
     moves.push(rec);
@@ -387,6 +396,16 @@ export async function analyseGame(game, pool, movetime, shouldStop, cached = nul
   const k = Math.min(20, game.plies.length);
   game.wpOutOfOpening = game.userColor === 'w' ? winPctWhite(evals[k]) : 100 - winPctWhite(evals[k]);
   return game;
+}
+
+// Clock situation for a puzzle, and whether it likely mattered
+function clockNote(g, m) {
+  if (m.clockBefore === undefined || !g.tc.base) return null;
+  const base = g.tc.base, inc = g.tc.inc || 0;
+  const left = m.clockBefore, spent = m.spent;
+  const low = left < Math.max(15, base * 0.1);
+  const rushed = !low && spent !== undefined && spent <= 3 && left >= Math.max(60, base * 0.25) && base >= 180;
+  return { left, spent, opp: m.oppClock ?? null, base, inc, low, rushed, tc: `${Math.round(base / 60) || base + 's'}+${inc}` };
 }
 
 export const TAGS = {
@@ -481,6 +500,7 @@ export function buildReport(games) {
             played: m.san, loss: m.loss, cls: m.cls, primary: m.primary, tags: m.tags,
             moveNo: Math.floor(m.i / 2) + 1, color: m.color, opponent: g.opponent, link: g.link, date: g.date, replySan: m.replySan,
             mateIn: m.mateIn, endTheme: m.endTheme,
+            clock: clockNote(g, m),
           });
         }
       }

@@ -1,11 +1,13 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211171213';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211171213';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211171213';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211171213';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211171213';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211171213';
+import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211174400';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211174400';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211174400';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211174400';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211174400';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211174400';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211174400';
+import { openBoardSettings } from './settings.js?v=20261211174400';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,6 +33,9 @@ async function startPool(size) {
   throw lastErr || new Error('No engine available');
 }
 
+// Board look (colors, pieces, sounds): apply saved choices right away, and live when they change
+loadBoardPrefs();
+onPrefsChange(() => { if (state && state.cg) { state.cg.set(cgOptions()); state.cg.redrawAll(); } });
 const loaderOn = () => document.body.classList.contains('loading');
 /* ---------- loading screen (shown until we know what to show) ---------- */
 // Previews: add #loading-demo to the address to watch it, or #loading-stuck to see the "taking too long" state
@@ -660,7 +665,7 @@ function updatePuzzles(r) {
   const cur = pz.list[pz.idx];
   pz.all = r.puzzles;
   renderPzChips(r);
-  pz.list = pz.filter === 'all' ? pz.all : pz.all.filter((p) => (p.tags || []).includes(pz.filter));
+  pz.list = pzFiltered(pz.filter);
   $('pzFilters').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === pz.filter));
   const k = cur ? pz.list.findIndex((p) => pkey(p) === pkey(cur)) : -1;
   if (k >= 0) { pz.idx = k; updateMeta(); } else { pz.idx = 0; loadPuzzle(); }
@@ -668,14 +673,20 @@ function updatePuzzles(r) {
 function renderPzChips(r) {
   const tags = {};
   r.puzzles.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
-  $('pzFilters').innerHTML = `<button data-f="all">All (${r.puzzles.length})</button>` +
+  const lowN = r.puzzles.filter((p) => p.clock && p.clock.low).length;
+  $('pzFilters').innerHTML = `<button data-f="all">All (${r.puzzles.length})</button>` + (lowN ? `<button data-f="lowtime">Low on time (${lowN})</button>` : '') +
     Object.entries(tags).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<button data-f="${esc(t)}">${esc(TAGS[t]?.label || t)} (${n})</button>`).join('');
   $('pzFilters').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setPzFilter(b.dataset.f)));
+}
+function pzFiltered(f) {
+  if (f === 'all') return pz.all;
+  if (f === 'lowtime') return pz.all.filter((p) => p.clock && p.clock.low);
+  return pz.all.filter((p) => (p.tags || []).includes(f));
 }
 function setPzFilter(f) {
   pz.filter = f;
   $('pzFilters').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === f));
-  pz.list = f === 'all' ? pz.all : pz.all.filter((p) => (p.tags || []).includes(f));
+  pz.list = pzFiltered(f);
   pz.idx = 0; loadPuzzle();
 }
 function dests(chess) {
@@ -688,10 +699,12 @@ function loadPuzzle() {
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
   pz.chess = new Chess(p.fen); pz.done = false;
   const color = p.color === 'w' ? 'white' : 'black';
+  const look = cgOptions();
   const cfg = {
+    ...look,
     fen: p.fen, orientation: color, turnColor: color, lastMove: undefined, check: pz.chess.inCheck(),
-    movable: { free: false, color, dests: dests(pz.chess), showDests: true, events: { after: onUserMove } },
-    drawable: { autoShapes: [] }, highlight: { lastMove: true, check: true }, animation: { enabled: true, duration: 200 },
+    movable: { ...look.movable, free: false, color, dests: dests(pz.chess), events: { after: onUserMove } },
+    drawable: { autoShapes: [] },
   };
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
   setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
@@ -700,8 +713,22 @@ function loadPuzzle() {
 }
 function updateMeta() {
   const p = pz.list[pz.idx]; if (!p) return;
+  renderClock(p);
   $('pzMeta').innerHTML = `Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
   updateScore();
+}
+const fmtClock = (s) => { s = Math.max(0, s); if (s < 10) return s.toFixed(1) + 's'; s = Math.round(s); const h = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return h ? `${h}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; };
+const fmtSpent = (s) => s < 1 ? 'under a second' : s < 60 ? `${Math.round(s)} second${Math.round(s) === 1 ? '' : 's'}` : `${Math.round(s / 60)} min`;
+function renderClock(p) {
+  const box = $('pzClock'); const c = p && p.clock;
+  if (!c || (!c.low && !c.rushed)) { box.className = 'pzclock hidden'; box.innerHTML = ''; return; }
+  const opp = c.opp !== null ? `<span class="pzc-opp">Opponent: ${fmtClock(c.opp)}</span>` : '';
+  const spent = c.spent !== undefined ? ` You moved in ${fmtSpent(c.spent)}.` : '';
+  const why = c.low
+    ? `<b>Time trouble.</b> You had <b>${fmtClock(c.left)}</b> left in a ${esc(c.tc)} game.${spent} Low time likely played a part here.`
+    : `<b>Quick move.</b> You played this in ${fmtSpent(c.spent)} with <b>${fmtClock(c.left)}</b> still on your clock. Slowing down here might have found it.`;
+  box.className = 'pzclock ' + (c.low ? 'low' : 'rushed');
+  box.innerHTML = `<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="9" r="5.6"/><path d="M8 6v3.2l2 1.3M6.3 1.8h3.4"/></svg><span>${why}</span>${opp}`;
 }
 function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
 function updateScore() { $('pzScore').textContent = pz.tried.size ? `Solved ${pz.solved.size} of ${pz.tried.size} tried` : ''; }
@@ -717,6 +744,7 @@ async function onUserMove(orig, dest) {
   const fenBefore = pz.chess.fen();
   const mv = pz.chess.move({ from: orig, to: dest, promotion: promo || 'q' });
   if (!mv) { loadPuzzle(); return; }
+  soundForMove(mv);
   if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) {
     return solved(p, `✓ <b>${esc(mv.san)}</b> — that's it!`);
   }
@@ -731,11 +759,13 @@ async function onUserMove(orig, dest) {
     const loss = pov(winPctWhite(ref)) - pov(winPctWhite(alt));
     if (loss <= 4) return solved(p, `✓ <b>${esc(mv.san)}</b> works too. The engine's first choice was <b>${esc(p.bestSan)}</b>.`);
   } catch (e) { /* fall through */ }
+  setTimeout(() => playSound('wrong'), 150);
   setFeedback(`✗ <b>${esc(mv.san)}</b> isn't it${mv.san === p.played ? ' — that is what you played in the game' : ''}. Try again.`, 'bad');
   setTimeout(() => { if (pz.list[pz.idx] === p && !pz.done) { pz.chess = new Chess(p.fen); state.cg.set({ fen: p.fen, lastMove: undefined, movable: { color: p.color === 'w' ? 'white' : 'black', dests: dests(pz.chess) }, turnColor: p.color === 'w' ? 'white' : 'black' }); } }, 900);
 }
 function solved(p, msg) {
   pz.solved.add(pkey(p)); pz.done = true;
+  setTimeout(() => playSound('correct'), 180);
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
   const line = p.pvSan && p.pvSan.length > 1 ? `<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>` : '';
   setFeedback(`${msg} In the game you played ${esc(p.played)}.${line}`, 'ok');
@@ -761,6 +791,7 @@ $('pzShow').addEventListener('click', () => {
   const p = pz.list[pz.idx]; if (!p) return;
   pz.tried.add(pkey(p)); pz.done = true;
   state.cg.setAutoShapes([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }]);
+  playSound('move');
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
   setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. You played ${esc(p.played)}${p.replySan ? ` (they could answer ${esc(p.replySan)})` : ''}.<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>`);
   updateScore();
@@ -836,4 +867,5 @@ function md(t) {
 
 loadPrefs();
 renderSaved();
-initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, signedOut: () => { stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });
+$('boardSettingsLink').addEventListener('click', (e) => { e.preventDefault(); openBoardSettings(); });
+initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, openBoardSettings, signedOut: () => { stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });
