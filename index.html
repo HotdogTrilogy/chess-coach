@@ -142,6 +142,11 @@ body.loading main { visibility: hidden; }
 .dvd-board { width: 1.15em; height: 1.15em; border-radius: 4px; }
 .loader-status { position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(280px, 80vw); text-align: center; }
 .loader-status p { color: var(--muted); font-size: 13px; margin: 0; min-height: 20px; }
+.loader-stuck { margin-top: 4px; }
+.loader-stuck p { color: var(--ink); font-size: 14px; margin: 0 0 12px; }
+.loader-stuck .btn { width: 100%; }
+.loader-stuck .linkbtn { display: block; margin: 10px auto 0; font-size: 13px; color: var(--muted); }
+.loader.stuck #loaderText, .loader.stuck .loader-bar { display: none; }
 .loader-bar { height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 14px; }
 .loader-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
@@ -157,6 +162,11 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   <div class="loader-status">
     <p id="loaderText">Loading…</p>
     <div class="loader-bar hidden" id="loaderBarWrap"><div id="loaderBar"></div></div>
+    <div class="loader-stuck hidden" id="loaderStuck">
+      <p><b>This is taking longer than usual.</b><br>Check your internet connection, then try again.</p>
+      <button type="button" class="btn" id="loaderRetry">Try again</button>
+      <button type="button" class="linkbtn" id="loaderSkip">Continue anyway</button>
+    </div>
   </div>
 </div>
 <main>

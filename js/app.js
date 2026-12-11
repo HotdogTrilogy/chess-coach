@@ -31,14 +31,32 @@ async function startPool(size) {
   throw lastErr || new Error('No engine available');
 }
 
+const loaderOn = () => document.body.classList.contains('loading');
 /* ---------- loading screen (shown until we know what to show) ---------- */
-let loaderSafety = setTimeout(hideLoader, 20000);
+// Previews: add #loading-demo to the address to watch it, or #loading-stuck to see the "taking too long" state
+const LOADER_DEMO = location.hash === '#loading-demo' || location.hash === '#loading-stuck';
+const STALL_MS = location.hash === '#loading-stuck' ? 4000 : 20000;
+let loaderSafety = setTimeout(loaderStalled, STALL_MS);
 function loader(text, pct = null) {
-  if (document.body.classList.contains('loading') === false) return;
+  if (!loaderOn()) return;
+  if (LOADER_DEMO) { if (location.hash === '#loading-stuck') return; text = 'Loading preview · tap anywhere to close'; pct = null; }
+  $('loader').classList.remove('stuck'); $('loaderStuck').classList.add('hidden');
   $('loaderText').textContent = text;
   $('loaderBarWrap').classList.toggle('hidden', pct === null);
   if (pct !== null) $('loaderBar').style.width = Math.max(3, Math.min(100, pct)) + '%';
-  clearTimeout(loaderSafety); loaderSafety = setTimeout(hideLoader, 20000); // never get stuck behind it
+  clearTimeout(loaderSafety); loaderSafety = setTimeout(loaderStalled, STALL_MS); // no progress for a while: say so
+}
+function loaderStalled() {
+  if (!loaderOn() || (LOADER_DEMO && location.hash !== '#loading-stuck')) return;
+  $('loader').classList.add('stuck'); $('loaderStuck').classList.remove('hidden');
+}
+$('loaderRetry').addEventListener('click', () => { if (LOADER_DEMO) history.replaceState(null, '', location.pathname); location.reload(); });
+$('loaderSkip').addEventListener('click', () => { if (LOADER_DEMO) history.replaceState(null, '', location.pathname); hideLoader(true); });
+// Typing a preview link into an already-open page: start over so the preview shows
+window.addEventListener('hashchange', () => { if (/^#loading-(demo|stuck)$/.test(location.hash)) location.reload(); });
+if (location.hash === '#loading-demo') {
+  setTimeout(() => { $('loaderText').textContent = 'Loading preview · tap anywhere to close'; }, 0);
+  $('loader').addEventListener('click', () => { history.replaceState(null, '', location.pathname); hideLoader(true); });
 }
 // The old TV screensaver: the logo drifts, bounces off the edges and changes color on every bounce
 const DVD_COLORS = ['#3b6e4f', '#c9a227', '#2f6fb3', '#c0392b', '#8e44ad', '#d9822b', '#16a085'];
@@ -52,7 +70,8 @@ let dvdRaf = null;
   let px = null, py = null;
   const step = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    const W = box.clientWidth - logo.offsetWidth, H = box.clientHeight - logo.offsetHeight - 60; // leave room for the status line
+    const status = box.querySelector('.loader-status');
+    const W = box.clientWidth - logo.offsetWidth, H = (status ? status.offsetTop : box.clientHeight) - logo.offsetHeight - 16; // stay above the status area
     if (px === null) { px = x * Math.max(0, W); py = y * Math.max(0, H); }
     if (still) { px = W / 2; py = H / 2; } else {
       px += vx * dt; py += vy * dt;
@@ -66,7 +85,8 @@ let dvdRaf = null;
   };
   dvdRaf = requestAnimationFrame(step);
 })();
-function hideLoader() {
+function hideLoader(force = false) {
+  if (LOADER_DEMO && !force) return; // previews stay up until closed
   clearTimeout(loaderSafety);
   cancelAnimationFrame(dvdRaf);
   if (!document.body.classList.contains('loading')) return;
@@ -74,7 +94,6 @@ function hideLoader() {
   const el = $('loader'); el.classList.add('gone'); setTimeout(() => el.classList.add('hidden'), 350);
   window.scrollTo({ top: 0 });
 }
-const loaderOn = () => document.body.classList.contains('loading');
 
 const state = { platform: 'chesscom', pool: null, stop: false, report: null, user: '', games: [] };
 
