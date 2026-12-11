@@ -1,5 +1,6 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
 import * as cloud from './cloud.js';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -151,6 +152,7 @@ async function enter(u, fresh) {
   try {
     await lib.load();
     renderCard();
+    await syncAnalyses();
     await lib.firstDownload();      // only does work for a site that hasn't been downloaded yet
     renderCard();
     cloud.touch(user.id);
@@ -188,7 +190,22 @@ function renderCard(note = '') {
     </div>`;
   $('aAnalyze').addEventListener('click', () => analyzeAccount());
   $('aEdit').addEventListener('click', () => renderLinkForm(false));
-  $('aOut').addEventListener('click', async () => { if (lib) lib.stop(); lib = null; pill(''); H.signedOut(); await cloud.signOut(); user = profile = null; mode = 'signin'; renderSignedOut(); });
+  $('aOut').addEventListener('click', async () => { if (lib) lib.stop(); lib = null; pill(''); setRemote(null); H.signedOut(); await cloud.signOut(); user = profile = null; mode = 'signin'; renderSignedOut(); });
+}
+
+// Bring down analysis other devices finished; send up analysis only this device has
+async function syncAnalyses() {
+  const key = 'wsc-evals-pulled:' + user.id;
+  let since = ''; try { since = localStorage.getItem(key) || ''; } catch (e) { /* ignore */ }
+  setRemote({ push: (items) => cloud.pushAnalyses(user.id, items) });
+  try {
+    if (!since) pill('Loading your saved analysis');
+    const { rows, latest } = await cloud.pullAnalyses(user.id, since);
+    await importRemote(rows);
+    try { localStorage.setItem(key, latest); } catch (e) { /* ignore */ }
+    if (!since) uploadLocal(new Set(lib.rows.map((r) => r.game_id)));
+  } catch (e) { console.warn('Could not sync saved analysis', e); }
+  pill('');
 }
 
 export async function analyzeAccount(skipCheck = false) {

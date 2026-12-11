@@ -188,3 +188,26 @@ export class GameLibrary {
   stopPolling() { clearInterval(this.timer); if (this.visHandler) document.removeEventListener('visibilitychange', this.visHandler); }
   stop() { this.stopped = true; this.stopPolling(); }
 }
+
+/* ---------- saved engine analysis (shared by all of a user's devices) ---------- */
+export async function pushAnalyses(userId, items) {
+  const c = await client();
+  for (let i = 0; i < items.length; i += 100) {
+    const { error } = await c.from('analyses').upsert(items.slice(i, i + 100).map((it) => ({ ...it, user_id: userId })), { onConflict: 'user_id,game_key' });
+    if (error) throw error;
+  }
+}
+// Everything changed since `since` (ISO time), oldest first; returns { rows, latest }
+export async function pullAnalyses(userId, since) {
+  const c = await client();
+  const rows = []; let latest = since || '';
+  for (let from = 0; ; from += 500) {
+    let q = c.from('analyses').select('game_key, movetime, evals, updated_at').eq('user_id', userId).order('updated_at', { ascending: true }).order('game_key').range(from, from + 499);
+    if (since) q = q.gt('updated_at', since);
+    const { data, error } = await q;
+    if (error) throw error;
+    for (const r of data) { rows.push(r); if (r.updated_at > latest) latest = r.updated_at; }
+    if (data.length < 500) break;
+  }
+  return { rows, latest };
+}
