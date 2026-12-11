@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211174517';
-import { makeSync } from './synccore.js?v=20261211174517';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211174523';
+import { makeSync } from './synccore.js?v=20261211174523';
 
 let db = null;
 export async function client() {
