@@ -1,7 +1,7 @@
 // "Board and pieces" settings panel with a live preview board.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { THEMES, PIECE_SETS, ANIMATION, DEFAULTS, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261212004325';
+import { THEMES, PIECE_SETS, ANIMATION, DEFAULTS, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261212004815';
 
 const PREVIEW_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 2 5';
 let el = null, cg = null, chess = null, unsub = null, lastFocus = null;

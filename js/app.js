@@ -1,20 +1,28 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212004325';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212004325';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212004325';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212004325';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212004325';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212004325';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212004325';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212004325';
-import { openBoardSettings } from './settings.js?v=20261212004325';
-import { openFeedback, openInbox } from './feedback.js?v=20261212004325';
-import { Annotator } from './annotate.js?v=20261212004325';
-import * as prog from './pzprogress.js?v=20261212004325';
-import * as daily from './daily.js?v=20261212004325';
-import { initInstall, wireInstallButton } from './install.js?v=20261212004325';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212004325';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212004815';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212004815';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212004815';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212004815';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212004815';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212004815';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212004815';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212004815';
+import { openBoardSettings } from './settings.js?v=20261212004815';
+import { openFeedback, openInbox } from './feedback.js?v=20261212004815';
+import { Annotator } from './annotate.js?v=20261212004815';
+import * as prog from './pzprogress.js?v=20261212004815';
+import * as daily from './daily.js?v=20261212004815';
+import { initInstall, wireInstallButton } from './install.js?v=20261212004815';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212004815';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212004815';
+// Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
+finishLichessLogin().then((r) => {
+  if (!r) return;
+  const msg = { connected: 'Lichess connected. Open a puzzle or drill and tap Explorer in the analysis panel.', denied: 'Lichess connection cancelled.', failed: "Couldn't connect Lichess. Try again in a minute." }[r];
+  if (r === 'connected') { try { localStorage.setItem('wsc-lines-view', 'explorer'); } catch (e) { /* ignore */ } linesView = 'explorer'; }
+  const t = $('toast'); if (t && msg) { t.textContent = msg; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 6000); }
+});
 initInstall();
 wireInstallButton();
 
@@ -1288,17 +1296,65 @@ function bookHtml() {
   return `<div class="pzline book" title="${esc(full)}"><span class="tag bk">Book</span><span class="mv">${inner}</span></div>`;
 }
 function wireBook(box) {
-  box.querySelectorAll('.bkmv').forEach((b) => b.addEventListener('click', () => {
-    const at = pz.view, c = new Chess(pz.line[at].fen);
-    let mv = null; try { mv = c.move(b.dataset.san); } catch (e) { /* not legal */ }
-    if (!mv) return;
-    enterAnalysis({ reply: false });
-    pzToken++;
-    appendUcis(at, [mv.from + mv.to + (mv.promotion || '')]);
-    showAt(at + 1, { sound: true });
-  }));
+  box.querySelectorAll('.bkmv').forEach((b) => b.addEventListener('click', () => playSanAt(b.dataset.san)));
 }
 onBookReady(() => { if (!pz.line) return; renderMoves(); if (pz.mode === 'review') scheduleEval(); });
+
+
+/* ---------- engine / opening explorer switch in the analysis panel ---------- */
+let linesView = (() => { try { return localStorage.getItem('wsc-lines-view') === 'explorer' ? 'explorer' : 'engine'; } catch (e) { return 'engine'; } })();
+const explorerFits = (fen) => { try { return new Chess(fen).moveNumber() <= 25; } catch (e) { return false; } };
+function linesHead(fen, right) {
+  if (!explorerFits(fen)) return `<div class="pzlines-head"><span>Best moves here</span><span>${right}</span></div>`;
+  const b = (v, l) => `<button type="button" data-lv="${v}" class="${linesView === v ? 'on' : ''}">${l}</button>`;
+  return `<div class="pzlines-head"><span class="lv">${b('engine', 'Engine')}${b('explorer', 'Explorer')}</span><span>${right}</span></div>`;
+}
+function wireHead(box) {
+  box.querySelectorAll('[data-lv]').forEach((b) => b.addEventListener('click', () => {
+    linesView = b.dataset.lv; try { localStorage.setItem('wsc-lines-view', linesView); } catch (e) { /* ignore */ }
+    updateEval();
+  }));
+}
+const fmtGames = (n) => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(n);
+function wdlBar(m) {
+  const t = m.white + m.draws + m.black || 1, pc = (x) => Math.round(x / t * 100);
+  const w = pc(m.white), d = pc(m.draws), bl = Math.max(0, 100 - w - d);
+  return `<span class="wdl" title="White wins ${w}% · draws ${d}% · Black wins ${bl}%"><i class="w" style="width:${w}%">${w >= 18 ? w + '%' : ''}</i><i class="d" style="width:${d}%">${d >= 18 ? d + '%' : ''}</i><i class="b" style="width:${bl}%">${bl >= 18 ? bl + '%' : ''}</i></span>`;
+}
+async function renderExplorer(lines, fen, seq) {
+  const src = explorerSource();
+  const srcSeg = `<span class="exsrc"><button type="button" data-src="masters" class="${src === 'masters' ? 'on' : ''}">Masters</button><button type="button" data-src="lichess" class="${src === 'lichess' ? 'on' : ''}">Lichess</button></span>`;
+  const head = linesHead(fen, explorerConnected() ? srcSeg : 'Lichess');
+  if (!explorerConnected()) {
+    lines.innerHTML = head + bookHtml() + `<div class="exconnect"><p>See how often each move is played and how it scores, from millions of games. Lichess asks for a free Lichess account to use its explorer.</p><button type="button" class="btn" id="exConnect">Connect Lichess</button></div>`;
+    wireHead(lines); wireBook(lines);
+    $('exConnect').addEventListener('click', () => connectLichess());
+    return;
+  }
+  if (!lines.querySelector('.exrows')) { lines.innerHTML = head + bookHtml() + '<div class="exrows"><div class="pzline" style="cursor:default">Loading the explorer…</div></div>'; wireHead(lines); wireBook(lines); }
+  let data = null, err = null;
+  try { data = await explore(fen, src); } catch (e) { err = e; }
+  if (seq !== evalSeq || !pz.line || !pz.line[pz.view] || pz.line[pz.view].fen !== fen || linesView !== 'explorer') return;
+  if (err && err.code === 'auth') { renderExplorer(lines, fen, seq); return; }
+  let rows;
+  if (err) rows = `<div class="pzline" style="cursor:default">The Lichess explorer isn't answering right now. Try again in a bit.</div>`;
+  else if (!data.moves.length) rows = `<div class="pzline" style="cursor:default">No ${src === 'masters' ? 'master' : 'Lichess'} games reached this position.</div>`;
+  else rows = data.moves.slice(0, 6).map((m) => `<button type="button" class="pzline exmv" data-san="${esc(m.san)}" title="Play ${esc(m.san)}"><span class="exsan">${esc(m.san)}</span><span class="exn">${fmtGames(m.games)}</span>${wdlBar(m)}</button>`).join('');
+  lines.innerHTML = head + bookHtml() + `<div class="exrows">${rows}</div><div class="exfoot"><span>${data ? fmtGames(data.total) + ' games' : ''}</span><button type="button" class="linkbtn" id="exOff">Disconnect Lichess</button></div>`;
+  wireHead(lines); wireBook(lines);
+  lines.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => { setExplorerSource(b.dataset.src); lines.querySelector('.exrows')?.remove(); updateEval(); }));
+  lines.querySelectorAll('.exmv').forEach((b) => b.addEventListener('click', () => playSanAt(b.dataset.san)));
+  $('exOff').addEventListener('click', () => { disconnectLichess(); updateEval(); });
+}
+function playSanAt(san) {
+  const at = pz.view, c = new Chess(pz.line[at].fen);
+  let mv = null; try { mv = c.move(san); } catch (e) { /* not legal */ }
+  if (!mv) return;
+  enterAnalysis({ reply: false });
+  pzToken++;
+  appendUcis(at, [mv.from + mv.to + (mv.promotion || '')]);
+  showAt(at + 1, { sound: true });
+}
 
 /* ---------- eval bar + engine lines (live once the puzzle is done) ---------- */
 let evalTimer = null, evalSeq = 0;
@@ -1343,8 +1399,9 @@ async function updateEval() {
   if (seq !== evalSeq || !pz.line || !pz.line[pz.view] || pz.line[pz.view].fen !== fen || pz.mode !== 'review') return;
   if (!list || !list.length) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>unavailable</span></div>'; return; }
   setEvalBar(winPctWhite(list[0]), fmtEval(list[0]));
+  if (linesView === 'explorer' && explorerFits(fen)) { renderExplorer(lines, fen, seq); explainFade(); return; }
   const moveNo = c.moveNumber(), white = c.turn() === 'w';
-  lines.innerHTML = `<div class="pzlines-head"><span>Best moves here</span><span>Stockfish</span></div>` + bookHtml() + list.slice(0, 2).map((ln, k) => {
+  lines.innerHTML = linesHead(fen, 'Stockfish') + bookHtml() + list.slice(0, 2).map((ln, k) => {
     const sans = uciLineSan(fen, ln.pv.slice(0, 10));
     let n = moveNo, w = white, txt = '';
     sans.forEach((san, i) => { if (w) txt += `${n}. `; else if (i === 0) txt += `${n}… `; txt += (i === 0 ? `<b>${esc(san)}</b>` : esc(san)) + ' '; if (!w) n++; w = !w; });
@@ -1352,7 +1409,7 @@ async function updateEval() {
     return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span><span class="mv">${txt.trim()}</span></button>`;
   }).join('');
   addGameRow(lines, seq);
-  wireBook(lines);
+  wireBook(lines); wireHead(lines);
   explainFade();
   lines.querySelectorAll('.pzline[data-k]').forEach((b) => b.addEventListener('click', () => {
     const ln = list[+b.dataset.k]; if (!ln) return;
