@@ -1,7 +1,8 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211181537';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211181537';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261211181537';
+import * as cloud from './cloud.js?v=20261211182623';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211182623';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261211182623';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211182623';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -141,6 +142,7 @@ async function enter(u, fresh) {
   // Board look follows the account across devices
   if (u.user_metadata && u.user_metadata.board) adoptRemote(u.user_metadata.board);
   setRemoteSave((p) => cloud.saveBoardPrefs(p));
+  usePzAccount(u.id, { push: (rows) => cloud.pushPuzzleProgress(u.id, rows), pull: () => cloud.pullPuzzleProgress(u.id) });
   setGuestSilently();
   profile = await cloud.getProfile(u.id);
   if (!profile || (!profile.chesscom && !profile.lichess)) { H.hideLoader(); renderLinkForm(true); return; }
@@ -229,7 +231,7 @@ document.addEventListener('click', (e) => { const w = $('acctWrap'); if (w && !w
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 function hideTopbarAccount() { H.show('acctWrap', false); H.show('acctStatus', false); closeMenu(); clearInterval(agoTimer); }
 async function signOutFlow() {
-  if (lib) lib.stop(); lib = null; pill(''); setRemote(null); setRemoteSave(null); H.signedOut();
+  if (lib) lib.stop(); lib = null; pill(''); setRemote(null); setRemoteSave(null); usePzGuest(); H.signedOut();
   await cloud.signOut(); user = profile = null; mode = 'signin';
   hideTopbarAccount(); renderSignedOut();
 }

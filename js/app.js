@@ -1,13 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211181537';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211181537';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211181537';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211181537';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211181537';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211181537';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211181537';
-import { openBoardSettings } from './settings.js?v=20261211181537';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211182623';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211182623';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211182623';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211182623';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211182623';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211182623';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211182623';
+import { openBoardSettings } from './settings.js?v=20261211182623';
+import * as prog from './pzprogress.js?v=20261211182623';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -653,42 +654,68 @@ function renderOpenings(r) {
 }
 
 /* ---------- puzzles ---------- */
-const pz = { list: [], all: [], idx: 0, filter: 'all', solved: new Set(), tried: new Set(), chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
+const pz = { list: [], all: [], idx: 0, filter: 'next', session: new Map(), report: null, chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
-  pz.all = r.puzzles; pz.solved = new Set(); pz.tried = new Set();
+  pz.all = r.puzzles; pz.report = r; pz.session = new Map();
   renderPzChips(r);
-  setPzFilter('all');
+  setPzFilter('next');
 }
 // New puzzles arrived from background analysis: keep the current puzzle on screen
 function updatePuzzles(r) {
   const cur = pz.list[pz.idx];
-  pz.all = r.puzzles;
+  pz.all = r.puzzles; pz.report = r;
   renderPzChips(r);
   pz.list = pzFiltered(pz.filter);
   $('pzFilters').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === pz.filter));
   const k = cur ? pz.list.findIndex((p) => pkey(p) === pkey(cur)) : -1;
   if (k >= 0) { pz.idx = k; updateMeta(); } else { pz.idx = 0; loadPuzzle(); }
 }
+// Where a puzzle stood when this visit started (so solving one doesn't reshuffle the list under you)
+const pzState = (p) => pz.session.get(prog.puzzleKey(p)) ?? prog.stateOf(p);
+const pzOpen = (p) => pzState(p) !== 'solved';
 function renderPzChips(r) {
+  const open = r.puzzles.filter(pzOpen);
+  const c = { review: r.puzzles.filter((p) => ['due', 'later'].includes(pzState(p))).length, due: r.puzzles.filter((p) => pzState(p) === 'due').length, solved: r.puzzles.length - open.length };
   const tags = {};
-  r.puzzles.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
-  const lowN = r.puzzles.filter((p) => p.clock && p.clock.low).length;
-  $('pzFilters').innerHTML = `<button data-f="all">All (${r.puzzles.length})</button>` + (lowN ? `<button data-f="lowtime">Low on time (${lowN})</button>` : '') +
+  open.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
+  const lowN = open.filter((p) => p.clock && p.clock.low).length;
+  $('pzFilters').innerHTML = `<button data-f="next">Up next (${open.length})</button>` +
+    (c.review ? `<button data-f="review">To review (${c.due ? c.due + ' due' : c.review})</button>` : '') +
+    (c.solved ? `<button data-f="solved">Solved (${c.solved})</button>` : '') +
+    (lowN ? `<button data-f="lowtime">Low on time (${lowN})</button>` : '') +
     Object.entries(tags).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<button data-f="${esc(t)}">${esc(TAGS[t]?.label || t)} (${n})</button>`).join('');
-  $('pzFilters').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setPzFilter(b.dataset.f)));
+  $('pzFilters').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.f === pz.filter); b.addEventListener('click', () => setPzFilter(b.dataset.f)); });
 }
 function pzFiltered(f) {
-  if (f === 'all') return pz.all;
-  if (f === 'lowtime') return pz.all.filter((p) => p.clock && p.clock.low);
-  return pz.all.filter((p) => (p.tags || []).includes(f));
+  if (f === 'solved') return pz.all.filter((p) => !pzOpen(p));
+  if (f === 'review') return prog.order(pz.all.filter((p) => ['due', 'later'].includes(pzState(p))), pzState);
+  const open = pz.all.filter(pzOpen);
+  if (f === 'lowtime') return prog.order(open.filter((p) => p.clock && p.clock.low), pzState);
+  if (f === 'next' || f === 'all') return prog.order(open, pzState);
+  return prog.order(open.filter((p) => (p.tags || []).includes(f)), pzState);
 }
 function setPzFilter(f) {
+  if (![...$('pzFilters').querySelectorAll('button')].some((b) => b.dataset.f === f)) f = 'next';
   pz.filter = f;
   $('pzFilters').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === f));
   pz.list = pzFiltered(f);
   pz.idx = 0; loadPuzzle();
 }
+// Remember the result once per puzzle per visit
+function pzRecord(p, result) {
+  const k = prog.puzzleKey(p);
+  if (pz.recorded) return;
+  pz.recorded = true;
+  if (!pz.session.has(k)) pz.session.set(k, prog.stateOf(p));
+  prog.record(p, result);
+}
+prog.onProgressChange(() => {
+  if (!pz.report) return;
+  // Progress arrived from the account before you started: put the queue in the right order
+  if (!pz.session.size && pz.mode === 'solve' && !pz.recorded && pz.view === pz.base) { renderPzChips(pz.report); setPzFilter(pz.filter); return; }
+  renderPzChips(pz.report); updateScore();
+});
 function dests(chess) {
   const d = new Map();
   for (const m of chess.moves({ verbose: true })) { if (!d.has(m.from)) d.set(m.from, []); d.get(m.from).push(m.to); }
@@ -776,6 +803,7 @@ function showAt(i, { sound = false } = {}) {
     fen: node.fen, lastMove: node.lm || undefined, check: pz.chess.inCheck(),
     turnColor: pz.chess.turn() === 'w' ? 'white' : 'black',
     movable: { color: movable ? (pz.chess.turn() === 'w' ? 'white' : 'black') : undefined, dests: movable ? dests(pz.chess) : new Map() },
+    highlight: { custom: new Map() },
   });
   if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
@@ -807,7 +835,9 @@ function renderMoves() {
 function updateMeta() {
   const p = pz.list[pz.idx]; if (!p) return;
   renderClock(p);
-  $('pzMeta').innerHTML = `Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
+  const st = pzState(p);
+  const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Review</span> ', later: '<span class="pill pzst due">Review (early)</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
+  $('pzMeta').innerHTML = `${badge}Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
   updateScore();
 }
 const fmtClock = (s) => { s = Math.max(0, s); if (s < 10) return s.toFixed(1) + 's'; s = Math.round(s); const h = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return h ? `${h}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; };
@@ -824,13 +854,17 @@ function renderClock(p) {
   box.innerHTML = `<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="9" r="5.6"/><path d="M8 6v3.2l2 1.3M6.3 1.8h3.4"/></svg><span>${why}</span>${opp}`;
 }
 function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
-function updateScore() { $('pzScore').textContent = pz.tried.size ? `Solved ${pz.solved.size} of ${pz.tried.size} tried` : ''; }
+function updateScore() {
+  if (!pz.all.length) { $('pzScore').textContent = ''; return; }
+  const c = prog.counts(pz.all);
+  $('pzScore').textContent = `${c.solved} solved · ${c.due} due for review${c.later ? ` (${c.later} later)` : ''} · ${c.new} new`;
+}
 
 function loadPuzzle() {
   const p = pz.list[pz.idx];
   pzToken++;
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
-  pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null;
+  pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
   const color = userColor(p);
@@ -868,7 +902,6 @@ async function onUserMove(orig, dest) {
     return playOn();
   }
 
-  pz.tried.add(pkey(p));
   const token = pzToken;
   if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) return solved(p, `✓ <b>${esc(mv.san)}</b> — that's it!`, p.pv && p.pv.length ? p.pv : [uci]);
   if (c.isCheckmate()) return solved(p, `✓ <b>${esc(mv.san)}</b> is checkmate!`, [uci]);
@@ -893,13 +926,14 @@ async function onUserMove(orig, dest) {
   if (token === pzToken) wrong(p, mv, token);
 }
 function wrong(p, mv, token) {
+  pzRecord(p, 'missed');
   playSound('wrong');
   setFeedback(`✗ <b>${esc(mv.san)}</b> isn't it${mv.san === p.played ? ' — that is what you played in the game' : ''}. Try again.`, 'bad');
   setTimeout(() => { if (token === pzToken && pz.mode === 'solve') { pz.line = pz.line.slice(0, pz.base + 1); showAt(pz.base); } }, 700);
   updateScore();
 }
 function solved(p, msg, line) {
-  pz.solved.add(pkey(p)); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
+  pzRecord(p, pz.hinted ? 'missed' : 'clean'); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
   playSound('correct');
   appendUcis(pz.base, line);
   showAt(pz.base + 1);
@@ -976,20 +1010,34 @@ document.addEventListener('keydown', (e) => {
   const k = { ArrowLeft: () => showAt(pz.view - 1), ArrowRight: () => showAt(pz.view + 1, { sound: true }), Home: () => showAt(0), End: () => showAt(pz.line.length - 1) }[e.key];
   if (k) { e.preventDefault(); k(); }
 });
-$('pzHint').addEventListener('click', () => {
+// Hint for the position on the board right now: light up the square of the piece to move
+$('pzHint').addEventListener('click', async () => {
   const p = pz.list[pz.idx]; if (!p) return;
-  if (pz.mode === 'solve' && pz.view !== pz.base) showAt(pz.base);
-  const from = p.best.slice(0, 2);
-  const piece = new Chess(p.fen).get(from);
+  let fen, best;
+  if (pz.mode === 'solve') {
+    if (pz.view !== pz.base) showAt(pz.base);
+    pz.hinted = true; fen = p.fen; best = p.best;
+  } else {
+    if (!canMoveAt(pz.view)) { setFeedback('Hints work on positions where you have a move to make. Step to one with the arrows.'); return; }
+    fen = pz.line[pz.view].fen;
+    const token = pzToken, at = pz.view;
+    setFeedback('Finding a hint…');
+    try { best = (await topMoves(fen))[0]?.move; } catch (e) { best = null; }
+    if (token !== pzToken || at !== pz.view) return;
+    if (!best) { setFeedback('No hint available here.'); return; }
+  }
+  const from = best.slice(0, 2);
+  const piece = new Chess(fen).get(from);
   const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-  state.cg.setAutoShapes([{ orig: from, brush: 'green' }]);
-  const theme = { missedMate: 'There is a forced mate.', missedFork: 'Look for a fork.', missedWin: 'Something is free to take.', missedTactic: 'Look at checks and captures.' }[p.primary] || '';
+  state.cg.setAutoShapes([]);
+  state.cg.set({ highlight: { custom: new Map([[from, 'hint']]) } });
+  const theme = pz.mode === 'solve' ? ({ missedMate: 'There is a forced mate.', missedFork: 'Look for a fork.', missedWin: 'Something is free to take.', missedTactic: 'Look at checks and captures.' }[p.primary] || '') : '';
   setFeedback(`Hint: move your <b>${names[piece?.type] || 'piece'}</b> on ${from}. ${theme}`);
 });
 $('pzShow').addEventListener('click', () => {
   const p = pz.list[pz.idx]; if (!p) return;
   pzToken++;
-  pz.tried.add(pkey(p)); pz.done = true; pz.mode = 'review'; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
+  pzRecord(p, 'missed'); pz.done = true; pz.mode = 'review'; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
   appendUcis(pz.base, pz.solveLine);
   showAt(pz.base);
   state.cg.setAutoShapes([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }]);

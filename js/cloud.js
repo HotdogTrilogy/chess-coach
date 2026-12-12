@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211181537';
-import { makeSync } from './synccore.js?v=20261211181537';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211182623';
+import { makeSync } from './synccore.js?v=20261211182623';
 
 let db = null;
 export async function client() {
@@ -31,6 +31,29 @@ export async function sendReset(email) { const c = await client(); const { error
 export async function setPassword(password) { const c = await client(); const { error } = await c.auth.updateUser({ password }); if (error) throw error; }
 export async function onAuth(fn) { const c = await client(); if (c) c.auth.onAuthStateChange((event, session) => fn(event, session ? session.user : null)); }
 export async function deleteAccount(userId) { const c = await client(); const { error } = await c.rpc('delete_my_account'); if (error) throw error; await mirrorClear(userId); await c.auth.signOut(); }
+
+/* ---------- puzzle progress ---------- */
+export async function pushPuzzleProgress(userId, items) {
+  const c = await client();
+  for (let i = 0; i < items.length; i += 200) {
+    const { error } = await c.from('puzzle_progress').upsert(items.slice(i, i + 200).map((r) => ({
+      user_id: userId, puzzle_key: r.key, status: r.s, attempts: r.n || 0, streak: r.st || 0,
+      due_at: r.due ? new Date(r.due).toISOString() : null, changed_at: new Date(r.t || Date.now()).toISOString(),
+    })), { onConflict: 'user_id,puzzle_key' });
+    if (error) throw error;
+  }
+}
+export async function pullPuzzleProgress(userId) {
+  const c = await client();
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await c.from('puzzle_progress').select('puzzle_key, status, attempts, streak, due_at, changed_at').eq('user_id', userId).order('puzzle_key').range(from, from + 999);
+    if (error) throw error;
+    for (const r of data) out.push({ key: r.puzzle_key, s: r.status, n: r.attempts, st: r.streak, due: r.due_at ? Date.parse(r.due_at) : null, t: Date.parse(r.changed_at) });
+    if (data.length < 1000) break;
+  }
+  return out;
+}
 
 // Board and pieces settings ride along on the sign-in record (no table needed)
 export async function saveBoardPrefs(prefs) { const c = await client(); const { error } = await c.auth.updateUser({ data: { board: prefs } }); if (error) throw error; }
