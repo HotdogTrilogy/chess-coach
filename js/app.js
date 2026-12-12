@@ -1,29 +1,29 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212101839';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212101839';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212101839';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212101839';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212101839';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212101839';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212101839';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212101839';
-import { openBoardSettings } from './settings.js?v=20261212101839';
-import { openFeedback, openInbox } from './feedback.js?v=20261212101839';
-import { openEndgames } from './endgames.js?v=20261212101839';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212101839';
-import { maybeStartTour } from './tour.js?v=20261212101839';
-import { haptic } from './haptics.js?v=20261212101839';
-import * as REP from './rep.js?v=20261212101839';
-import * as M from './motifs.js?v=20261212101839';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212102308';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212102308';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212102308';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212102308';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212102308';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212102308';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212102308';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212102308';
+import { openBoardSettings } from './settings.js?v=20261212102308';
+import { openFeedback, openInbox } from './feedback.js?v=20261212102308';
+import { openEndgames } from './endgames.js?v=20261212102308';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212102308';
+import { maybeStartTour } from './tour.js?v=20261212102308';
+import { haptic } from './haptics.js?v=20261212102308';
+import * as REP from './rep.js?v=20261212102308';
+import * as M from './motifs.js?v=20261212102308';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212101839';
-import * as prog from './pzprogress.js?v=20261212101839';
-import * as daily from './daily.js?v=20261212101839';
-import { initInstall, wireInstallButton } from './install.js?v=20261212101839';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212101839';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212101839';
+import { Annotator } from './annotate.js?v=20261212102308';
+import * as prog from './pzprogress.js?v=20261212102308';
+import * as daily from './daily.js?v=20261212102308';
+import { initInstall, wireInstallButton } from './install.js?v=20261212102308';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212102308';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212102308';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -444,7 +444,7 @@ function refreshReport() {
   state.games = [...bg.analysed.values()];
   state.report = buildReport(state.games);
   const r = state.report;
-  renderOverview(r); renderWeak(r); renderOpenings(r); updatePuzzles(r);
+  renderOverview(r); renderWeak(r); renderOpenings(r); renderEndgames(r); updatePuzzles(r);
   if (range.from && !$('t-range').classList.contains('hidden')) renderRangeResults();
 }
 function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; }
@@ -499,10 +499,14 @@ $('homeLink').addEventListener('click', (e) => {
 });
 
 /* ---------- tabs ---------- */
-document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.t === 'more') { const open = $('tabs').classList.toggle('more-open'); b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Less' : 'More'; return; }
+  openTab(b.dataset.t);
+}));
 function openTab(t, { scroll = true } = {}) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-  ['overview', 'habits', 'weak', 'openings', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
+  if (t === 'endgames' && state.report) renderEndgames(state.report);
+  ['overview', 'habits', 'weak', 'openings', 'endgames', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
   if (t === 'range') renderRange();
   if (t === 'openings' && state.report) renderOpenings(state.report);
   if (t === 'overview' && $('progressCard')) renderProgress($('progressCard'));
@@ -543,7 +547,7 @@ const THEME_NAMES = { pawnEndgame: 'pawn endgames', rookEndgame: 'rook endgames'
 function renderReport() {
   const r = state.report;
   show('report');
-  renderOverview(r); renderHabits(state.habits); renderWeak(r); renderOpenings(r); renderPuzzles(r); renderCoach(r);
+  renderOverview(r); renderHabits(state.habits); renderWeak(r); renderOpenings(r); renderEndgames(r); renderPuzzles(r); renderCoach(r);
   setTimeout(() => { if (!$('report').classList.contains('hidden') && !document.body.classList.contains('loading')) maybeStartTour((t) => openTab(t)); }, 1500);
   const wasLoading = loaderOn();
   openTab('overview');
@@ -941,12 +945,34 @@ function wireEndgames(r) {
     openEndgames(list, 0, {
       engine: (fen, ms) => pzRun((e) => e.analyse(fen, ms)),
       onResult: (e, res) => prog.record(egRef(e), res === 'converted' ? 'clean' : 'missed'),
-      onClose: () => { if (state.report) renderWeak(state.report); },
+      onClose: () => { if (state.report) { renderEndgames(state.report); renderWeak(state.report); } },
     });
   });
 }
+function renderEndgames(r) {
+  const el = $('t-endgames'); if (!el) return;
+  const ph = r.phase || {};
+  const pc = (x) => (x === null || x === undefined ? '—' : Math.round(x) + '%');
+  const w = (r.weaknesses || []).find((x) => x.tag === 'endgameError');
+  const kinds = {};
+  if (w) w.examples.forEach((e) => { const t = e.m.endTheme || 'endgame'; kinds[t] = (kinds[t] || 0) + 1; });
+  const kindList = Object.entries(kinds).sort((a, b) => b[1] - a[1]);
+  let html = endgameCard(r) || `<div class="card"><h2>Endgame practice</h2><p class="muted">No slipped endgames found yet. As more of your games are analyzed, winning endgames you didn't convert show up here to practice.</p></div>`;
+  html += `<div class="card"><h2>How you play endgames</h2>
+    <div class="tiles"><div class="tile"><div class="v">${pc(ph.endgame && ph.endgame.avgAcc)}</div><div class="k">Endgame accuracy</div></div><div class="tile"><div class="v">${pc(ph.middlegame && ph.middlegame.avgAcc)}</div><div class="k">Middlegame accuracy</div></div></div>
+    ${ph.endgame && ph.middlegame && ph.endgame.avgAcc !== null && ph.middlegame.avgAcc !== null ? `<p class="small muted" style="margin-top:8px">${ph.endgame.avgAcc + 2 < ph.middlegame.avgAcc ? 'You play endgames less accurately than middlegames, so endgame practice is worth your time.' : 'Your endgame accuracy holds up compared with your middlegames.'}</p>` : ''}
+    ${kindList.length ? `<h3 style="margin-top:14px">Where your endgame mistakes happen</h3><ul class="small">${kindList.map(([t, n]) => `<li>${esc((THEME_NAMES[t] || t).replace(/^./, (c) => c.toUpperCase()))}: ${n} mistake${n === 1 ? '' : 's'} · ${themeLink(t, 'Practice on Lichess')}</li>`).join('')}</ul>` : ''}
+  </div>`;
+  el.innerHTML = html;
+  wireEndgames(r);
+}
 function renderWeak(r) {
-  let html = endgameCard(r) + `<div class="card"><h2>Every pattern found</h2><p class="muted small">Ranked by how much win chance each pattern cost you in total. Only mistakes and blunders count here.</p></div>`;
+  const drillsLeft = (() => { try { return openingDrills(r).filter((d) => !d.solved).length; } catch (e) { return 0; } })();
+  const egLeft = (r.endgames || []).filter((e) => prog.stateOf(egRef(e)) !== 'solved').length;
+  let html = `<div class="card"><h2>Where to practice</h2><p class="muted small">Work on these spots with drills built from your own games.</p><div class="practice-links">
+    <button type="button" class="btn secondary" data-go="openings">Openings${drillsLeft ? ` · ${drillsLeft} drill${drillsLeft === 1 ? '' : 's'}` : ''}</button>
+    <button type="button" class="btn secondary" data-go="endgames">Endgames${egLeft ? ` · ${egLeft} to practice` : ''}</button>
+    <button type="button" class="btn secondary" data-go="puzzles">Your puzzles</button></div></div>` + `<div class="card"><h2>Every pattern found</h2><p class="muted small">Ranked by how much win chance each pattern cost you in total. Only mistakes and blunders count here.</p></div>`;
   if (!r.weaknesses.length) html += `<div class="card"><p>No mistakes big enough to flag.</p></div>`;
   for (const w of r.weaknesses) {
     const theme = weaknessTheme(w);
@@ -959,7 +985,7 @@ function renderWeak(r) {
     </div>`;
   }
   $('t-weak').innerHTML = html;
-  wireEndgames(r);
+  $('t-weak').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.go)));
   bindPzButtons($('t-weak'));
 }
 
