@@ -75,3 +75,18 @@ export function attacks(fenAfter, sq, me) {
   }
   return out.sort((x, y) => VAL[y.type] - VAL[x.type]);
 }
+
+// Is the opponent threatening checkmate in one (if it were their move)? Returns { san, piece, to, backers: [{type, sq}] } or null
+export function mateThreat(fen, me) {
+  let c; try { c = new Chess(flipTurn(fen)); } catch (e) { return null; }
+  if (c.inCheck()) return null;
+  for (const m of c.moves({ verbose: true })) {
+    c.move(m);
+    const mate = c.isCheckmate();
+    let backers = [];
+    if (mate) backers = attackersOf(c, m.to, other(me)).filter((s) => s !== m.to).map((s) => ({ sq: s, type: c.get(s).type }));
+    c.undo();
+    if (mate) return { san: m.san, piece: m.piece, to: m.to, from: m.from, backers };
+  }
+  return null;
+}

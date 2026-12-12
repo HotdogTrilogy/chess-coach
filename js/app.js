@@ -1,29 +1,28 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212104015';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212104015';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212104015';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212104015';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212104015';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212104015';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212104015';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212104015';
-import { openBoardSettings } from './settings.js?v=20261212104015';
-import { openFeedback, openInbox } from './feedback.js?v=20261212104015';
-import { openEndgames } from './endgames.js?v=20261212104015';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212104015';
-import { maybeStartTour } from './tour.js?v=20261212104015';
-import { haptic } from './haptics.js?v=20261212104015';
-import * as REP from './rep.js?v=20261212104015';
-import * as M from './motifs.js?v=20261212104015';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212104943';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212104943';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212104943';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212104943';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212104943';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212104943';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212104943';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212104943';
+import { openBoardSettings } from './settings.js?v=20261212104943';
+import { openFeedback, openInbox } from './feedback.js?v=20261212104943';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212104943';
+import { maybeStartTour } from './tour.js?v=20261212104943';
+import { haptic } from './haptics.js?v=20261212104943';
+import * as REP from './rep.js?v=20261212104943';
+import * as M from './motifs.js?v=20261212104943';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212104015';
-import * as prog from './pzprogress.js?v=20261212104015';
-import * as daily from './daily.js?v=20261212104015';
-import { initInstall, wireInstallButton } from './install.js?v=20261212104015';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212104015';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212104015';
+import { Annotator } from './annotate.js?v=20261212104943';
+import * as prog from './pzprogress.js?v=20261212104943';
+import * as daily from './daily.js?v=20261212104943';
+import { initInstall, wireInstallButton } from './install.js?v=20261212104943';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212104943';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212104943';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -503,8 +502,11 @@ document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('cli
   if (b.dataset.t === 'more') { const open = $('tabs').classList.toggle('more-open'); b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Less' : 'More'; return; }
   openTab(b.dataset.t);
 }));
-function openTab(t, { scroll = true } = {}) {
-  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+function openTab(t, { scroll = true, train = null } = {}) {
+  // leaving the training board (drills / endgames) for the normal puzzles: back to Up next
+  if (t === 'puzzles' && !train && pz.train) { pz.train = null; pz.queue = 'next'; if (pz.report) setPzFilter(); }
+  document.body.classList.toggle('pz-train', !!train);
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === (train || t)));
   if (t === 'endgames' && state.report) renderEndgames(state.report);
   ['overview', 'habits', 'weak', 'openings', 'endgames', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
   if (t === 'range') renderRange();
@@ -942,11 +944,7 @@ function wireEndgames(r) {
   const b = $('egAll'); if (!b) return;
   b.addEventListener('click', () => {
     const list = (r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' })).sort((a, b) => a.solved - b.solved);
-    openEndgames(list, 0, {
-      engine: (fen, ms) => pzRun((e) => e.analyse(fen, ms)),
-      onResult: (e, res) => prog.record(egRef(e), res === 'converted' ? 'clean' : 'missed'),
-      onClose: () => { if (state.report) { renderEndgames(state.report); renderWeak(state.report); } },
-    });
+    openEndgameBoard(list, 0);
   });
 }
 function renderEndgames(r) {
@@ -1018,7 +1016,20 @@ function openDrillBoard(drills, start) {
   if (pz.report) renderPzChips(pz.report);
   pz.list = pz.drillList;
   pz.idx = Math.max(0, pz.list.findIndex((p) => p.key === want));
-  openTab('puzzles');
+  pz.train = 'openings';
+  openTab('puzzles', { train: 'openings' });
+  loadPuzzle();
+}
+// Endgames you let slip, played out on the training board against the engine
+function egPuzzle(e) {
+  return { endgame: true, fen: e.fen, color: e.color, goal: e.goal, evalText: e.evalText, opponent: e.opponent, moveNo: e.moveNo, date: e.date, link: e.link, outcome: e.outcome, key: e.key, played: 'endgame', best: null, pv: [], tags: [], cls: 'endgame' };
+}
+function openEndgameBoard(list, start = 0) {
+  pz.egList = list.map(egPuzzle);
+  if (!pz.egList.length) return;
+  pz.queue = 'endgames'; pz.filter = 'endgames'; pz.list = pz.egList; pz.idx = start;
+  pz.train = 'endgames';
+  openTab('puzzles', { train: 'endgames' });
   loadPuzzle();
 }
 // Your repertoire (first 12 moves), built from your own games
@@ -1121,7 +1132,7 @@ function renderPzChips(r) {
   const q = pz.queue || 'next';
   const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${typeof n === 'number' ? n.toLocaleString() : n}</small></button>`;
   const dl = ensureDaily(r);
-  const drillBtn = q === 'drills' && pz.drillList ? btn('drills', 'Drills', `${pz.drillList.filter((p) => prog.stateOf(p) === 'solved').length}/${pz.drillList.length}`) : '';
+  const drillBtn = '';
   $('pzQueue').innerHTML = drillBtn + (dl.keys.length ? btn('daily', 'Daily 5', `${dl.done.length}/${dl.keys.length}`) : '') + btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
   $('pzThemes').classList.toggle('hidden', q === 'daily' || q === 'drills');
   $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); pzmSheet(false); }));
@@ -1151,6 +1162,7 @@ function saveThemes() { try { localStorage.setItem('wsc-pz-themes', JSON.stringi
 function pzFiltered() {
   const q = pz.queue || 'next';
   if (q === 'drills') return pz.drillList || [];
+  if (q === 'endgames') return pz.egList || [];
   if (q === 'daily') {
     const byKey = new Map(pz.all.map((p) => [prog.puzzleKey(p), p]));
     return daily.getDaily().keys.map((k) => byKey.get(k)).filter(Boolean);
@@ -1285,14 +1297,18 @@ function showAt(i, { sound = false, live = false } = {}) {
     highlight: { custom: new Map() },
   });
   pz.marks = new Map(); pz.baseCustom = new Map(); clearAnnotations();
-  if (pz.mode === 'review' && pz.view === pz.base) {
+  if (pz.mode === 'review' && pz.view === pz.base && p.best) {
     // at the puzzle position: best move in green, what you played in the game in red
     const shapes = [{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }];
     if (p.playedUci && p.playedUci.slice(0, 4) !== p.best.slice(0, 4)) shapes.push({ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' });
     setAuto(shapes);
   } else if (pz.mode === 'review' && pz.view === pz.base + 1 && p.playedUci && pz.line[pz.base + 1] && pz.line[pz.base + 1].uci && pz.line[pz.base + 1].uci.slice(0, 4) !== p.playedUci.slice(0, 4)) {
-    // right after the solution: the red arrow is the move you played in the game
-    setAuto([{ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' }]);
+    // right after the solution: the red arrow is the move you played in the game;
+    // if you found a different good move, the green arrow is the top choice (the book move when there is one)
+    const shapes = [{ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' }];
+    const top = pz.altTop;
+    if (top && top.slice(0, 4) !== pz.line[pz.base + 1].uci.slice(0, 4)) shapes.push({ orig: top.slice(0, 2), dest: top.slice(2, 4), brush: 'green' });
+    setAuto(shapes);
   } else if (pz.view !== pz.base || pz.mode === 'review') setAuto([]);
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
   clearMateFx();
@@ -1360,14 +1376,18 @@ async function explainHtml(p) {
     const threatsBefore = M.threatened(p.fen, me);
     const cap = M.captures(bestLine.sans, me);
     const gainText = cap.won.length ? `you win ${M.listPieces(cap.won)}${cap.lost.length ? ` for ${M.listPieces(cap.lost)}` : ''}` : '';
-    if (bestLine.mate === opp) why = bestLine.sans.length > 1 ? `${B} starts a forced checkmate: ${line(bestLine)}. Every ${oppName} reply loses.` : `${B} is checkmate.`;
+    const mt = M.mateThreat(p.fen, me);
+    const mtStill = mt && (() => { const t = M.mateThreat(after.fen(), me); return t && t.to === mt.to && t.piece === mt.piece; })();
+    const backed = (t) => (t.backers.length ? `, with the ${M.NAME[t.piece]} backed up by the ${M.pieceAt(t.backers[0])}` : '');
+    if (mt && !mtStill && bestLine.mate !== opp) why = `${B} stops a checkmate. ${oppName} was threatening <b>${esc(mt.san)}</b>${backed(mt)}${mt.backers.length ? ', so your king couldn\'t take it' : ''}. ${first.captured ? `It also takes the ${M.NAME[first.captured]}. ` : ''}After ${line(bestLine)}, you're safe.`;
+    else if (bestLine.mate === opp) why = bestLine.sans.length > 1 ? `${B} starts a forced checkmate: ${line(bestLine)}. Every ${oppName} reply loses.` : `${B} is checkmate.`;
     else if (first.captured && !new Chess(p.fen).attackers(first.to, opp).length) why = `${B} simply takes the undefended ${M.NAME[first.captured]} on ${first.to}.${cap.net > M.VAL[first.captured] ? ` And it gets better: after ${line(bestLine)}, ${gainText}.` : ''}`;
     else if (first.captured && M.VAL[first.captured] >= 3 && cap.net >= M.VAL[first.captured] - 1) why = `${B} wins the ${M.NAME[first.captured]} on ${first.to}, and ${oppName} can't win the material back: ${line(bestLine)}.`;
     else if (fork.length >= 2) why = `${B} is a fork: your ${M.NAME[first.piece]} attacks ${fork.map((t) => (t.type === 'k' ? 'the king' : `the ${M.pieceAt(t)}`)).join(' and ')} at once, and ${oppName} can't save everything.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`;
     else if (disc.length) { const d = disc[0]; why = `${B} is a discovered ${d.target.type === 'k' ? 'check' : 'attack'}: moving it opens a line for your ${M.NAME[d.by.type]} on ${d.by.sq} to hit ${d.target.type === 'k' ? 'the king' : `the ${M.pieceAt(d.target)}`}.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`; }
     else if (threatsBefore.length && threatsBefore.some((t) => t.sq === first.from) && cap.net >= 0) why = `Your ${M.pieceAt(threatsBefore.find((t) => t.sq === first.from))} was under attack, and ${B} gets it to safety${first.san.includes('+') ? ' with check' : ''}${cap.won.length ? `, and then ${gainText}` : ''}: ${line(bestLine)}.`;
     else if (cap.net >= 1) why = `${B}${first.san.includes('+') ? ' (with check)' : ''} wins material: after ${line(bestLine)}, ${gainText}.`;
-    else if (cap.net <= -1) why = `${B} gives up ${M.listPieces(cap.lost)} on purpose for a winning attack: ${line(bestLine)}.`;
+    else if (cap.net <= -2 && povOf(p, bestScore || {}) >= 60) why = `${B} gives up ${M.listPieces(cap.lost)} on purpose for a strong attack: ${line(bestLine)}.`;
     else {
       const home = first.color === 'w' ? '1' : '8';
       const hits = M.attacks(after.fen(), first.to, me).slice(0, 2);
@@ -1399,7 +1419,9 @@ async function explainHtml(p) {
     const threatsBefore = M.threatened(p.fen, me);
     const replyFork = reply && !reply.captured ? (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return M.forkTargets(a.fen(), reply.to, opp); })() : [];
     let bad;
-    if (gameLine.mate === me) bad = `${who}, ${G} lets ${oppName} force checkmate: ${line(gameLine)}.`;
+    const mtG = M.mateThreat(afterG.fen(), me);
+    if (gameLine.mate === me && mtG && reply && reply.san === mtG.san) bad = `${who}, ${G} doesn't deal with the threat, and <b>${esc(mtG.san)}</b> is checkmate${mtG.backers.length ? ` (the ${M.NAME[mtG.piece]} is backed up by the ${M.pieceAt(mtG.backers[0])})` : ''}.`;
+    else if (gameLine.mate === me) bad = `${who}, ${G} lets ${oppName} force checkmate: ${line(gameLine)}.`;
     else if (reply && reply.captured && reply.to === g0.to && M.enPrise(afterG, g0.to, me)) bad = `${who}, ${G} puts your ${M.NAME[g0.piece]} on a square where it can simply be taken: ${line(gameLine)}.`;
     else if (reply && reply.captured && threatsBefore.some((t) => t.sq === reply.to)) bad = `${who}, ${oppName} was already attacking your ${M.pieceAt(threatsBefore.find((t) => t.sq === reply.to))}, and ${G} doesn't deal with it: ${line(gameLine)}.`;
     else if (reply && reply.captured && M.enPrise(afterG, reply.to, me)) bad = `${who}, ${G} leaves your ${M.NAME[reply.captured]} on ${reply.to} undefended, and ${oppName} takes it: ${line(gameLine)}.`;
@@ -1432,7 +1454,7 @@ function applyVerified(p, v) {
   p.verified = { gap: v.g, ok: v.ok, list: v.list || null };
 }
 function verifyPuzzle(p) {
-  if (!p) return Promise.resolve();
+  if (!p || p.endgame || !p.best) return Promise.resolve();
   if (p._verify) return p._verify;
   const key = prog.puzzleKey(p), saved = verStore()[key];
   if (saved) { applyVerified(p, saved); return (p._verify = Promise.resolve()); }
@@ -1661,7 +1683,8 @@ function scheduleEval() {
   clearTimeout(evalTimer);
   const lines = $('pzLines');
   { const n = pz.line && pz.line[pz.view]; if (n && lines.dataset.fen && lines.dataset.fen !== n.fen) lines.classList.add('stale'); }
-  if (pz.mode !== 'review') { setEvalBar(null); lines.classList.add('hidden'); lines.innerHTML = ''; return; }
+  const cur = pz.list[pz.idx];
+  if (pz.mode !== 'review' || (cur && cur.endgame && !pz.egShow)) { setEvalBar(null); lines.classList.add('hidden'); lines.innerHTML = ''; return; }
   evalTimer = setTimeout(updateEval, 120);
 }
 async function updateEval() {
@@ -1756,7 +1779,11 @@ function renderMoves() {
   $('pzFwd').disabled = $('pzLast').disabled = pz.view >= pz.line.length - 1;
   $('pzReview').classList.toggle('hidden', pz.mode !== 'review');
   renderPzmTools();
-  $('pzActions').classList.toggle('hidden', pz.mode === 'review');
+  const egNow = pz.list[pz.idx] && pz.list[pz.idx].endgame;
+  $('pzActions').classList.toggle('hidden', pz.mode === 'review' && !egNow);
+  $('pzShow').classList.toggle('hidden', !!egNow);
+  const tt = $('pzTrainTitle');
+  if (tt) { tt.innerHTML = pz.train ? `<button type="button" class="linkbtn" id="pzTrainBack">← ${pz.train === 'openings' ? 'Openings' : 'Endgames'}</button><b>${pz.train === 'openings' ? 'Opening drills' : 'Endgame practice'}</b>` : ''; if ($('pzTrainBack')) $('pzTrainBack').onclick = () => openTab(pz.train); }
   $('pzOpp').querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.o === 'both') === pzBoth));
 }
 
@@ -1765,6 +1792,7 @@ function updateMeta() {
   renderClock(p);
   const st = pzState(p);
   const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Review</span> ', later: '<span class="pill pzst due">Review (early)</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
+  if (p.endgame) { $('pzMeta').innerHTML = `${badge}Endgame ${pz.idx + 1} of ${pz.list.length} · vs ${esc(p.opponent)} · move ${p.moveNo}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''} · <button type="button" class="linkbtn" id="pzToOpenings">← Endgames</button>`; $('pzToOpenings').onclick = () => openTab('endgames'); updateScore(); return; }
   if (p.drill) { $('pzMeta').innerHTML = `${badge}Opening drill ${pz.idx + 1} of ${pz.list.length} · <b>${esc(p.family)}</b> · move ${p.moveNo} · <button type="button" class="linkbtn" id="pzToOpenings">← Openings</button>`; $('pzToOpenings').onclick = () => openTab('openings'); updateScore(); return; }
   $('pzMeta').innerHTML = `${badge}Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
   updateScore();
@@ -1784,6 +1812,7 @@ function renderClock(p) {
 }
 function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
 function updateScore() {
+  if (pz.queue === 'endgames' && pz.egList) { const f = pz.egList.filter((p) => prog.stateOf(p) === 'solved').length; $('pzScore').textContent = `${f} of ${pz.egList.length} endgames converted`; return; }
   if (pz.queue === 'drills' && pz.drillList) { const f = pz.drillList.filter((p) => prog.stateOf(p) === 'solved').length; $('pzScore').textContent = `${f} of ${pz.drillList.length} opening drills fixed`; return; }
   if (!pz.all.length) { $('pzScore').textContent = ''; return; }
   const c = prog.counts(pz.all);
@@ -1801,7 +1830,7 @@ function loadPuzzle() {
   clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
   if ($('pzExplain')) { $('pzExplain').classList.add('hidden'); $('pzExplain').innerHTML = ''; delete $('pzExplain').dataset.k; }
   pz.marks = new Map(); pz.baseCustom = new Map();
-  pz.done = false; pz.mode = 'solve'; pz.mtab = 'info'; pz.moveBadges = new Map(); pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
+  pz.done = false; pz.mode = 'solve'; pz.mtab = 'info'; pz.moveBadges = new Map(); pz.egShow = false; pz.altTop = null; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
   const color = userColor(p);
@@ -1831,11 +1860,20 @@ function loadPuzzle() {
     const token = pzToken;
     setTimeout(() => { if (token === pzToken && pz.mode === 'solve' && pz.view === pz.base - 1) showAt(pz.base, { sound: true }); }, 650);
   }
+  if (p.endgame) {
+    pz.mode = 'review'; pz.analyzing = true; pz.done = true; pz.egDone = false; pz.egRecorded = false; pzBoth = false;
+    setFeedback(p.goal === 'win'
+      ? `<b>Convert the win.</b> You were winning here (${esc(p.evalText)}) but the game ended in a ${p.outcome === 'loss' ? 'loss' : 'draw'}. Win it against the engine.`
+      : `<b>Hold the draw.</b> This was holdable (${esc(p.evalText)}) but you lost it. Hold it against the engine for 15 moves.`);
+    showAt(pz.base);
+    updateMeta(); updateScore();
+    return;
+  }
   if (p.drill) setFeedback(`<b>Key moment in your ${esc(p.family)}.</b> In your games you played <b>${esc(p.played)}</b> here${p.times > 1 ? ` (${p.times} times)` : ''}. Find the stronger move.`);
   else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
   updateMeta();
   updateScore();
-  verifyPuzzle(p).then(() => { if (pz.list[pz.idx] === p && p.verified && p.verified.ok === false && pz.mode === 'solve' && !pz.done) setFeedback(`${$('pzFeedback').innerHTML}<br><span class="small muted">On a deeper look, ${esc(p.played)} wasn't really a mistake here, so this one won't count against you.</span>`); });
+  if (!p.endgame) verifyPuzzle(p).then(() => { if (pz.list[pz.idx] === p && p.verified && p.verified.ok === false && pz.mode === 'solve' && !pz.done) setFeedback(`${$('pzFeedback').innerHTML}<br><span class="small muted">On a deeper look, ${esc(p.played)} wasn't really a mistake here, so this one won't count against you.</span>`); });
   topMoves(p.fen).catch(() => {}); // get the answers ready while you think
 }
 const povOf = (p, x) => (p.color === 'w' ? winPctWhite(x) : 100 - winPctWhite(x));
@@ -1855,6 +1893,7 @@ async function onUserMove(orig, dest) {
   showAt(from + 1, { live: true });
   if (p.drill) badgeMove(p, from, mv);
   if (pz.mode === 'review') {
+    if (p.endgame && !pz.egDone) return egCheck(p, from + 1, mv);
     if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
     return playOn();
   }
@@ -1884,7 +1923,14 @@ async function onUserMove(orig, dest) {
       if (token !== pzToken) return;
       loss = bestW - povOf(p, r); line = [uci, ...(r.pv || [])];
     }
-    if (loss <= 4) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. That works too! The engine's first choice was <b>${esc(p.bestSan)}</b>.`, line);
+    if (loss <= 4) {
+      // the green arrow: the book move if one of the near-best moves is in the book, else the engine's top move
+      let top = p.best, topSan = p.bestSan, src = 'engine';
+      const bk = bookInfo(pz.line.slice(0, pz.base + 1).map((n) => n.fen), pz.base);
+      if (bk && bk.inBook) for (const x of list) { if (bestW - povOf(p, x) > 4) break; const sx = uciToSan(p.fen, x.move); if (bk.moves.includes(sx) && x.move !== uci) { top = x.move; topSan = sx; src = 'book'; break; } }
+      pz.altTop = top;
+      return solved(p, `✓ You played <b>${esc(mv.san)}</b>. That works too! The ${src === 'book' ? 'main book move' : "engine's first choice"} is <b>${esc(topSan)}</b> (green arrow).`, line);
+    }
   } catch (e) { console.warn('Puzzle check failed', e); }
   if (token === pzToken) wrong(p, mv, token);
 }
@@ -1920,8 +1966,10 @@ function solved(p, msg, line) {
 function enterAnalysis({ reply = true } = {}) {
   if (pz.analyzing || pz.mode !== 'review') return false;
   clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = true;
+  const cp = pz.list[pz.idx];
+  if (cp && cp.endgame) return true;
   setFeedback(pz.solvedMsg || '', 'ok');
-  showExplain(pz.list[pz.idx]);
+  showExplain(cp);
   // Play the opponent's reply so it's straight back to you
   if (reply && !pzBoth && pz.view === pz.base + 1) {
     const token = pzToken;
@@ -1997,6 +2045,41 @@ function gameOverText(c) {
   if (c.isCheckmate()) return `<b>Checkmate.</b> ${c.turn() === pz.list[pz.idx].color ? 'The engine got you.' : 'Nicely played!'}`;
   return '<b>Draw.</b> The game is over.';
 }
+// Endgame practice: after each of your moves the engine checks you're still winning (or still holding), then replies
+async function egCheck(p, at, mv) {
+  const token = pzToken, c = new Chess(pz.line[at].fen);
+  state.cg.set({ movable: { color: undefined, dests: new Map() } });
+  const finish = (ok, msg) => {
+    if (!pz.egRecorded) { pz.egRecorded = true; pzRecord(p, ok ? 'clean' : 'missed'); }
+    if (ok) { pz.egDone = true; pz.egShow = true; }
+    else pz.egShow = true;
+    playSound(ok ? 'correct' : 'wrong');
+    setFeedback(msg, ok ? 'ok' : 'bad');
+    showAt(pz.view); updateScore();
+  };
+  if (c.isCheckmate()) return finish(true, `✓ <b>${esc(mv.san)}</b> is checkmate. Converted!`);
+  if (c.isGameOver()) return p.goal === 'win' ? finish(false, `<b>${esc(mv.san)}</b> ends it in a draw. The win slipped away. Press ◀ to try another move.`) : finish(true, '✓ Draw. You held it!');
+  setFeedback('Checking…');
+  let ev;
+  try { ev = await pzRun((e) => e.analyse(c.fen(), 500)); } catch (e) { setFeedback("The engine isn't ready. Try again in a moment."); showAt(at); return; }
+  if (token !== pzToken || pz.view !== at) return;
+  const w = povOf(p, ev), evs = (() => { const x = p.color === 'w' ? ev : { cp: -ev.cp, mate: ev.mate !== undefined ? -ev.mate : undefined }; return fmtEval(x); })();
+  const mine = Math.ceil(at / 2);
+  if (p.goal === 'win' && w < 70) return finish(false, `<b>${esc(mv.san)}</b> lets it slip: the engine now rates it ${evs}. Press ◀ to try another move.`);
+  if (p.goal === 'draw' && w < 30) return finish(false, `<b>${esc(mv.san)}</b> loses: the engine now rates it ${evs}. Press ◀ to try another move.`);
+  if (p.goal === 'win' && w >= 97 && mine >= 3) return finish(true, `✓ Converted! After <b>${esc(mv.san)}</b> the engine rates it ${evs}. The rest is technique.`);
+  if (p.goal === 'draw' && mine >= 15) return finish(true, `✓ Held for 15 moves (${evs}). That's a draw.`);
+  const reply = ev.best;
+  if (!reply) { showAt(at); return; }
+  await new Promise((r) => setTimeout(r, 300));
+  if (token !== pzToken || pz.view !== at) return;
+  appendUcis(at, [reply]);
+  showAt(at + 1, { sound: true });
+  const c2 = new Chess(pz.line[at + 1].fen);
+  if (c2.isCheckmate()) return finish(false, 'Checkmate. The engine got you. Press ◀ to try again.');
+  if (c2.isGameOver()) return p.goal === 'win' ? finish(false, 'Draw. The win slipped away. Press ◀ to try again.') : finish(true, '✓ Draw. You held it!');
+  setFeedback(`${p.goal === 'win' ? 'Still winning' : 'Still holding'} (${evs}). Your move.${p.goal === 'draw' ? ` ${mine} of 15.` : ''}`);
+}
 async function playOn() {
   const token = pzToken, at = pz.view;
   const c = new Chess(pz.line[at].fen);
@@ -2024,7 +2107,7 @@ function pzmSheet(open) {
   $('pzmScrim').classList.toggle('on', open);
   $('pzmGear').setAttribute('aria-expanded', String(open));
 }
-$('pzmBack').addEventListener('click', () => openTab('overview'));
+$('pzmBack').addEventListener('click', () => openTab(pz.train || 'overview'));
 $('pzmGear').addEventListener('click', () => pzmSheet(!document.querySelector('.pz-side').classList.contains('sheet-open')));
 $('pzmScrim').addEventListener('click', () => pzmSheet(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pzmScrim').classList.contains('on')) pzmSheet(false); });
@@ -2036,11 +2119,12 @@ function renderPzmTools() {
   const lay = document.querySelector('.pz-layout');
   if (lay) lay.dataset.mtab = review ? (pz.mtab || 'info') : 'solve';
   $('pzmTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === (pz.mtab || 'info')));
-  $('pzmHint').classList.toggle('hidden', review); $('pzmShow').classList.toggle('hidden', review);
+  const isEg = pz.list[pz.idx] && pz.list[pz.idx].endgame;
+  $('pzmHint').classList.toggle('hidden', review && !isEg); $('pzmShow').classList.toggle('hidden', review);
   $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
   $('pzmNext').disabled = pz.idx >= pz.list.length - 1 && pz.queue !== 'daily';
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
-  if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'drills' ? 'Drills' : 'Puzzles';
+  if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'drills' ? 'Drills' : pz.queue === 'endgames' ? 'Endgames' : 'Puzzles';
 }
 $('pzmTabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.mtab = b.dataset.m; renderPzmTools(); }));
 // Mouse wheel scrolls the move list sideways (it has no visible scrollbar)

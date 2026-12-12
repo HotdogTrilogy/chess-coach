@@ -62,6 +62,10 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12
 .tabs button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 99px; font: inherit; font-weight: 600; cursor: pointer; }
 .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .tabs button.tab-extra:not(.on) { display: none !important; }
+.tabs.more-open button.tab-extra.hidden { display: none !important; }
+body.pz-train #pzQueue, body.pz-train #pzThemes { display: none !important; }
+.pz-train-title { display: none; } body.pz-train .pz-train-title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 15px; }
+body.pz-train .pz-train-title .linkbtn { align-self: flex-start; font-size: 13px; }
 .tabs.more-open button.tab-extra { display: inline-flex !important; }
 .tabs button.tab-more.on { background: var(--card); color: var(--ink); border-color: var(--line); }
 .practice-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -499,19 +503,19 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
 .pill.pzst.solved { background: var(--line); color: var(--muted); }
 /* Correct-move badge and the automatic next puzzle */
 .sq-badge { position: absolute; width: 12.5%; height: 12.5%; z-index: 4; pointer-events: none; }
-.sq-badge span { position: absolute; right: -4%; top: -4%; width: 28%; height: 28%; min-width: 13px; min-height: 13px; max-width: 22px; max-height: 22px; border-radius: 50%; background: #2f9e5b; box-shadow: 0 1px 4px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; animation: badgeIn .28s cubic-bezier(.2,1.6,.4,1); }
+.sq-badge span { box-shadow: 0 1px 2px rgba(0,0,0,.3) !important; position: absolute; right: -2%; top: -2%; width: 15%; height: 15%; min-width: 9px; min-height: 9px; max-width: 12px; max-height: 12px; border-radius: 50%; background: #2f9e5b; box-shadow: 0 1px 4px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; animation: badgeIn .28s cubic-bezier(.2,1.6,.4,1); }
 .sq-badge svg { width: 64%; height: 64%; }
 @keyframes badgeIn { from { transform: scale(0); } }
 .sq-badge.book span, .sq-badge.engine span { animation: none; }
 .sq-badge.book span { background: #a8742a; }
 .pzlines.stale .pzline, .pzlines.stale .bkmv { opacity: .5; pointer-events: none; }
-.mini-badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; align-self: center; }
-.mini-badge svg { width: 10px; height: 10px; }
+.mini-badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 9px; height: 9px; border-radius: 50%; align-self: center; }
+.mini-badge svg { width: 6px; height: 6px; }
 .mini-badge.book { background: #a8742a; } .mini-badge.engine { background: #3567d6; }
 .pzline .tag.bk { display: inline-flex; align-items: center; gap: 5px; }
 .sq-badge.engine span { background: #3567d6; }
-.sq-badge.mate span { background: #d43b3b; color: #fff; font: 800 10px/1 system-ui, sans-serif; }
-@media (min-width: 420px) { .sq-badge.mate span { font-size: 12px; } }
+.sq-badge.mate span { background: #d43b3b; color: #fff; font: 800 8px/1 system-ui, sans-serif; }
+@media (min-width: 420px) { .sq-badge.mate span { font-size: 9px; } }
 @media (prefers-reduced-motion: reduce) { .sq-badge span { animation: none; } }
 .autonext { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .autonext-bar { flex: 1; height: 4px; border-radius: 4px; background: rgba(47, 158, 91, .2); overflow: hidden; }
@@ -823,7 +827,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <button data-t="puzzles"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3H4z"/></svg><span>Your puzzles</span></button>
       <button data-t="more" class="tab-more" aria-expanded="false"><svg class="ti" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg><span>More</span></button>
       <button data-t="range" class="tab-extra"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg><span>By date</span></button>
-      <button data-t="coach" class="hidden"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l1.6 4.2L16 9l-4.4 1.8L10 15l-1.6-4.2L4 9l4.4-1.8z"/></svg><span>AI coach</span></button>
+      <button data-t="coach" class="hidden tab-extra"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l1.6 4.2L16 9l-4.4 1.8L10 15l-1.6-4.2L4 9l4.4-1.8z"/></svg><span>AI coach</span></button>
     </nav>
     <div id="t-overview"></div>
     <div id="t-habits" class="hidden"></div>
@@ -847,6 +851,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
           <aside class="pz-side">
             <div class="pz-top">
               <div class="pz-toprow">
+                <div class="pz-train-title" id="pzTrainTitle"></div>
                 <div class="seg small pzqueue" id="pzQueue" role="group" aria-label="Which puzzles"></div>
                 <button type="button" class="navbtn pzmute" id="pzShare" aria-label="Share this puzzle" title="Share this puzzle with a friend"></button>
                 <button type="button" class="navbtn pzmute" id="pzMute" aria-pressed="false" aria-label="Mute sounds" title="Mute sounds"></button>
@@ -905,6 +910,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261212104015"></script>
+<script type="module" src="js/app.js?v=20261212104943"></script>
 </body>
 </html>
