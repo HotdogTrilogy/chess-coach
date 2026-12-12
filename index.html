@@ -184,6 +184,13 @@ coords.squares:nth-of-type(odd) :nth-child(odd), coords.squares:nth-of-type(even
 .cg-wrap coords.files { left: 0; bottom: 1px; height: auto; }
 .cg-wrap coords.files coord { text-align: right; padding-right: 4px; }
 .cg-wrap coords.ranks { left: 3px; }
+/* Right-click marks (colors from the board settings) and the app's own arrows */
+cg-board square.mk-normal { background: color-mix(in srgb, var(--mk-normal, #3f9b4a) 62%, transparent); }
+cg-board square.mk-shift { background: color-mix(in srgb, var(--mk-shift, #d24b3e) 62%, transparent); }
+cg-board square.mk-alt { background: color-mix(in srgb, var(--mk-alt, #3b78d1) 62%, transparent); }
+cg-board square.mk-ctrl { background: color-mix(in srgb, var(--mk-ctrl, #e5a42b) 62%, transparent); }
+.annot { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; opacity: .86; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+.annot-color { width: 44px; height: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--bg); cursor: pointer; flex: none; }
 /* Hint: light up the whole square of the piece to move */
 cg-board square.hint { background: rgba(255, 196, 64, 0.55); box-shadow: inset 0 0 0 3px rgba(214, 150, 20, 0.85); }
 /* Puzzles layout: big board, tidy side panel */
@@ -701,6 +708,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211223540"></script>
+<script type="module" src="js/app.js?v=20261211225036"></script>
 </body>
 </html>

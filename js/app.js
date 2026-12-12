@@ -1,16 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211223540';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211223540';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211223540';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211223540';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211223540';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211223540';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211223540';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211223540';
-import { openBoardSettings } from './settings.js?v=20261211223540';
-import { openFeedback } from './feedback.js?v=20261211223540';
-import * as prog from './pzprogress.js?v=20261211223540';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211225036';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211225036';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211225036';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211225036';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211225036';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211225036';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211225036';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211225036';
+import { openBoardSettings } from './settings.js?v=20261211225036';
+import { openFeedback } from './feedback.js?v=20261211225036';
+import { Annotator } from './annotate.js?v=20261211225036';
+import * as prog from './pzprogress.js?v=20261211225036';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -990,15 +991,16 @@ function showAt(i, { sound = false, live = false } = {}) {
     movable: { color: movable ? (pz.chess.turn() === 'w' ? 'white' : 'black') : undefined, dests: movable ? dests(pz.chess) : new Map() },
     highlight: { custom: new Map() },
   });
+  pz.marks = new Map(); pz.baseCustom = new Map(); clearAnnotations();
   if (pz.mode === 'review' && pz.view === pz.base) {
     // at the puzzle position: best move in green, what you played in the game in red
     const shapes = [{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }];
     if (p.playedUci && p.playedUci.slice(0, 4) !== p.best.slice(0, 4)) shapes.push({ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' });
-    state.cg.setAutoShapes(shapes);
+    setAuto(shapes);
   } else if (pz.mode === 'review' && pz.view === pz.base + 1 && p.playedUci && pz.line[pz.base + 1] && pz.line[pz.base + 1].uci && pz.line[pz.base + 1].uci.slice(0, 4) !== p.playedUci.slice(0, 4)) {
     // right after the solution: the red arrow is the move you played in the game
-    state.cg.setAutoShapes([{ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' }]);
-  } else if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
+    setAuto([{ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' }]);
+  } else if (pz.view !== pz.base || pz.mode === 'review') setAuto([]);
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
   clearMateFx();
   if (pz.chess.isCheckmate()) mateFx(live || sound);
@@ -1134,6 +1136,16 @@ function addGameRow(box, seq) {
   }).catch(() => {});
 }
 
+/* ---------- right-click marks (whole squares, colors from the board settings) ---------- */
+function paintMarks() {
+  if (!state.cg) return;
+  const custom = new Map(pz.baseCustom || []);
+  for (const [sq, cls] of pz.marks || []) custom.set(sq, cls);
+  state.cg.set({ highlight: { custom } });
+}
+const setAuto = (shapes) => { if (state.annot) state.annot.setAuto(shapes); };
+function clearAnnotations() { if (state.annot) { state.annot.arrows = []; state.annot.marks = new Map(); state.annot.render(); } }
+
 /* ---------- eval bar + engine lines (live once the puzzle is done) ---------- */
 let evalTimer = null, evalSeq = 0;
 function fmtEval(e) {
@@ -1218,7 +1230,7 @@ function mateFx(live) {
   const c = pz.chess, p = pz.list[pz.idx];
   const loser = c.turn(), ksq = kingSquare(c, loser);
   if (!ksq) return;
-  state.cg.set({ highlight: { custom: new Map([[ksq, 'mated']]) } });
+  pz.baseCustom = new Map([[ksq, 'mated']]); paintMarks();
   markSquare(ksq, 'mate');
   if (!live) return;
   const youWon = pzBoth && pz.mode === 'review' ? null : loser !== p.color;
@@ -1283,6 +1295,7 @@ function loadPuzzle() {
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined }, highlight: { custom: new Map() } }); clearMateFx(); return; }
   clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
   if ($('pzExplain')) { $('pzExplain').classList.add('hidden'); $('pzExplain').innerHTML = ''; delete $('pzExplain').dataset.k; }
+  pz.marks = new Map(); pz.baseCustom = new Map();
   pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
@@ -1294,7 +1307,7 @@ function loadPuzzle() {
     movable: { ...look.movable, free: false, color, dests: dests(pz.chess), events: { after: onUserMove } },
     events: { select: () => { if (pz.mode === 'review' && !pz.analyzing) enterAnalysis(); } },
     highlight: { ...look.highlight, custom: new Map() },
-    drawable: { autoShapes: [] },
+    drawable: { enabled: false, visible: false },
   };
   // Start one move earlier, then play the opponent's move so you see what just happened
   const intro = pz.base >= 1 && pz.line[pz.base].lm;
@@ -1304,6 +1317,8 @@ function loadPuzzle() {
     Object.assign(cfg, { fen: prev.fen, lastMove: prev.lm || undefined, check: new Chess(prev.fen).inCheck(), turnColor: color === 'white' ? 'black' : 'white', movable: { ...cfg.movable, color: undefined, dests: new Map() } });
   }
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
+  if (!state.annot) state.annot = new Annotator($('board').closest('.board-wrap'), $('board'), () => state.cg.state.orientation, (marks) => { pz.marks = new Map([...marks].map(([sq, k]) => [sq, 'mk-' + k])); paintMarks(); });
+  clearAnnotations(); setAuto([]);
   renderMoves();
   scheduleEval();
   if (intro) {
@@ -1521,8 +1536,8 @@ $('pzHint').addEventListener('click', async () => {
   const from = best.slice(0, 2);
   const piece = new Chess(fen).get(from);
   const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-  state.cg.setAutoShapes([]);
-  state.cg.set({ highlight: { custom: new Map([[from, 'hint']]) } });
+  setAuto([]);
+  pz.baseCustom = new Map([[from, 'hint']]); paintMarks();
   const theme = pz.mode === 'solve' ? ({ missedMate: 'There is a forced mate.', missedFork: 'Look for a fork.', missedWin: 'Something is free to take.', missedTactic: 'Look at checks and captures.' }[p.primary] || '') : '';
   setFeedback(`Hint: move your <b>${names[piece?.type] || 'piece'}</b> on ${from}. ${theme}`);
 });

@@ -1,4 +1,4 @@
-import { renderSound } from './synth.js?v=20261211223540';
+import { renderSound } from './synth.js?v=20261211225036';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
@@ -24,7 +24,7 @@ export const PIECE_SETS = [
   { id: 'firi', name: 'Firi' }, { id: 'pixel', name: 'Pixel' }, { id: 'letters', name: 'Letters' },
 ];
 export const ANIMATION = { off: 0, fast: 120, normal: 200, slow: 320 };
-export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, muted: false, v: 3 };
+export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, muted: false, annot: { normal: '#3f9b4a', shift: '#d24b3e', alt: '#3b78d1', ctrl: '#e5a42b' }, v: 3 };
 
 const KEY = 'wsc-board';
 // Settings saved before the new sounds had sound off by default: switch those to the new Wood sound once
@@ -90,6 +90,8 @@ function apply() {
   const root = document.documentElement;
   root.style.setProperty('--board-light', light);
   root.style.setProperty('--board-dark', dark);
+  const an = { ...DEFAULTS.annot, ...(prefs.annot || {}) };
+  for (const k in an) root.style.setProperty('--mk-' + k, an[k]);
   let st = document.getElementById('boardThemeCss');
   if (!st) { st = document.createElement('style'); st.id = 'boardThemeCss'; document.head.appendChild(st); }
   st.textContent = `cg-board{background-color:${light};background-image:url("${boardSvg(light, dark)}")}`;

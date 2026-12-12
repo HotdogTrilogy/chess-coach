@@ -1,7 +1,7 @@
 // "Board and pieces" settings panel with a live preview board.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { THEMES, PIECE_SETS, ANIMATION, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261211223540';
+import { THEMES, PIECE_SETS, ANIMATION, DEFAULTS, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261211225036';
 
 const PREVIEW_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 2 5';
 let el = null, cg = null, chess = null, unsub = null, lastFocus = null;
@@ -47,6 +47,10 @@ function sectionHtml() {
     ${[['coords', 'Show coordinates'], ['lastMove', 'Highlight the last move'], ['dests', 'Show legal moves']].map(([k, l]) => `<label class="toggle"><span>${l}</span><span class="switch"><input type="checkbox" data-flag="${k}" ${p[k] ? 'checked' : ''}><span></span></span></label>`).join('')}
     <div class="toggle"><span>Piece animation</span><div class="seg small" role="group" aria-label="Piece animation">${Object.keys(ANIMATION).map((a) => `<button type="button" data-anim="${a}" class="${p.anim === a ? 'on' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div></div>
   </div>
+  <div class="bs-section"><h3>Right-click marks &amp; arrows</h3>
+    <p class="small muted" style="margin:0 0 6px">Right-click a square to highlight it, or right-click and drag to draw an arrow. Hold a key while you right-click for another color.</p>
+    ${[['normal', 'Right-click'], ['shift', 'Shift + right-click'], ['alt', 'Alt + right-click (Option on a Mac)'], ['ctrl', 'Ctrl + right-click (⌘ on a Mac)']].map(([k, l]) => `<label class="toggle"><span>${l}</span><input type="color" class="annot-color" data-annot="${k}" value="${(p.annot && p.annot[k]) || DEFAULTS.annot[k]}" aria-label="${l} color"></label>`).join('')}
+  </div>
   <div class="bs-section"><h3>Sounds</h3>
     <div class="toggle"><span>Sound style</span><div class="seg small" role="group" aria-label="Sound style">${['off', 'tap', 'wood', 'click', 'chime'].map((s) => `<button type="button" data-sound="${s}" class="${p.sound === s ? 'on' : ''}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>
     <div class="toggle ${p.sound === 'off' ? 'hidden' : ''}" id="bsVolRow"><span>Volume</span><span style="display:flex;align-items:center;gap:8px"><input type="range" min="0" max="100" step="5" value="${Math.round(p.volume * 100)}" id="bsVol" aria-label="Volume" style="width:130px"><button type="button" class="btn ghost" id="bsTest" style="padding:5px 10px;font-size:13px">Test</button></span></div>
@@ -67,6 +71,7 @@ function bindControls() {
   el.querySelectorAll('[data-flag]').forEach((i) => i.addEventListener('change', () => update({ [i.dataset.flag]: i.checked })));
   el.querySelectorAll('[data-anim]').forEach((b) => b.addEventListener('click', () => { update({ anim: b.dataset.anim }); rerender(); }));
   el.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', () => { update({ sound: b.dataset.sound, muted: false }); rerender(); if (b.dataset.sound !== 'off') playSound('move'); }));
+  el.querySelectorAll('[data-annot]').forEach((i) => i.addEventListener('input', () => update({ annot: { ...DEFAULTS.annot, ...(getPrefs().annot || {}), [i.dataset.annot]: i.value } })));
   const vol = $('bsVol');
   if (vol) vol.addEventListener('change', () => { update({ volume: vol.value / 100 }); playSound('move'); });
   const test = $('bsTest');
