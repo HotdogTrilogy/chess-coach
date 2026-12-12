@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211191044';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211191044';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211191044';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211191044';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211191044';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211191044';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211191044';
-import { openBoardSettings } from './settings.js?v=20261211191044';
-import * as prog from './pzprogress.js?v=20261211191044';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211191909';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211191909';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211191909';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211191909';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211191909';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211191909';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211191909';
+import { openBoardSettings } from './settings.js?v=20261211191909';
+import * as prog from './pzprogress.js?v=20261211191909';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -414,6 +414,7 @@ function openTab(t, { scroll = true } = {}) {
   ['overview', 'habits', 'weak', 'openings', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
   if (t === 'range') renderRange();
   document.body.classList.toggle('pz-wide', t === 'puzzles');
+  document.body.classList.add('report-wide');
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
   if (scroll) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -469,23 +470,23 @@ function renderOverview(r) {
       <div class="tile"><div class="v">${per(r.counts.mistake)}</div><div class="k">Mistakes / game</div></div>
     </div>
   </div>
-  <div class="card"><h2>Accuracy by game phase</h2>
+  <div class="card ${hb && hb.insights.length ? 'half' : ''}"><h2>Accuracy by game phase</h2>
     ${phases.map((p) => { const a = r.phase[p].avgAcc; if (a === null) return ''; const weak = p === worstPhase && accs.length > 1; return `<div class="bar"><span>${p[0].toUpperCase() + p.slice(1)}</span><div class="track"><div class="fill ${weak ? 'weak' : ''}" style="width:${a.toFixed(0)}%"></div></div><b>${pct(a)}%</b></div>`; }).join('')}
     ${worstPhase && accs.length > 1 ? `<p class="small muted" style="margin-top:8px">Your ${worstPhase} is your weakest phase.${worstPhase === 'endgame' ? ' Converting won endgames is the cheapest rating you can gain.' : worstPhase === 'opening' ? ' Fixing a few early lines will pay off quickly.' : ''}</p>` : ''}
   </div>`;
-  if (r.lowTime.of >= 4 && r.lowTime.share >= 0.3) {
-    html += `<div class="card weak-card"><h3>⏱ The clock is costing you</h3><p>${pct(r.lowTime.share * 100)}% of your mistakes came when you were low on time. Spend less time on early moves, and use increment games to build a time buffer.</p></div>`;
-  }
   if (hb && hb.insights.length) {
-    html += `<div class="card"><h2>Your habits</h2><p class="small muted">Patterns in when and how you play, from ${hb.total} games.</p>
+    html += `<div class="card half"><h2>Your habits</h2><p class="small muted">Patterns in when and how you play, from ${hb.total} games.</p>
       ${hb.insights.slice(0, 2).map((i) => `<p><b>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}.</b> ${esc(i.text.tip || '')}</p>`).join('')}
       <div class="actions"><button class="btn secondary" data-tab="habits">See all habits</button></div></div>`;
   }
-  html += `<div class="card"><h2>Focus on these first</h2>`;
+  if (r.lowTime.of >= 4 && r.lowTime.share >= 0.3) {
+    html += `<div class="card weak-card"><h3>⏱ The clock is costing you</h3><p>${pct(r.lowTime.share * 100)}% of your mistakes came when you were low on time. Spend less time on early moves, and use increment games to build a time buffer.</p></div>`;
+  }
+  html += `<div class="card"><h2>Focus on these first</h2><div class="focus-grid">`;
   if (!top.length) html += `<p>No big recurring mistakes found in these games. Nice! Try more games or Deep analysis for a finer read.</p>`;
   top.forEach((w, i) => {
     const theme = weaknessTheme(w);
-    html += `<div class="card weak-card ${i === 0 ? 'top' : ''}" style="margin:10px 0">
+    html += `<div class="card weak-card ${i === 0 ? 'top' : ''}">
       <h3>${i + 1}. ${esc(w.info.label)}</h3>
       <p class="small muted">${w.count} time${w.count > 1 ? 's' : ''} in ${w.games} game${w.games > 1 ? 's' : ''} · cost about ${pct(w.avgLoss)}% win chance each time</p>
       <p>${esc(w.info.tip)}</p>
@@ -494,7 +495,7 @@ function renderOverview(r) {
         ${themeLink(theme, 'Lichess: ' + (THEME_NAMES[theme] || theme))}
       </div></div>`;
   });
-  html += `</div>`;
+  html += `</div></div>`;
   $('t-overview').innerHTML = html;
   bindPzButtons($('t-overview'));
   $('t-overview').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
@@ -528,7 +529,7 @@ function renderHabits(H) {
   }
   for (const d of H.dimensions) {
     if (!d.rows.length) continue;
-    html += `<div class="card"><h3>${esc(d.title)}</h3>
+    html += `<div class="card half"><h3>${esc(d.title)}</h3>
       ${d.rows.map((r) => { const few = r.a.n < 12; const cls = r.sig ? (r.diff < 0 ? 'bad' : 'good') : r.maybe ? (r.diff < 0 ? 'bad maybe' : 'good maybe') : ''; return `<div class="hrow ${few ? 'few' : ''}"><span>${esc(r.label)}</span><div class="track"><div class="fill ${cls}" style="width:${Math.round(r.a.score * 100)}%"></div><div class="mid"></div></div><span class="n"><b>${Math.round(r.a.score * 100)}%</b> <span class="small muted">· ${r.a.n}</span></span></div>`; }).join('')}
       ${d.id === 'afterLoss' && H.requeue && H.requeue.a.n >= 12 ? `<p class="small muted">Starting a new game within 1 minute of a loss: ${Math.round(H.requeue.a.score * 100)}% over ${H.requeue.a.n} games, vs ${Math.round(H.requeue.b.score * 100)}% when you wait longer.</p>` : ''}
     </div>`;
@@ -613,14 +614,14 @@ function renderRangeResults() {
         <div class="tile"><div class="v">${(r.counts.mistake / n).toFixed(1)}</div><div class="k">Mistakes / game ${delta(r.counts.mistake / n, perA('mistake'), false)}</div></div>
       </div>
     </div>
-    <div class="card"><h3>Accuracy by game phase</h3>
+    <div class="card half"><h3>Accuracy by game phase</h3>
       ${phases.map((p) => { const a = r.phase[p].avgAcc; if (a === null) return ''; return `<div class="bar"><span>${p[0].toUpperCase() + p.slice(1)}</span><div class="track"><div class="fill" style="width:${a.toFixed(0)}%"></div></div><b>${pct(a)}%</b></div>`; }).join('')}
     </div>
-    <div class="card"><h3>Biggest problems in this period</h3>
+    <div class="card half"><h3>Biggest problems in this period</h3>
       ${top.length ? top.map((w) => { const theme = weaknessTheme(w); return `<div class="slip"><b>${esc(w.info.label)}</b> <span class="pill">${w.count}×</span><br><span class="small">${esc(w.info.tip)}</span><div class="actions">${themeLink(theme, 'Lichess: ' + (THEME_NAMES[theme] || theme))}</div></div>`; }).join('') : '<p class="small muted">No mistakes big enough to flag.</p>'}
     </div>
-    ${worst.length ? `<div class="card"><h3>Worst moments</h3>${worst.map(({ g, m }) => `<div class="slip"><span class="pill blunder">blunder</span> ${esc(g.date || '')} vs ${esc(g.opponent)}, move ${Math.floor(m.i / 2) + 1}: you played <b>${esc(m.san)}</b>${m.bestSan ? `, best was <b>${esc(m.bestSan)}</b>` : ''}${g.link ? ` · <a href="${esc(g.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}</div>`).join('')}</div>` : ''}
-    ${ops.length ? `<div class="card"><h3>Openings in this period</h3><table class="optable"><tr><th>Opening</th><th>Side</th><th class="n">Games</th><th class="n">Score</th></tr>
+    ${worst.length ? `<div class="card ${ops.length ? 'half' : ''}"><h3>Worst moments</h3>${worst.map(({ g, m }) => `<div class="slip"><span class="pill blunder">blunder</span> ${esc(g.date || '')} vs ${esc(g.opponent)}, move ${Math.floor(m.i / 2) + 1}: you played <b>${esc(m.san)}</b>${m.bestSan ? `, best was <b>${esc(m.bestSan)}</b>` : ''}${g.link ? ` · <a href="${esc(g.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}</div>`).join('')}</div>` : ''}
+    ${ops.length ? `<div class="card ${worst.length ? 'half' : ''}"><h3>Openings in this period</h3><table class="optable"><tr><th>Opening</th><th>Side</th><th class="n">Games</th><th class="n">Score</th></tr>
       ${ops.map((o) => `<tr><td>${esc(o.family)}</td><td>${o.color === 'w' ? 'White' : 'Black'}</td><td class="n">${o.games}</td><td class="n">${Math.round(o.score * 100)}%</td></tr>`).join('')}</table></div>` : ''}`;
 }
 
@@ -630,7 +631,7 @@ function renderWeak(r) {
   for (const w of r.weaknesses) {
     const theme = weaknessTheme(w);
     const ex = w.examples.slice().sort((a, b) => b.m.loss - a.m.loss).slice(0, 3);
-    html += `<div class="card">
+    html += `<div class="card half">
       <h3>${esc(w.info.label)} <span class="pill">${w.count}×</span></h3>
       <p>${esc(w.info.tip)}</p>
       ${ex.map(({ g, m }) => `<div class="slip"><span class="pill ${m.cls}">${m.cls}</span> Move ${Math.floor(m.i / 2) + 1} vs ${esc(g.opponent)}: you played <b>${esc(m.san)}</b>${m.bestSan ? `, best was <b>${esc(m.bestSan)}</b>` : ''}${m.replySan && (w.tag === 'hanging' || w.tag === 'allowedFork' || w.tag === 'allowedMate' || w.tag === 'backRank') ? ` (they could answer <b>${esc(m.replySan)}</b>)` : ''}${g.link ? ` · <a href="${esc(g.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}</div>`).join('')}
@@ -646,7 +647,7 @@ function renderOpenings(r) {
   for (const col of ['w', 'b']) {
     const ops = r.openings.filter((o) => o.color === col);
     if (!ops.length) continue;
-    html += `<div class="card"><h2>As ${col === 'w' ? 'White' : 'Black'}</h2>`;
+    html += `<div class="card half"><h2>As ${col === 'w' ? 'White' : 'Black'}</h2>`;
     for (const o of ops) {
       const standing = o.wpOut >= 58 ? '<span style="color:var(--good)">better</span>' : o.wpOut <= 42 ? '<span style="color:var(--blunder)">worse</span>' : 'about equal';
       const lichessName = o.family.replace(/[^A-Za-z0-9'\- ]/g, '').trim().replace(/\s+/g, '_');
