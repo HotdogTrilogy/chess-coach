@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211215534';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211215534';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211215534';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211215534';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211215534';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211215534';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211215534';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211215534';
-import { openBoardSettings } from './settings.js?v=20261211215534';
-import { openFeedback } from './feedback.js?v=20261211215534';
-import * as prog from './pzprogress.js?v=20261211215534';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211220344';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211220344';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211220344';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211220344';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211220344';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211220344';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211220344';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211220344';
+import { openBoardSettings } from './settings.js?v=20261211220344';
+import { openFeedback } from './feedback.js?v=20261211220344';
+import * as prog from './pzprogress.js?v=20261211220344';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1376,7 +1376,7 @@ function solved(p, msg, line) {
 function enterAnalysis({ reply = true } = {}) {
   if (pz.analyzing || pz.mode !== 'review') return false;
   clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = true;
-  setFeedback(`${pz.solvedMsg || ''}<br><span class="small">${pzBoth ? 'Move either side, step through the line with the arrows, or go to the next puzzle.' : 'Keep playing from here, step through the line with the arrows, or go to the next puzzle.'}</span>`, 'ok');
+  setFeedback(pz.solvedMsg || '', 'ok');
   showExplain(pz.list[pz.idx]);
   // Play the opponent's reply so it's straight back to you
   if (reply && !pzBoth && pz.view === pz.base + 1) {

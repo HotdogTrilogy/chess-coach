@@ -268,6 +268,32 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
   .pz-side > .pzexplain.more { -webkit-mask-image: none; mask-image: none; }
   .pzcard { padding: 8px; }
 }
+/* Full-screen puzzle trainer: board fills the screen height, one panel beside it, nothing below the board */
+body.pz-wide main { max-width: 1600px; padding-top: 12px; }
+body.pz-wide #again { display: none; }
+body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px; box-shadow: none; }
+.pz-layout { --bsize: min(calc(100vh - 92px), calc(100vw - 480px), 920px); display: flex; justify-content: center; align-items: stretch; gap: 20px; }
+.pz-boardcol { flex: none; }
+.pz-layout .board-row { width: calc(var(--bsize) + 30px); max-width: none; min-width: 0; margin: 0; }
+.pz-layout .pz-side { flex: none; width: 380px; height: var(--bsize); max-height: none; position: static; }
+.pz-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.pz-side .pzbar { max-width: none; min-width: 0; margin: 0; padding: 0; }
+.pzmoves { scrollbar-width: none; } .pzmoves::-webkit-scrollbar { display: none; }
+.pz-layout .pz-side > .pzexplain { flex: 0 1000 auto; min-height: 64px; }
+.pz-layout .pz-side > .pzlines { flex: 0 1 auto; min-height: 76px; overflow: hidden; }
+.pz-layout .pz-side > .pz-bottom { flex: none; }
+.pz-side #pzCont { display: none; } /* the engine box does this now: tap a line, or the Your game row */
+.pz-side .pzreview { gap: 0; }
+.pz-side .pzopp .seg button { padding: 5px 12px; }
+@media (max-width: 880px) {
+  .pz-layout { flex-direction: column; gap: 12px; }
+  .pz-layout .board-row { width: 100%; }
+  .pz-layout .pz-side { width: auto; height: auto; }
+  .pz-bottom { display: contents; }
+  .pz-layout .pz-side > .pzlines { overflow: visible; min-height: 0; }
+  .pz-side .pzbar { order: -1; }
+  .pz-side .pz-info { order: 99; }
+}
 /* Puzzle moves + navigation */
 .pzmoves { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; margin-top: 10px; padding: 6px 8px; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; scrollbar-width: thin; white-space: nowrap; }
 .pzmoves .mn { color: var(--muted); font-size: 12px; margin: 0 1px 0 6px; }
@@ -551,13 +577,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <div class="evalbar off" id="evalBar" role="img" aria-label="Evaluation hidden while solving"><div class="evalbar-fill" id="evalFill"></div><span class="evalbar-num" id="evalNum"></span></div>
               <div class="board-wrap"><div class="board" id="board"></div></div>
             </div>
-            <div class="pzbar">
-              <button type="button" class="navbtn" id="pzFirst" aria-label="First move" title="First move (Home)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3 3h2v10H3zM14 3v10L6 8z"/></svg></button>
-              <button type="button" class="navbtn" id="pzBack" aria-label="Previous move" title="Previous move (←)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg></button>
-              <div class="pzmoves" id="pzMoves" aria-label="Moves"></div>
-              <button type="button" class="navbtn" id="pzFwd" aria-label="Next move" title="Next move (→)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 3v10l8-5z"/></svg></button>
-              <button type="button" class="navbtn" id="pzLast" aria-label="Last move" title="Last move (End)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M2 3v10l8-5zM11 3h2v10h-2z"/></svg></button>
-            </div>
           </div>
           <aside class="pz-side">
             <div class="pz-top">
@@ -583,8 +602,17 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <div class="pzopp"><span class="small muted">Opponent</span><div class="seg small" id="pzOpp" role="group" aria-label="Who moves the opponent"><button type="button" data-o="engine">Engine</button><button type="button" data-o="both">I move it</button></div></div>
             </div>
             <div class="pzclock hidden" id="pzClock" role="note"></div>
-            <p class="small muted pz-info" id="pzMeta"></p>
-            <p class="small muted pz-info" id="pzScore"></p>
+            <div class="pz-bottom">
+              <p class="small muted pz-info" id="pzMeta"></p>
+              <p class="small muted pz-info" id="pzScore"></p>
+              <div class="pzbar">
+                <button type="button" class="navbtn" id="pzFirst" aria-label="First move" title="First move (Home)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3 3h2v10H3zM14 3v10L6 8z"/></svg></button>
+                <button type="button" class="navbtn" id="pzBack" aria-label="Previous move" title="Previous move (←)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg></button>
+                <div class="pzmoves" id="pzMoves" aria-label="Moves"></div>
+                <button type="button" class="navbtn" id="pzFwd" aria-label="Next move" title="Next move (→)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 3v10l8-5z"/></svg></button>
+                <button type="button" class="navbtn" id="pzLast" aria-label="Last move" title="Last move (End)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M2 3v10l8-5zM11 3h2v10h-2z"/></svg></button>
+              </div>
+            </div>
           </aside>
         </div>
       </div>
@@ -600,6 +628,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211215534"></script>
+<script type="module" src="js/app.js?v=20261211220344"></script>
 </body>
 </html>
