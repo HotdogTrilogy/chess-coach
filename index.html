@@ -190,7 +190,27 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .pzcard { padding: 16px; }
 .pz-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; }
 .pz-layout > * { min-width: 0; }
-.pz-boardcol .board-wrap, .pzbar { max-width: min(700px, calc(100vh - 150px)); min-width: 280px; margin-left: auto; margin-right: auto; }
+.board-row, .pzbar { max-width: min(722px, calc(100vh - 128px)); min-width: 300px; margin-left: auto; margin-right: auto; }
+.board-row { display: flex; gap: 8px; align-items: stretch; }
+.board-row .board-wrap { flex: 1; min-width: 0; max-width: none; margin: 0; }
+.pzbar { padding-left: 30px; }
+/* Eval bar: white share from the bottom (flipped when you play Black) */
+.evalbar { position: relative; width: 22px; flex: none; border-radius: 4px; overflow: hidden; background: #3a3632; transition: opacity .3s; }
+.evalbar-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f2efe6; transition: height .45s ease; }
+.evalbar.flip .evalbar-fill { bottom: auto; top: 0; }
+.evalbar-num { position: absolute; left: 0; right: 0; font-size: 10px; letter-spacing: -.2px; font-weight: 700; text-align: center; line-height: 1; padding: 3px 0; writing-mode: horizontal-tb; }
+.evalbar-num.top { top: 0; } .evalbar-num.bottom { bottom: 0; } .evalbar-num.onwhite { color: #3a3632; } .evalbar-num.onblack { color: #f2efe6; }
+.evalbar.off { opacity: .35; } .evalbar.off .evalbar-fill { height: 50% !important; } .evalbar.off .evalbar-num { display: none; }
+/* Engine lines after a puzzle */
+.pzlines { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pzlines-head { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; font-size: 12px; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line); }
+.pzline { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.pzline:first-of-type { border-top: 0; }
+.pzline:hover { background: var(--bg); }
+.pzline .ev { flex: none; min-width: 46px; text-align: center; font-weight: 700; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: #f2efe6; color: #2a2724; border: 1px solid var(--line); }
+.pzline .ev.b { background: #3a3632; color: #f2efe6; border-color: #3a3632; }
+.pzline .mv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pzline .mv b { font-weight: 700; }
 .pzbar { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
 .pzbar .pzmoves { flex: 1; min-width: 0; margin: 0; height: 38px; min-height: 0; }
 .pzbar .navbtn { width: 38px; height: 38px; flex: none; }
@@ -224,7 +244,8 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .pz-info { margin: 0; }
 @media (max-width: 880px) {
   .pz-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .pz-boardcol .board-wrap, .pzbar { max-width: 100%; min-width: 0; }
+  .board-row, .pzbar { max-width: 100%; min-width: 0; }
+  .evalbar { width: 16px; } .board-row { gap: 6px; } .pzbar { padding-left: 22px; } .evalbar-num { font-size: 7.5px; letter-spacing: -.3px; }
   .pz-side { position: static; }
   .pzcard { padding: 8px; }
 }
@@ -279,6 +300,25 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .pzclock.low { background: #fbe9e4; color: #7a2d1c; }
 .pzclock.rushed { background: #fdf3dc; color: #6b4d0f; }
 .pzc-opp { font-size: 12px; opacity: .8; white-space: nowrap; margin-left: auto; }
+/* Progress chart */
+.prog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.prog-head h2 { margin-bottom: 2px; }
+.prog-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.prog-chart { position: relative; margin-top: 10px; }
+.prog-chart svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.prog-grid { stroke: var(--line); stroke-width: 1; }
+.prog-ytick { font-size: 11px; fill: var(--muted); text-anchor: end; }
+.prog-xtick { font-size: 11px; fill: var(--muted); text-anchor: middle; }
+.prog-line { fill: none; stroke: var(--accent); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.prog-dot { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.prog-lastlabel { font-size: 12px; font-weight: 700; fill: var(--ink); text-anchor: middle; }
+.prog-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.prog-cross.hidden { display: none; }
+.prog-tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12px; line-height: 1.4; padding: 6px 9px; border-radius: 8px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.prog-tip .muted { color: inherit; opacity: .7; }
+.prog-delta { font-weight: 700; margin-left: 4px; }
+.prog-delta.up { color: #2f7d4f; } .prog-delta.down { color: #b4472f; }
+.prog-empty { margin: 14px 0 4px; }
 /* Feedback form */
 .fb-panel { width: min(520px, 100%); display: flex; flex-direction: column; gap: 10px; }
 .fb-panel textarea, .fb-panel input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; resize: vertical; }
@@ -488,7 +528,10 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <div class="card pzcard">
         <div class="pz-layout">
           <div class="pz-boardcol">
-            <div class="board-wrap"><div class="board" id="board"></div></div>
+            <div class="board-row">
+              <div class="evalbar off" id="evalBar" role="img" aria-label="Evaluation hidden while solving"><div class="evalbar-fill" id="evalFill"></div><span class="evalbar-num" id="evalNum"></span></div>
+              <div class="board-wrap"><div class="board" id="board"></div></div>
+            </div>
             <div class="pzbar">
               <button type="button" class="navbtn" id="pzFirst" aria-label="First move" title="First move (Home)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3 3h2v10H3zM14 3v10L6 8z"/></svg></button>
               <button type="button" class="navbtn" id="pzBack" aria-label="Previous move" title="Previous move (←)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg></button>
@@ -511,6 +554,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <button class="btn secondary" id="pzHint">Hint</button>
               <button class="btn secondary" id="pzShow">Show answer</button>
             </div>
+        <div class="pzlines hidden" id="pzLines" aria-live="polite"></div>
         <div class="pzreview hidden" id="pzReview">
           <div class="seg small" id="pzCont" role="group" aria-label="Line to show"><button type="button" data-c="best" class="on">Best line</button><button type="button" data-c="game">Your game</button></div>
           <div class="pzopp"><span class="small muted">Opponent</span><div class="seg small" id="pzOpp" role="group" aria-label="Who moves the opponent"><button type="button" data-o="engine">Engine</button><button type="button" data-o="both">I move it</button></div></div>
@@ -536,6 +580,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211201156"></script>
+<script type="module" src="js/app.js?v=20261211211238"></script>
 </body>
 </html>

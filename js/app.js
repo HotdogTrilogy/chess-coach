@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211201156';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211201156';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211201156';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211201156';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211201156';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211201156';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211201156';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211201156';
-import { openBoardSettings } from './settings.js?v=20261211201156';
-import { openFeedback } from './feedback.js?v=20261211201156';
-import * as prog from './pzprogress.js?v=20261211201156';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211211238';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211211238';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211211238';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211211238';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211211238';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211211238';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211211238';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211211238';
+import { openBoardSettings } from './settings.js?v=20261211211238';
+import { openFeedback } from './feedback.js?v=20261211211238';
+import * as prog from './pzprogress.js?v=20261211211238';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -237,7 +237,7 @@ function rowsChanged(rows) {
   if (!state.report) return;
   clearTimeout(habitsTimer);
   habitsTimer = setTimeout(() => {
-    try { state.habits = buildHabits(filterRecs(rowsToRecords(rows), $('cls').value)); renderHabits(state.habits); renderOverview(state.report); } catch (e) { console.warn(e); }
+    try { state.histRecs = rowsToRecords(rows); state.habits = buildHabits(filterRecs(state.histRecs, $('cls').value)); renderHabits(state.habits); renderOverview(state.report); } catch (e) { console.warn(e); }
     // New games (or moves for older ones) arrived: fold them into the background analysis
     if (bg.args) startBackground(rows.filter((r) => r.pgn).map((r) => r.pgn).join('\n\n'), bg.args.names, bg.args.cls, bg.args.movetime);
   }, 1500);
@@ -259,6 +259,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
   state.user = parsed.user;
   try {
     const recs = rows ? rowsToRecords(rows) : parseHistory(historyText || text, parsed.user);
+    state.histRecs = recs;
     state.habits = buildHabits(filterRecs(recs, cls));
   } catch (e) { console.warn('Habits failed', e); state.habits = null; }
   show('setup', false); show('upload', false); show('report', false); show('progress');
@@ -310,7 +311,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
   state.games = [...bg.analysed.values()];
   state.report = buildReport(state.games);
   if (rows && state.accountRows) { // more history may have arrived while the engine was working
-    try { state.habits = buildHabits(filterRecs(rowsToRecords(state.accountRows), cls)); } catch (e) { /* keep earlier habits */ }
+    try { state.histRecs = rowsToRecords(state.accountRows); state.habits = buildHabits(filterRecs(state.histRecs, cls)); } catch (e) { /* keep earlier habits */ }
   }
   renderReport();
   if (!state.stop) startBackground(text, [].concat(user), cls, movetime);
@@ -437,6 +438,7 @@ function openTab(t, { scroll = true } = {}) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   ['overview', 'habits', 'weak', 'openings', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
   if (t === 'range') renderRange();
+  if (t === 'overview' && $('progressCard')) renderProgress($('progressCard'));
   document.body.classList.toggle('pz-wide', t === 'puzzles');
   document.body.classList.add('report-wide');
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
@@ -444,7 +446,8 @@ function openTab(t, { scroll = true } = {}) {
 }
 
 let resizeTimer = null;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.cg && !$('t-puzzles').classList.contains('hidden')) { state.cg.redrawAll(); const d = pz.line && pz.line[pz.base + 1] && pz.line[pz.base + 1].lm; if (d && document.querySelector('.sq-badge.good')) markSquare(d[1], 'good'); } }, 120); });
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {
+    if (!$('t-overview').classList.contains('hidden') && $('progressCard')) renderProgress($('progressCard')); if (state.cg && !$('t-puzzles').classList.contains('hidden')) { state.cg.redrawAll(); const d = pz.line && pz.line[pz.base + 1] && pz.line[pz.base + 1].lm; if (d && document.querySelector('.sq-badge.good')) markSquare(d[1], 'good'); } }, 120); });
 
 /* ---------- report rendering ---------- */
 function themeLink(theme, label) {
@@ -473,6 +476,121 @@ function renderReport() {
   if (wasLoading) hideLoader();
 }
 
+/* ---------- progress over time (Overview) ---------- */
+const CLS_NAMES = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily' };
+const progress = { metric: 'rating', cls: null };
+function gameDate(g) { const s = (g.headers && (g.headers.UTCDate || g.headers.Date)) || ''; const m = s.match(/(\d{4})[.\-](\d{2})[.\-](\d{2})/); return m ? new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00Z`) : null; }
+// Group into months (or weeks when the history is short)
+function progressSeries() {
+  const recs = (state.histRecs || []).filter((x) => x.start && !isNaN(x.start));
+  const games = [...bg.analysed.values()].map((g) => ({ g, d: gameDate(g), cls: g.tc && g.tc.cls })).filter((x) => x.d);
+  const classes = {};
+  recs.forEach((x) => { classes[x.cls] = (classes[x.cls] || 0) + 1; });
+  if (!recs.length) games.forEach((x) => { classes[x.cls] = (classes[x.cls] || 0) + 1; });
+  const clsList = Object.keys(classes).filter((c) => CLS_NAMES[c]).sort((a, b) => classes[b] - classes[a]);
+  if (!progress.cls || !clsList.includes(progress.cls)) progress.cls = clsList[0] || null;
+  const cls = progress.cls;
+  const dates = recs.filter((x) => x.cls === cls).map((x) => x.start).concat(games.filter((x) => x.cls === cls).map((x) => x.d));
+  if (!dates.length) return { clsList, points: [] };
+  const span = (Math.max(...dates) - Math.min(...dates)) / 864e5;
+  const weekly = span < 80;
+  const keyOf = (d) => {
+    if (!weekly) return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); m.setUTCDate(m.getUTCDate() - ((m.getUTCDay() + 6) % 7));
+    return m.toISOString().slice(0, 10);
+  };
+  const labelOf = (k) => weekly ? new Date(k + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : new Date(k + '-15T12:00:00Z').toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
+  const buckets = new Map();
+  const b = (k) => { if (!buckets.has(k)) buckets.set(k, { k, n: 0, last: null, lastT: 0, acc: [], bl: [] }); return buckets.get(k); };
+  for (const x of recs) if (x.cls === cls) { const o = b(keyOf(x.start)); o.n++; if (!isNaN(x.myElo) && x.start.getTime() >= o.lastT) { o.last = x.myElo; o.lastT = x.start.getTime(); } }
+  for (const x of games) if (x.cls === cls) { const o = b(keyOf(x.d)); if (!recs.length) o.n++; if (x.g.accuracy !== null && x.g.accuracy !== undefined) { o.acc.push(x.g.accuracy); o.bl.push(x.g.counts ? x.g.counts.blunder : 0); } }
+  const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const points = [...buckets.values()].sort((a, b) => (a.k < b.k ? -1 : 1)).map((o) => ({
+    k: o.k, t: Date.parse(weekly ? o.k + 'T12:00:00Z' : o.k + '-15T12:00:00Z'), label: labelOf(o.k), games: o.n, analyzed: o.acc.length,
+    rating: o.last, accuracy: o.acc.length >= 2 ? avg(o.acc) : null, blunders: o.acc.length >= 2 ? avg(o.bl) : null,
+  }));
+  return { clsList, points, weekly };
+}
+function renderProgress(card) {
+  if (!card) return;
+  const { clsList, points, weekly } = progressSeries();
+  const M = { rating: { label: 'Rating', fmt: (v) => Math.round(v).toString(), better: 1 }, accuracy: { label: 'Accuracy', fmt: (v) => Math.round(v) + '%', better: 1 }, blunders: { label: 'Blunders / game', fmt: (v) => v.toFixed(1), better: -1 } };
+  const pts = points.filter((p) => p[progress.metric] !== null && p[progress.metric] !== undefined && !isNaN(p[progress.metric]));
+  const head = `<div class="prog-head"><div><h2>Your progress</h2><p class="small muted" id="progSummary"></p></div>
+    <div class="prog-controls">
+      <div class="seg small" role="group" aria-label="What to show">${Object.entries(M).map(([k, m]) => `<button type="button" data-m="${k}" class="${progress.metric === k ? 'on' : ''}">${m.label}</button>`).join('')}</div>
+      ${clsList.length > 1 ? `<div class="seg small" role="group" aria-label="Time control">${clsList.map((c) => `<button type="button" data-c="${c}" class="${progress.cls === c ? 'on' : ''}">${CLS_NAMES[c]}</button>`).join('')}</div>` : ''}
+    </div></div>`;
+  let body;
+  if (pts.length < 2) {
+    body = `<p class="muted small prog-empty">${progress.metric === 'rating' ? 'Not enough rated games over time yet to draw a trend.' : 'A trend appears once games across at least two ' + (weekly ? 'weeks' : 'months') + ' are analyzed.'}</p>`;
+  } else {
+    const W = Math.max(300, Math.round(card.clientWidth - 36) || 640), H = W < 480 ? 180 : 210, L = 44, R = 18, T = 16, B = 28;
+    const vals = pts.map((p) => p[progress.metric]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const pad = Math.max((hi - lo) * 0.15, progress.metric === 'rating' ? 20 : progress.metric === 'accuracy' ? 2 : 0.2);
+    lo -= pad; hi += pad;
+    if (progress.metric !== 'rating') lo = Math.max(0, lo);
+    if (progress.metric === 'accuracy') hi = Math.min(100, hi);
+    const step = niceStep((hi - lo) / 4); const t0 = Math.ceil(lo / step) * step;
+    const ticks = []; for (let v = t0; v <= hi + 1e-9; v += step) ticks.push(v);
+    const t0x = pts[0].t, t1x = pts[pts.length - 1].t;
+    const x = (i) => L + (t1x === t0x ? (W - L - R) / 2 : (pts[i].t - t0x) / (t1x - t0x) * (W - L - R));
+    const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[progress.metric]).toFixed(1)}`).join(' ');
+    const lastI = pts.length - 1, lastV = vals[lastI];
+    body = `<div class="prog-chart" id="progChart">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${M[progress.metric].label} over time: from ${M[progress.metric].fmt(vals[0])} in ${esc(pts[0].label)} to ${M[progress.metric].fmt(lastV)} in ${esc(pts[lastI].label)}">
+        ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="prog-grid"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" class="prog-ytick">${M[progress.metric].fmt(v)}</text>`).join('')}
+        ${xLabels(pts, x, lastI).map((i) => `<text x="${x(i).toFixed(1)}" y="${H - 8}" class="prog-xtick">${esc(pts[i].label)}</text>`).join('')}
+        <path d="${line}" class="prog-line"/>
+        ${pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p[progress.metric]).toFixed(1)}" r="${i === lastI ? 4.5 : 2.5}" class="prog-dot ${i === lastI ? 'last' : ''}"/>`).join('')}
+        <text x="${Math.min(x(lastI), W - R - 2).toFixed(1)}" y="${(y(lastV) - 10).toFixed(1)}" class="prog-lastlabel">${M[progress.metric].fmt(lastV)}</text>
+        <line class="prog-cross hidden" id="progCross" y1="${T}" y2="${H - B}"/>
+        <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="progHit"/>
+      </svg>
+      <div class="prog-tip hidden" id="progTip"></div>
+    </div>`;
+    card.dataset.pts = '';
+    setTimeout(() => bindProgressHover(pts, x, W, M[progress.metric]), 0);
+  }
+  card.innerHTML = head + body;
+  // headline change
+  if (pts.length >= 2) {
+    const a = pts[0][progress.metric], z = pts[pts.length - 1][progress.metric], d = z - a, m = M[progress.metric];
+    const good = d * m.better > 0, flat = Math.abs(d) < (progress.metric === 'rating' ? 5 : progress.metric === 'accuracy' ? 1 : 0.1);
+    const dTxt = progress.metric === 'rating' ? (d > 0 ? '+' : '') + Math.round(d) : progress.metric === 'accuracy' ? (d > 0 ? '+' : '') + Math.round(d) + ' pts' : (d > 0 ? '+' : '') + d.toFixed(1);
+    $('progSummary').innerHTML = `${esc(CLS_NAMES[progress.cls] || '')} · ${m.fmt(a)} in ${esc(pts[0].label)} → ${m.fmt(z)} in ${esc(pts[pts.length - 1].label)} <span class="prog-delta ${flat ? '' : good ? 'up' : 'down'}">${flat ? 'about the same' : dTxt}</span>`;
+  } else $('progSummary').textContent = CLS_NAMES[progress.cls] || '';
+  card.querySelectorAll('[data-m]').forEach((btn) => btn.addEventListener('click', () => { progress.metric = btn.dataset.m; renderProgress(card); }));
+  card.querySelectorAll('[data-c]').forEach((btn) => btn.addEventListener('click', () => { progress.cls = btn.dataset.c; renderProgress(card); }));
+}
+// Which x labels fit without overlapping (always keep the first and last)
+function xLabels(pts, x, lastI) {
+  const out = [0]; const gap = 58;
+  for (let i = 1; i < lastI; i++) if (x(i) - x(out[out.length - 1]) >= gap && x(lastI) - x(i) >= gap) out.push(i);
+  if (lastI > 0) out.push(lastI);
+  return out;
+}
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+function bindProgressHover(pts, x, W, m) {
+  const hit = $('progHit'), tip = $('progTip'), cross = $('progCross'), box = $('progChart');
+  if (!hit) return;
+  const svg = hit.ownerSVGElement;
+  const show = (clientX) => {
+    const r = svg.getBoundingClientRect(); const sx = (clientX - r.left) / r.width * W;
+    let i = 0, best = Infinity; pts.forEach((_, k) => { const d = Math.abs(x(k) - sx); if (d < best) { best = d; i = k; } });
+    const p = pts[i];
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.classList.remove('hidden');
+    tip.innerHTML = `<b>${esc(p.label)}</b><br>${m.label}: ${m.fmt(p[progress.metric])}<br><span class="muted">${p.games} game${p.games === 1 ? '' : 's'}${progress.metric !== 'rating' ? ` · ${p.analyzed} analyzed` : ''}</span>`;
+    tip.classList.remove('hidden');
+    const px = x(i) / W * r.width; tip.style.left = Math.max(4, Math.min(px - tip.offsetWidth / 2, r.width - tip.offsetWidth - 4)) + 'px';
+  };
+  const hide = () => { tip.classList.add('hidden'); cross.classList.add('hidden'); };
+  hit.addEventListener('pointermove', (e) => show(e.clientX));
+  hit.addEventListener('pointerdown', (e) => show(e.clientX));
+  box.addEventListener('pointerleave', hide);
+}
 function renderOverview(r) {
   const g = r.games;
   const pct = (x) => Math.round(x);
@@ -494,6 +612,7 @@ function renderOverview(r) {
       <div class="tile"><div class="v">${per(r.counts.mistake)}</div><div class="k">Mistakes / game</div></div>
     </div>
   </div>
+  <div class="card progress-card" id="progressCard"></div>
   <div class="card ${hb && hb.insights.length ? 'half' : ''}"><h2>Accuracy by game phase</h2>
     ${phases.map((p) => { const a = r.phase[p].avgAcc; if (a === null) return ''; const weak = p === worstPhase && accs.length > 1; return `<div class="bar"><span>${p[0].toUpperCase() + p.slice(1)}</span><div class="track"><div class="fill ${weak ? 'weak' : ''}" style="width:${a.toFixed(0)}%"></div></div><b>${pct(a)}%</b></div>`; }).join('')}
     ${worstPhase && accs.length > 1 ? `<p class="small muted" style="margin-top:8px">Your ${worstPhase} is your weakest phase.${worstPhase === 'endgame' ? ' Converting won endgames is the cheapest rating you can gain.' : worstPhase === 'opening' ? ' Fixing a few early lines will pay off quickly.' : ''}</p>` : ''}
@@ -521,6 +640,7 @@ function renderOverview(r) {
   });
   html += `</div></div>`;
   $('t-overview').innerHTML = html;
+  renderProgress($('progressCard'));
   bindPzButtons($('t-overview'));
   $('t-overview').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
 }
@@ -868,6 +988,67 @@ function showAt(i, { sound = false, live = false } = {}) {
   clearMateFx();
   if (pz.chess.isCheckmate()) mateFx(live || sound);
   renderMoves();
+  scheduleEval();
+}
+
+/* ---------- eval bar + engine lines (live once the puzzle is done) ---------- */
+let evalTimer = null, evalSeq = 0;
+function fmtEval(e) {
+  if (e.mate !== undefined) return (e.mate > 0 ? '' : '-') + 'M' + Math.abs(e.mate);
+  const v = (e.cp || 0) / 100;
+  return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(Math.abs(v) >= 10 ? 0 : 1);
+}
+function setEvalBar(whitePct, label) {
+  const bar = $('evalBar'), fill = $('evalFill'), num = $('evalNum');
+  const flip = state.cg && state.cg.state.orientation === 'black';
+  bar.classList.toggle('flip', flip);
+  if (whitePct === null) { bar.classList.add('off'); bar.setAttribute('aria-label', 'Evaluation hidden while solving'); num.textContent = ''; return; }
+  bar.classList.remove('off');
+  fill.style.height = Math.max(2, Math.min(98, whitePct)) + '%';
+  num.textContent = label;
+  // the number sits at the end of the side that's ahead
+  const whiteAhead = whitePct >= 50;
+  num.className = 'evalbar-num ' + ((whiteAhead !== flip) ? 'bottom' : 'top') + (whiteAhead ? ' onwhite' : ' onblack');
+  bar.setAttribute('aria-label', 'Evaluation ' + label);
+}
+function scheduleEval() {
+  clearTimeout(evalTimer);
+  const lines = $('pzLines');
+  if (pz.mode !== 'review') { setEvalBar(null); lines.classList.add('hidden'); lines.innerHTML = ''; return; }
+  evalTimer = setTimeout(updateEval, 120);
+}
+async function updateEval() {
+  const seq = ++evalSeq, node = pz.line && pz.line[pz.view]; if (!node) return;
+  const fen = node.fen, c = new Chess(fen), lines = $('pzLines');
+  lines.classList.remove('hidden');
+  if (c.isGameOver()) {
+    const mated = c.isCheckmate();
+    setEvalBar(mated ? (c.turn() === 'w' ? 0 : 100) : 50, mated ? (c.turn() === 'w' ? '0-1' : '1-0') : '½');
+    lines.innerHTML = `<div class="pzlines-head"><span>Engine</span></div><div class="pzline" style="cursor:default">${mated ? 'Checkmate.' : 'Draw.'} The game is over.</div>`;
+    return;
+  }
+  if (!lines.innerHTML) lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>thinking…</span></div>';
+  let list;
+  try { list = await topMoves(fen); } catch (e) { list = null; }
+  if (seq !== evalSeq || !pz.line || !pz.line[pz.view] || pz.line[pz.view].fen !== fen || pz.mode !== 'review') return;
+  if (!list || !list.length) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>unavailable</span></div>'; return; }
+  setEvalBar(winPctWhite(list[0]), fmtEval(list[0]));
+  const moveNo = c.moveNumber(), white = c.turn() === 'w';
+  lines.innerHTML = `<div class="pzlines-head"><span>Best moves here</span><span>Stockfish</span></div>` + list.slice(0, 3).map((ln, k) => {
+    const sans = uciLineSan(fen, ln.pv.slice(0, 10));
+    let n = moveNo, w = white, txt = '';
+    sans.forEach((san, i) => { if (w) txt += `${n}. `; else if (i === 0) txt += `${n}… `; txt += (i === 0 ? `<b>${esc(san)}</b>` : esc(san)) + ' '; if (!w) n++; w = !w; });
+    const ahead = ln.mate !== undefined ? ln.mate < 0 : (ln.cp || 0) < 0;
+    return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span><span class="mv">${txt.trim()}</span></button>`;
+  }).join('');
+  lines.querySelectorAll('.pzline[data-k]').forEach((b) => b.addEventListener('click', () => {
+    const ln = list[+b.dataset.k]; if (!ln) return;
+    enterAnalysis({ reply: false });
+    pzToken++; // stop any pending engine reply
+    const at = pz.view;
+    appendUcis(at, ln.pv.slice(0, 10));
+    showAt(at + 1, { sound: true });
+  }));
 }
 
 /* ---------- checkmate effects ---------- */
@@ -968,6 +1149,7 @@ function loadPuzzle() {
   };
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
   renderMoves();
+  scheduleEval();
   setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
   updateMeta();
   updateScore();
