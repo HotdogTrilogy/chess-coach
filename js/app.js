@@ -1,21 +1,21 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212004815';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212004815';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212004815';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212004815';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212004815';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212004815';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212004815';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212004815';
-import { openBoardSettings } from './settings.js?v=20261212004815';
-import { openFeedback, openInbox } from './feedback.js?v=20261212004815';
-import { Annotator } from './annotate.js?v=20261212004815';
-import * as prog from './pzprogress.js?v=20261212004815';
-import * as daily from './daily.js?v=20261212004815';
-import { initInstall, wireInstallButton } from './install.js?v=20261212004815';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212004815';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212004815';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212005237';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212005237';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212005237';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212005237';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212005237';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212005237';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212005237';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212005237';
+import { openBoardSettings } from './settings.js?v=20261212005237';
+import { openFeedback, openInbox } from './feedback.js?v=20261212005237';
+import { Annotator } from './annotate.js?v=20261212005237';
+import * as prog from './pzprogress.js?v=20261212005237';
+import * as daily from './daily.js?v=20261212005237';
+import { initInstall, wireInstallButton } from './install.js?v=20261212005237';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212005237';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212005237';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -706,6 +706,56 @@ function nowCard(notes) {
   return `<div class="card now ${bad ? '' : 'good'}"><h3>${bad ? '⚠️ Before you play' : '✅ Good time to play'}</h3>${notes.map((n) => `<p>${esc(n.text)}</p>`).join('')}</div>`;
 }
 function fmtDate(d) { return d ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '?'; }
+// Tilt check: quality of play (from the engine analysis) after losses and late in a sitting
+function tiltCard(t) {
+  const MIN = 8;
+  if (!t || t.total < 20 || t.fresh.n < MIN) return '';
+  const pc = (x) => Math.round(x) + '%';
+  const drop = (a) => a.n >= MIN ? { acc: t.fresh.acc - a.acc, bl: t.fresh.blunders ? a.blunders / t.fresh.blunders : (a.blunders > 0 ? 2 : 1) } : null;
+  const d1 = drop(t.after1), d2 = drop(t.after2), dl = t.early.n >= MIN && t.late.n >= MIN ? { acc: t.early.acc - t.late.acc, bl: t.early.blunders ? t.late.blunders / t.early.blunders : 1 } : null;
+  const bad = (d) => d && (d.acc >= 3 || d.bl >= 1.3);
+  let tone, title, body, tip;
+  if (bad(d2) && (!bad(d1) || d2.acc > d1.acc)) {
+    tone = 'bad'; title = 'Losing streaks snowball';
+    body = `After two losses in a row, your accuracy drops from ${pc(t.fresh.acc)} to ${pc(t.after2.acc)} and you blunder ${t.after2.blunders.toFixed(1)} times a game (vs ${t.fresh.blunders.toFixed(1)}).`;
+    tip = 'Make it a rule: two losses in a row means you stop for now.';
+  } else if (bad(d1)) {
+    tone = 'bad'; title = 'You tilt after a loss';
+    body = `Right after a loss, your accuracy drops from ${pc(t.fresh.acc)} to ${pc(t.after1.acc)} and you blunder ${t.after1.blunders.toFixed(1)} times a game (vs ${t.fresh.blunders.toFixed(1)}).`;
+    tip = 'After a loss, take a 10-minute break before the next game.';
+  } else if (bad(dl)) {
+    tone = 'bad'; title = 'Long sittings wear you down';
+    body = `From your 4th game in a sitting on, your accuracy is ${pc(t.late.acc)} (vs ${pc(t.early.acc)} in your first three) and blunders go from ${t.early.blunders.toFixed(1)} to ${t.late.blunders.toFixed(1)} a game.`;
+    tip = 'Cap your sittings at three games, then take a real break.';
+  } else {
+    tone = 'good'; title = 'No sign of tilt';
+    body = `Your play holds up after losses${t.late.n >= MIN ? ' and late in a sitting' : ''}: accuracy ${pc(t.fresh.acc)} normally${t.after1.n >= MIN ? `, ${pc(t.after1.acc)} right after a loss` : ''}.`;
+    tip = '';
+  }
+  const row = (label, a) => a.n ? `<tr><td>${label}</td><td>${a.n}</td><td>${pc(a.acc)}</td><td>${a.blunders.toFixed(1)}</td><td>${Math.round(a.score * 100)}%</td></tr>` : '';
+  return `<div class="card insight ${tone} tiltcard"><h3>${tone === 'good' ? '▲' : '▼'} Tilt check: ${esc(title)}</h3><p>${esc(body)}</p>${tip ? `<div class="tip"><b>Try this:</b> ${esc(tip)}</div>` : ''}
+    <details class="tilt-more"><summary>See the numbers</summary><table class="tilt-table"><thead><tr><th></th><th>Games</th><th>Accuracy</th><th>Blunders / game</th><th>Score</th></tr></thead><tbody>
+    ${row('Fresh (first game, or after a win/draw)', t.fresh)}${row('Right after a loss', t.after1)}${row('After 2+ losses in a row', t.after2)}${row('Games 1–3 of a sitting', t.early)}${row('Game 4+ of a sitting', t.late)}
+    </tbody></table><p class="small muted">From your engine-analyzed games. A sitting is games started less than 45 minutes apart.</p></details></div>`;
+}
+// Clock habits: where your time goes, and which mistakes come from the clock
+function clockCard(c) {
+  const sec = (x) => x === null ? '—' : x < 10 ? x.toFixed(1) + 's' : Math.round(x) + 's';
+  const pc = (x) => Math.round(x * 100) + '%';
+  const notes = [];
+  if (c.usedBy15 !== null && c.used15n >= 6 && c.usedBy15 >= 0.45) notes.push({ bad: true, t: `You've used <b>${pc(c.usedBy15)}</b> of your clock by move 15.`, tip: 'Play the opening moves you know quickly and save your time for the middlegame.' });
+  if (c.mistakes >= 8 && c.lowMistakes / c.mistakes >= 0.3) notes.push({ bad: true, t: `<b>${pc(c.lowMistakes / c.mistakes)}</b> of your mistakes come when you're low on time. You end up in time trouble in ${pc(c.lowShare)} of games${c.lowScore !== null ? ` and score ${pc(c.lowScore)} in them` : ''}.`, tip: 'Set a checkpoint: by move 20 you should still have about half your time.' });
+  if (c.mistakes >= 8 && c.rushedMistakes / c.mistakes >= 0.25) notes.push({ bad: true, t: `<b>${pc(c.rushedMistakes / c.mistakes)}</b> of your mistakes are moves played in 3 seconds or less while you still had plenty of time.`, tip: 'Before every capture or check, and whenever the position changes a lot, take 10 seconds for a blunder check.' });
+  if (c.fastBadRate !== null && c.slowBadRate !== null && c.fastMoves >= 40 && c.fastBadRate >= c.slowBadRate * 1.5 && c.fastBadRate - c.slowBadRate >= 0.02) notes.push({ bad: true, t: `With time on your clock, your quick moves (3s or less) are mistakes <b>${(c.fastBadRate * 100).toFixed(1)}%</b> of the time, vs <b>${(c.slowBadRate * 100).toFixed(1)}%</b> when you think longer.`, tip: '' });
+  const bad = notes.some((n) => n.bad);
+  const tip = (notes.find((n) => n.tip) || {}).tip;
+  const label = { bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical' }[c.cls] || c.cls;
+  const body = notes.length ? notes.map((n) => `<p>${n.t}</p>`).join('') : `<p>Your clock use looks healthy: you rarely get into time trouble, and your quick moves aren't where your mistakes come from.</p>`;
+  return `<div class="card insight ${bad ? 'bad' : 'good'} clockcard"><h3>${bad ? '▼' : '▲'} Clock habits <span class="small muted" style="font-weight:500">(${c.games} ${label} games)</span></h3>${body}${tip ? `<div class="tip"><b>Try this:</b> ${tip}</div>` : ''}
+    <details class="tilt-more"><summary>See where your time goes</summary><table class="tilt-table"><thead><tr><th></th><th>Opening</th><th>Middlegame</th><th>Endgame</th></tr></thead><tbody>
+      <tr><td>Average time per move</td><td>${sec(c.secPerMove.opening)}</td><td>${sec(c.secPerMove.middlegame)}</td><td>${sec(c.secPerMove.endgame)}</td></tr></tbody></table>
+      <p class="small muted">Clock used by move 15: ${c.usedBy15 !== null ? pc(c.usedBy15) : '—'} · Games with time trouble: ${pc(c.lowShare)} · Mistakes in time trouble: ${c.mistakes ? pc(c.lowMistakes / c.mistakes) : '—'}</p></details></div>`;
+}
 function renderHabits(H) {
   const el = $('t-habits');
   if (!H || !H.total) { el.innerHTML = `<div class="card"><h2>Habits</h2><p>No game history with dates was found, so habits can't be measured.</p></div>`; return; }
@@ -714,6 +764,8 @@ function renderHabits(H) {
     ${H.total < 100 ? `<p class="small">With ${H.total} games so far, only the strongest patterns can show up. Habits get sharper as your history grows. 100+ games is a good start.</p>` : ''}
   </div>`;
   if (H.now.length) html += nowCard(H.now);
+  if (state.report && state.report.tilt) html += tiltCard(state.report.tilt);
+  if (state.report && state.report.clock) html += clockCard(state.report.clock);
   if (H.insights.length) {
     html += H.insights.map((i) => `<div class="card insight ${i.text.tone}"><h3>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}</h3><p>${esc(i.text.body)}</p>${i.text.tip ? `<div class="tip"><b>Try this:</b> ${esc(i.text.tip)}</div>` : ''}</div>`).join('');
   } else {

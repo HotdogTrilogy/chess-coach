@@ -498,6 +498,80 @@ function tagMistake(game, m) {
 
 /* ---------------- Report ---------------- */
 
+
+/* ---------------- Clock habits: where your time goes ---------------- */
+export function clockStats(done) {
+  const byCls = {};
+  for (const g of done) {
+    if (!g.tc || !g.tc.base || !g.userMoves || g.tc.cls === 'daily') continue;
+    const um = g.userMoves.filter((m) => m.spent !== undefined);
+    if (um.length < 8) continue;
+    (byCls[g.tc.cls] = byCls[g.tc.cls] || []).push({ g, um });
+  }
+  const cls = Object.keys(byCls).sort((a, b) => byCls[b].length - byCls[a].length)[0];
+  if (!cls || byCls[cls].length < 8) return null;
+  const list = byCls[cls];
+  const phase = { opening: [0, 0], middlegame: [0, 0], endgame: [0, 0] };
+  let used15 = [], lowGames = 0, lowScore = 0, mistakes = 0, rushedMistakes = 0, lowMistakes = 0, fastMoves = 0, fastBad = 0, slowMoves = 0, slowBad = 0;
+  for (const { g, um } of list) {
+    const base = g.tc.base;
+    for (const m of um) {
+      if (phase[m.phase]) { phase[m.phase][0] += m.spent; phase[m.phase][1]++; }
+      const bad = m.cls === 'mistake' || m.cls === 'blunder';
+      const plenty = m.clockBefore !== undefined && m.clockBefore >= Math.max(60, base * 0.25);
+      if (plenty && m.spent <= 3) { fastMoves++; if (bad) fastBad++; }
+      if (plenty && m.spent > 3) { slowMoves++; if (bad) slowBad++; }
+      if (bad) { mistakes++; if (m.lowTime) lowMistakes++; else if (plenty && m.spent <= 3) rushedMistakes++; }
+    }
+    const at15 = um.find((m) => Math.floor(m.i / 2) + 1 >= 15);
+    if (at15 && at15.clockBefore !== undefined) used15.push(Math.max(0, Math.min(1, 1 - (at15.clockBefore - (g.tc.inc || 0) * 14) / base)));
+    if (um.some((m) => m.lowTime)) { lowGames++; lowScore += g.outcome === 'win' ? 1 : g.outcome === 'draw' ? 0.5 : 0; }
+  }
+  const avg = (a) => (a[1] ? a[0] / a[1] : null);
+  return {
+    cls, games: list.length, base: list[0].g.tc.base,
+    secPerMove: { opening: avg(phase.opening), middlegame: avg(phase.middlegame), endgame: avg(phase.endgame) },
+    usedBy15: used15.length ? used15.reduce((a, b) => a + b, 0) / used15.length : null, used15n: used15.length,
+    lowGames, lowShare: lowGames / list.length, lowScore: lowGames ? lowScore / lowGames : null,
+    mistakes, lowMistakes, rushedMistakes,
+    fastBadRate: fastMoves ? fastBad / fastMoves : null, slowBadRate: slowMoves ? slowBad / slowMoves : null, fastMoves,
+  };
+}
+
+/* ---------------- Tilt: how well you play after losses and late in a sitting ---------------- */
+function gameTime(date, time) {
+  if (!date || !time || date.includes('?')) return null;
+  const [y, mo, d] = date.split('.').map(Number), [hh, mm, ss] = time.split(':').map(Number);
+  if ([y, mo, d, hh, mm].some((x) => isNaN(x))) return null;
+  return Date.UTC(y, mo - 1, d, hh, mm, ss || 0);
+}
+export function tiltStats(games) {
+  const timed = games.filter((g) => g.headers && g.outcome && g.outcome !== 'unknown').map((g) => {
+    const h = g.headers;
+    return { g, start: gameTime(h.UTCDate || h.Date, h.UTCTime || h.StartTime), end: gameTime(h.EndDate, h.EndTime) };
+  }).filter((x) => x.start !== null && !(x.g.tc && x.g.tc.cls === 'daily')).sort((a, b) => a.start - b.start);
+  const SITTING_GAP = 45 * 60000;
+  let prev = null, idx = 0, lossRun = 0;
+  const rows = [];
+  for (const x of timed) {
+    const sameSitting = prev && (x.start - (prev.end || prev.start)) < SITTING_GAP && (x.start - prev.start) < SITTING_GAP + 90 * 60000;
+    if (!sameSitting) { idx = 0; lossRun = 0; }
+    idx++;
+    if (x.g.moves && x.g.accuracy !== null && x.g.accuracy !== undefined) rows.push({ after: lossRun >= 2 ? 'after2' : lossRun === 1 ? 'after1' : 'fresh', late: idx >= 4, acc: x.g.accuracy, bl: x.g.counts ? x.g.counts.blunder : 0, score: x.g.outcome === 'win' ? 1 : x.g.outcome === 'draw' ? 0.5 : 0 });
+    lossRun = x.g.outcome === 'loss' ? lossRun + 1 : 0;
+    prev = x;
+  }
+  const agg = (list) => list.length ? { n: list.length, acc: list.reduce((a, r) => a + r.acc, 0) / list.length, blunders: list.reduce((a, r) => a + r.bl, 0) / list.length, score: list.reduce((a, r) => a + r.score, 0) / list.length } : { n: 0 };
+  return {
+    fresh: agg(rows.filter((r) => r.after === 'fresh')),
+    after1: agg(rows.filter((r) => r.after === 'after1')),
+    after2: agg(rows.filter((r) => r.after === 'after2')),
+    early: agg(rows.filter((r) => !r.late)),
+    late: agg(rows.filter((r) => r.late)),
+    total: rows.length,
+  };
+}
+
 export function buildReport(games) {
   const done = games.filter((g) => g.moves);
   const rep = { games: done.length, record: { win: 0, draw: 0, loss: 0 }, accuracy: 0, counts: { blunder: 0, mistake: 0, inaccuracy: 0 } };
@@ -542,6 +616,8 @@ export function buildReport(games) {
   rep.phase = phase;
   rep.lowTime = { count: lowTimeMistakes, of: mistakesWithClock, share: mistakesWithClock ? lowTimeMistakes / mistakesWithClock : 0 };
   rep.totalMistakes = totalMistakes;
+  try { rep.tilt = tiltStats(games); } catch (e) { rep.tilt = null; }
+  try { rep.clock = clockStats(done); } catch (e) { rep.clock = null; }
 
   // Weaknesses: rank by total win% lost
   const list = Object.values(tagStats).map((s) => ({ ...s, games: s.games.size, avgLoss: s.loss / s.count, info: TAGS[s.tag] }));
