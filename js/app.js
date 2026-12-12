@@ -1,29 +1,29 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212101225';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212101225';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212101225';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212101225';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212101225';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212101225';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212101225';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212101225';
-import { openBoardSettings } from './settings.js?v=20261212101225';
-import { openFeedback, openInbox } from './feedback.js?v=20261212101225';
-import { openEndgames } from './endgames.js?v=20261212101225';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212101225';
-import { maybeStartTour } from './tour.js?v=20261212101225';
-import { haptic } from './haptics.js?v=20261212101225';
-import * as REP from './rep.js?v=20261212101225';
-import * as M from './motifs.js?v=20261212101225';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212101839';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212101839';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212101839';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212101839';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212101839';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212101839';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212101839';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212101839';
+import { openBoardSettings } from './settings.js?v=20261212101839';
+import { openFeedback, openInbox } from './feedback.js?v=20261212101839';
+import { openEndgames } from './endgames.js?v=20261212101839';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212101839';
+import { maybeStartTour } from './tour.js?v=20261212101839';
+import { haptic } from './haptics.js?v=20261212101839';
+import * as REP from './rep.js?v=20261212101839';
+import * as M from './motifs.js?v=20261212101839';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212101225';
-import * as prog from './pzprogress.js?v=20261212101225';
-import * as daily from './daily.js?v=20261212101225';
-import { initInstall, wireInstallButton } from './install.js?v=20261212101225';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212101225';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212101225';
+import { Annotator } from './annotate.js?v=20261212101839';
+import * as prog from './pzprogress.js?v=20261212101839';
+import * as daily from './daily.js?v=20261212101839';
+import { initInstall, wireInstallButton } from './install.js?v=20261212101839';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212101839';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212101839';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -968,8 +968,9 @@ function openingDrills(r) {
   const out = [];
   for (const o of r.openings) for (const g of o.slipGroups) if (g.best && g.best !== '?') out.push({ family: o.family, color: o.color, line: g.line, played: g.played, best: g.best, times: g.times, moveNo: g.moveNo, loss: g.loss, fen: g.fen, key: o.family + o.color + g.fen + g.played });
   // progress is kept with puzzle progress (and synced to the account): fixed ones go last
-  for (const d of out) d.solved = prog.stateOf(drillRef(d)) === 'solved';
-  return out.sort((a, b) => a.solved - b.solved || b.times - a.times || b.loss - a.loss);
+  const RANK = { new: 0, due: 1, later: 2, solved: 3 };
+  for (const d of out) { d.state = prog.stateOf(drillRef(d)); d.solved = d.state === 'solved'; }
+  return out.sort((a, b) => RANK[a.state] - RANK[b.state] || b.times - a.times || b.loss - a.loss);
 }
 // An opening drill as a puzzle: the whole line from move 1, then your usual slip as the key moment
 function drillPuzzle(d) {
@@ -1230,6 +1231,7 @@ function appendUcis(from, ucis) {
     if (!mv) break;
     pz.line.push({ fen: c.fen(), san: mv.san, lm: [mv.from, mv.to], uci: u, color: mv.color, captured: mv.captured });
   }
+  if (pz.moveBadges) for (const [k, b] of [...pz.moveBadges]) if (!pz.line[k] || pz.line[k].uci !== b.uci) pz.moveBadges.delete(k);
   return pz.line.length - 1;
 }
 // After a puzzle: does the engine play the opponent, or do you move both sides?
@@ -1269,6 +1271,7 @@ function showAt(i, { sound = false, live = false } = {}) {
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
   clearMateFx();
   if (pz.chess.isCheckmate()) mateFx(live || sound);
+  paintMoveBadge();
   renderMoves();
   scheduleEval();
 }
@@ -1576,6 +1579,7 @@ function playSanAt(san) {
   pzToken++;
   appendUcis(at, [mv.from + mv.to + (mv.promotion || '')]);
   showAt(at + 1, { sound: true });
+  const p = pz.list[pz.idx]; if (p && p.drill) badgeMove(p, at, mv);
 }
 
 /* ---------- eval bar + engine lines (live once the puzzle is done) ---------- */
@@ -1737,7 +1741,7 @@ function loadPuzzle() {
   clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
   if ($('pzExplain')) { $('pzExplain').classList.add('hidden'); $('pzExplain').innerHTML = ''; delete $('pzExplain').dataset.k; }
   pz.marks = new Map(); pz.baseCustom = new Map();
-  pz.done = false; pz.mode = 'solve'; pz.mtab = 'info'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
+  pz.done = false; pz.mode = 'solve'; pz.mtab = 'info'; pz.moveBadges = new Map(); pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
   const color = userColor(p);
@@ -1789,6 +1793,7 @@ async function onUserMove(orig, dest) {
   appendUcis(from, [uci]);
   soundForMove(mv);
   showAt(from + 1, { live: true });
+  if (p.drill) badgeMove(p, from, mv);
   if (pz.mode === 'review') {
     if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
     return playOn();
@@ -1869,6 +1874,23 @@ function enterAnalysis({ reply = true } = {}) {
   return true;
 }
 // Small badge in the corner of a square (green check for a correct move)
+// Opening drills: a small badge on the piece you just moved, saying if it's a book move or the engine's top choice
+function paintMoveBadge() {
+  document.querySelectorAll('.sq-badge.book, .sq-badge.engine').forEach((e) => e.remove());
+  const b = pz.moveBadges && pz.moveBadges.get(pz.view);
+  if (b && state.cg) markSquare(b.sq, b.kind);
+}
+async function badgeMove(p, from, mv) {
+  const at = from + 1, uci = mv.from + mv.to + (mv.promotion || ''), fen = pz.line[from].fen;
+  let kind = null;
+  const bk = bookInfo(pz.line.slice(0, from + 1).map((n) => n.fen), from);
+  if (bk && bk.inBook && bk.moves.includes(mv.san)) kind = 'book';
+  else { try { const list = await topMoves(fen); if (list && list[0] && list[0].move === uci) kind = 'engine'; } catch (e) { /* engine busy */ } }
+  if (!kind || pz.list[pz.idx] !== p || !pz.line[at] || pz.line[at].uci !== uci) return;
+  if (!pz.moveBadges) pz.moveBadges = new Map();
+  pz.moveBadges.set(at, { kind, sq: mv.to, uci });
+  if (pz.view === at) paintMoveBadge();
+}
 function markSquare(sq, kind) {
   document.querySelectorAll('.sq-badge.' + kind).forEach((e) => e.remove());
   const white = state.cg.state.orientation === 'white';
@@ -1879,6 +1901,8 @@ function markSquare(sq, kind) {
   el.style.left = (col * 12.5) + '%'; el.style.top = (row * 12.5) + '%';
   el.innerHTML = kind === 'mate'
     ? '<span aria-label="Checkmate">#</span>'
+    : kind === 'book' ? '<span title="Book move" aria-label="Book move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3.2 4.6 2.9 2.5 3.2v8.6c2.1-.3 4.1 0 5.5 1 1.4-1 3.4-1.3 5.5-1V3.2c-2.1-.3-4.1 0-5.5 1zM8 4.2v8.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>'
+    : kind === 'engine' ? '<span title="Engine\'s top move" aria-label="Engine\'s top move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.8 3.8 9h3.6L6.8 14.2 12.2 7H8.6z" fill="#fff"/></svg></span>'
     : '<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   $('board').closest('.board-wrap').appendChild(el);
 }
