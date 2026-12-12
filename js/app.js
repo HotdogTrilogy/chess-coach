@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211230048';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211230048';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211230048';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211230048';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211230048';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211230048';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211230048';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211230048';
-import { openBoardSettings } from './settings.js?v=20261211230048';
-import { openFeedback } from './feedback.js?v=20261211230048';
-import { Annotator } from './annotate.js?v=20261211230048';
-import * as prog from './pzprogress.js?v=20261211230048';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211230220';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211230220';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211230220';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211230220';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211230220';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211230220';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211230220';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211230220';
+import { openBoardSettings } from './settings.js?v=20261211230220';
+import { openFeedback } from './feedback.js?v=20261211230220';
+import { Annotator } from './annotate.js?v=20261211230220';
+import * as prog from './pzprogress.js?v=20261211230220';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -993,7 +993,6 @@ function showAt(i, { sound = false, live = false } = {}) {
     highlight: { custom: new Map() },
   });
   pz.marks = new Map(); pz.baseCustom = new Map(); clearAnnotations();
-  setTimeout(syncLift, 0);
   if (pz.mode === 'review' && pz.view === pz.base) {
     // at the puzzle position: best move in green, what you played in the game in red
     const shapes = [{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }];
@@ -1136,13 +1135,6 @@ function addGameRow(box, seq) {
     const ev = $('pzGameEv'); ev.textContent = fmtEval(e);
     ev.classList.toggle('b', e.mate !== undefined ? e.mate < 0 : (e.cp || 0) < 0);
   }).catch(() => {});
-}
-
-/* ---------- "pick up" the clicked piece: it lifts with a shadow until you move it or click away ---------- */
-function syncLift() {
-  if (!state.cg) return;
-  const sel = state.cg.state.selected;
-  $('board').querySelectorAll('cg-board piece').forEach((el) => el.classList.toggle('lifted', !!sel && el.cgKey === sel && !el.classList.contains('ghost')));
 }
 
 /* ---------- illegal move: the target square flashes red ---------- */
@@ -1349,7 +1341,7 @@ function loadPuzzle() {
     ...look,
     fen: p.fen, orientation: color, turnColor: color, lastMove: pz.line[pz.base].lm || undefined, check: pz.chess.inCheck(),
     movable: { ...look.movable, free: false, color: 'both', dests: dests(pz.chess), events: { after: onUserMove } },
-    events: { select: () => { if (pz.mode === 'review' && !pz.analyzing) enterAnalysis(); setTimeout(syncLift, 0); } },
+    events: { select: () => { if (pz.mode === 'review' && !pz.analyzing) enterAnalysis(); } },
     highlight: { ...look.highlight, custom: new Map() },
     drawable: { enabled: false, visible: false },
   };
