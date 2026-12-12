@@ -3,10 +3,10 @@
 // Each of your moves is a card with spaced repetition; you train whole lines from move 1.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261212102308';
-import { uciToSan } from './analyze.js?v=20261212102308';
-import { bookInfo, loadBook } from './book.js?v=20261212102308';
-import * as prog from './pzprogress.js?v=20261212102308';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261212102325';
+import { uciToSan } from './analyze.js?v=20261212102325';
+import { bookInfo, loadBook } from './book.js?v=20261212102325';
+import * as prog from './pzprogress.js?v=20261212102325';
 
 const MAXPLY = 24;          // repertoire covers the first 12 moves
 const EDIT_KEY = 'wsc-rep-edits';

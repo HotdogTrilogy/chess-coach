@@ -1,29 +1,29 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212102308';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212102308';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212102308';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212102308';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212102308';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212102308';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212102308';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212102308';
-import { openBoardSettings } from './settings.js?v=20261212102308';
-import { openFeedback, openInbox } from './feedback.js?v=20261212102308';
-import { openEndgames } from './endgames.js?v=20261212102308';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212102308';
-import { maybeStartTour } from './tour.js?v=20261212102308';
-import { haptic } from './haptics.js?v=20261212102308';
-import * as REP from './rep.js?v=20261212102308';
-import * as M from './motifs.js?v=20261212102308';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212102325';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212102325';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212102325';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212102325';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212102325';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212102325';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212102325';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212102325';
+import { openBoardSettings } from './settings.js?v=20261212102325';
+import { openFeedback, openInbox } from './feedback.js?v=20261212102325';
+import { openEndgames } from './endgames.js?v=20261212102325';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212102325';
+import { maybeStartTour } from './tour.js?v=20261212102325';
+import { haptic } from './haptics.js?v=20261212102325';
+import * as REP from './rep.js?v=20261212102325';
+import * as M from './motifs.js?v=20261212102325';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212102308';
-import * as prog from './pzprogress.js?v=20261212102308';
-import * as daily from './daily.js?v=20261212102308';
-import { initInstall, wireInstallButton } from './install.js?v=20261212102308';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212102308';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212102308';
+import { Annotator } from './annotate.js?v=20261212102325';
+import * as prog from './pzprogress.js?v=20261212102325';
+import * as daily from './daily.js?v=20261212102325';
+import { initInstall, wireInstallButton } from './install.js?v=20261212102325';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212102325';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212102325';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1918,6 +1918,7 @@ async function badgeMove(p, from, mv) {
   if (pz.view === at) paintMoveBadge();
 }
 function markSquare(sq, kind) {
+  if (kind === 'good' && pz.list[pz.idx] && pz.list[pz.idx].drill) return; // drills show the book / engine badge there instead
   document.querySelectorAll('.sq-badge.' + kind).forEach((e) => e.remove());
   const white = state.cg.state.orientation === 'white';
   const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
