@@ -273,6 +273,9 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .tilt-table th, .tilt-table td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
 .tilt-table th:first-child, .tilt-table td:first-child { text-align: left; }
 .tilt-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.share-backdrop { z-index: 60; }
+.share-cta { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--accent-soft); font-size: 13.5px; line-height: 1.45; }
+.share-cta .btn { margin-top: 10px; }
 .pzline.book { cursor: default; align-items: center; background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
 .pzline.book:hover { background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
 .pzline .tag.bk { color: var(--accent); flex: none; }
@@ -761,6 +764,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
             <div class="pz-top">
               <div class="pz-toprow">
                 <div class="seg small pzqueue" id="pzQueue" role="group" aria-label="Which puzzles"></div>
+                <button type="button" class="navbtn pzmute" id="pzShare" aria-label="Share this puzzle" title="Share this puzzle with a friend"></button>
                 <button type="button" class="navbtn pzmute" id="pzMute" aria-pressed="false" aria-label="Mute sounds" title="Mute sounds"></button>
               </div>
               <details class="pzthemes" id="pzThemes"></details>
@@ -816,6 +820,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261212010223"></script>
+<script type="module" src="js/app.js?v=20261212010606"></script>
 </body>
 </html>

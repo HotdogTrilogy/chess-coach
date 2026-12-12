@@ -1,22 +1,23 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212010223';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212010223';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212010223';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212010223';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212010223';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212010223';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212010223';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212010223';
-import { openBoardSettings } from './settings.js?v=20261212010223';
-import { openFeedback, openInbox } from './feedback.js?v=20261212010223';
-import { openEndgames } from './endgames.js?v=20261212010223';
-import { Annotator } from './annotate.js?v=20261212010223';
-import * as prog from './pzprogress.js?v=20261212010223';
-import * as daily from './daily.js?v=20261212010223';
-import { initInstall, wireInstallButton } from './install.js?v=20261212010223';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212010223';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212010223';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212010606';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212010606';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212010606';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212010606';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212010606';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212010606';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212010606';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212010606';
+import { openBoardSettings } from './settings.js?v=20261212010606';
+import { openFeedback, openInbox } from './feedback.js?v=20261212010606';
+import { openEndgames } from './endgames.js?v=20261212010606';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212010606';
+import { Annotator } from './annotate.js?v=20261212010606';
+import * as prog from './pzprogress.js?v=20261212010606';
+import * as daily from './daily.js?v=20261212010606';
+import { initInstall, wireInstallButton } from './install.js?v=20261212010606';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212010606';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212010606';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -421,6 +422,19 @@ $('again').addEventListener('click', () => { show('report', false); show('setup'
 /* ---------- quick mute on the puzzle board ---------- */
 const ICON_SOUND_ON = '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z" fill="currentColor"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.8a6 6 0 0 1 0 8.4"/></svg>';
 const ICON_SOUND_OFF = '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z" fill="currentColor"/><path d="M11 6l3.5 4M14.5 6L11 10"/></svg>';
+const ICON_SHARE = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2.5v10M6.5 6 10 2.5 13.5 6M5 9.5H4v8h12v-8h-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+async function sharePuzzle() {
+  const p = pz.list[pz.idx]; if (!p) return;
+  const label = p.drill ? `Opening: ${p.family}` : p.mateIn ? `Mate in ${p.mateIn}` : '';
+  const url = shareLink(p, label);
+  const text = p.mateIn ? `Can you find the mate in ${p.mateIn}?` : 'Can you find the best move?';
+  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Chess Coach puzzle', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { /* no clipboard */ }
+  const t = $('toast');
+  if (ok) { t.textContent = 'Puzzle link copied. Send it to a friend!'; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3500); }
+  else window.prompt('Copy this link to share the puzzle:', url);
+}
 function renderMute() {
   const p = getPrefs(), off = p.muted || p.sound === 'off';
   const b = $('pzMute');
@@ -430,6 +444,10 @@ function renderMute() {
   b.title = b.ariaLabel = off ? 'Turn sounds on' : 'Mute sounds';
   b.setAttribute('aria-label', b.title);
 }
+$('pzShare').innerHTML = ICON_SHARE;
+$('pzShare').addEventListener('click', sharePuzzle);
+{ const shared = sharedFromUrl(); if (shared) openShared(shared); }
+window.addEventListener('hashchange', () => { const sh = sharedFromUrl(); if (sh) openShared(sh); });
 $('pzMute').addEventListener('click', () => {
   const p = getPrefs();
   if (p.sound === 'off') updateBoardPrefs({ sound: 'tap', muted: false }); // sounds were switched off in settings: turn the default back on

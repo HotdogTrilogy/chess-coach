@@ -1,4 +1,4 @@
-import { renderSound } from './synth.js?v=20261212010223';
+import { renderSound } from './synth.js?v=20261212010606';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
