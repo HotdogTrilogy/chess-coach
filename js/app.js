@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212152338';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212152338';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212152338';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212152338';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212152338';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212152338';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212152338';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212152338';
-import { openBoardSettings } from './settings.js?v=20261212152338';
-import { openFeedback, openInbox } from './feedback.js?v=20261212152338';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212152338';
-import { maybeStartTour } from './tour.js?v=20261212152338';
-import { haptic } from './haptics.js?v=20261212152338';
-import * as REP from './rep.js?v=20261212152338';
-import * as M from './motifs.js?v=20261212152338';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212152901';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212152901';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212152901';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212152901';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212152901';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212152901';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212152901';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212152901';
+import { openBoardSettings } from './settings.js?v=20261212152901';
+import { openFeedback, openInbox } from './feedback.js?v=20261212152901';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212152901';
+import { maybeStartTour } from './tour.js?v=20261212152901';
+import { haptic } from './haptics.js?v=20261212152901';
+import * as REP from './rep.js?v=20261212152901';
+import * as M from './motifs.js?v=20261212152901';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212152338';
-import * as prog from './pzprogress.js?v=20261212152338';
-import * as daily from './daily.js?v=20261212152338';
-import { initInstall, wireInstallButton } from './install.js?v=20261212152338';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212152338';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212152338';
+import { Annotator } from './annotate.js?v=20261212152901';
+import * as prog from './pzprogress.js?v=20261212152901';
+import * as daily from './daily.js?v=20261212152901';
+import { initInstall, wireInstallButton } from './install.js?v=20261212152901';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212152901';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212152901';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -2464,16 +2464,16 @@ function anLiveStart(fen, seq) {
   }).catch(() => { if (current()) $('pzLines').innerHTML = '<div class="pzlines-head"><span>Engine</span><span>unavailable</span></div>'; });
 }
 // Live suggestion arrows: the engine's top move, plus any other moves that are nearly as good (fainter)
-let anArrowsOn = (() => { try { return localStorage.getItem('wsc-an-arrows') !== '0'; } catch (e) { return true; } })();
+// how many engine arrows to draw: 0 (off) to 3; default is just the top move
+let anArrowN = (() => { try { const v = localStorage.getItem('wsc-an-arrows'); return v === null ? 1 : Math.max(0, Math.min(3, parseInt(v, 10) || 0)); } catch (e) { return 1; } })();
 function anArrows(list, fen) {
   if (!anOn()) return;
-  if (!anArrowsOn || !list || !list.length || new Chess(fen).isGameOver()) { setAuto([]); return; }
-  const white = fen.split(' ')[1] === 'w', pov = (x) => (white ? winPctWhite(x) : 100 - winPctWhite(x)), top = pov(list[0]);
-  const shapes = [], seen = new Set();
-  list.slice(0, 3).forEach((x, i) => {
-    if (!x.move || seen.has(x.move.slice(0, 4)) || (i > 0 && top - pov(x) > 3)) return;
+  if (!anArrowN || !list || !list.length || new Chess(fen).isGameOver()) { setAuto([]); return; }
+  const shapes = [], seen = new Set(), op = [0.85, 0.5, 0.32];
+  list.slice(0, anArrowN).forEach((x, i) => {
+    if (!x.move || seen.has(x.move.slice(0, 4))) return;
     seen.add(x.move.slice(0, 4));
-    shapes.push({ orig: x.move.slice(0, 2), dest: x.move.slice(2, 4), brush: 'blue', opacity: i === 0 ? 0.85 : 0.4 });
+    shapes.push({ orig: x.move.slice(0, 2), dest: x.move.slice(2, 4), brush: 'blue', opacity: op[i] });
   });
   setAuto(shapes.reverse()); // best arrow drawn last, on top
 }
@@ -2482,19 +2482,19 @@ function anTools() {
   box.innerHTML = `<div class="an-row">
       <button type="button" class="btn secondary an-btn" id="anFlip" title="Flip the board">⇅ Flip</button>
       <button type="button" class="btn secondary an-btn" id="anLoadBtn" aria-expanded="false">Load FEN/PGN</button>
-      <button type="button" class="btn secondary an-btn${anArrowsOn ? ' on' : ''}" id="anArrowBtn" aria-pressed="${anArrowsOn}" title="Show the engine's best moves as arrows">➚ Arrows</button>
       <button type="button" class="btn ghost an-btn" id="anReset" title="Back to the starting position">↺ Reset</button>
     </div>
+    <div class="an-row"><span class="small muted">Engine arrows</span><div class="seg small" id="anArrowSeg" role="group" aria-label="How many engine arrows">${[[0, 'Off'], [1, 'Best'], [2, 'Top 2'], [3, 'Top 3']].map(([v, l]) => `<button type="button" data-n="${v}" class="${v === anArrowN ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="an-load hidden" id="anLoad">
       <textarea id="anText" rows="3" spellcheck="false" placeholder="Paste a FEN, a PGN, or moves like 1. e4 e5 2. Nf3"></textarea>
       <div class="an-row"><button type="button" class="btn an-btn" id="anGo">Load</button><span class="small muted" id="anErr" role="alert"></span></div>
     </div>`;
   $('anFlip').onclick = () => { const p = pz.list[pz.idx]; if (!p) return; p.color = p.color === 'w' ? 'b' : 'w'; state.cg.set({ orientation: userColor(p) }); anSave(); };
-  $('anArrowBtn').onclick = () => {
-    anArrowsOn = !anArrowsOn; try { localStorage.setItem('wsc-an-arrows', anArrowsOn ? '1' : '0'); } catch (e) { /* ignore */ }
-    $('anArrowBtn').classList.toggle('on', anArrowsOn); $('anArrowBtn').setAttribute('aria-pressed', String(anArrowsOn));
-    if (!anArrowsOn) setAuto([]); else if (anLast && pz.line[pz.view] && anLast.fen === pz.line[pz.view].fen) anArrows(anLast.list, anLast.fen);
-  };
+  box.querySelectorAll('#anArrowSeg button').forEach((b) => b.addEventListener('click', () => {
+    anArrowN = +b.dataset.n; try { localStorage.setItem('wsc-an-arrows', String(anArrowN)); } catch (e) { /* ignore */ }
+    box.querySelectorAll('#anArrowSeg button').forEach((x) => x.classList.toggle('on', x === b));
+    if (anLast && pz.line[pz.view] && anLast.fen === pz.line[pz.view].fen) anArrows(anLast.list, anLast.fen); else if (!anArrowN) setAuto([]);
+  }));
   $('anReset').onclick = () => { try { localStorage.removeItem(AN_KEY); } catch (e) { /* ignore */ } openAnalysis({ start: new Chess().fen(), color: 'w' }); };
   $('anLoadBtn').onclick = () => { const open = $('anLoad').classList.toggle('hidden') === false; $('anLoadBtn').setAttribute('aria-expanded', String(open)); if (open) $('anText').focus(); };
   $('anGo').onclick = () => {
