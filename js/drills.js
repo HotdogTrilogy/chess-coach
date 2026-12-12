@@ -2,7 +2,7 @@
 // then find the stronger move at the spot where you usually go wrong.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261212095543';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261212095744';
 
 let el = null, cg = null, list = [], idx = 0, hooks = {}, chess = null, ply = 0, state = 'line', tries = 0, token = 0, lastFocus = null;
 const $ = (id) => document.getElementById(id);

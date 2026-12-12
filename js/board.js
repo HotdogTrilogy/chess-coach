@@ -1,5 +1,5 @@
-import { renderSound } from './synth.js?v=20261212095543';
-import { haptic, setHaptics } from './haptics.js?v=20261212095543';
+import { renderSound } from './synth.js?v=20261212095744';
+import { haptic, setHaptics } from './haptics.js?v=20261212095744';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
