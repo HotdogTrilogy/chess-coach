@@ -1,9 +1,10 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211235853';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211235853';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261211235853';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211235853';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261211235853';
+import * as cloud from './cloud.js?v=20261212000914';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212000914';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261212000914';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212000914';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212000914';
+import { canInstall, installApp } from './install.js?v=20261212000914';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -189,6 +190,7 @@ async function enter(u, fresh) {
 
 // Signed in: the top bar shows the account button + one status line; the big card is only for forms
 const ICON_REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_INSTALL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7M5 6.8 8 9.8l3-3M3 11.5v2h10v-2"/></svg>';
 const ICON_FEEDBACK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>';
 const ICON_INBOX = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 9.5l1.5-6h8l1.5 6v3.5h-11z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></svg>';
 const ICON_LINK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></svg>';
@@ -219,12 +221,14 @@ function renderCard(note = null) {
     </div>
     <button type="button" role="menuitem" id="mBoard">${ICON_BOARD}Board and pieces</button>
     <button type="button" role="menuitem" id="mLinks">${ICON_LINK}Linked accounts</button>
+    <button type="button" role="menuitem" id="mInstall" hidden>${ICON_INSTALL}Install app</button>
     <button type="button" role="menuitem" id="mFeedback">${ICON_FEEDBACK}Send feedback</button>
     ${user.app_metadata && user.app_metadata.admin ? `<button type="button" role="menuitem" id="mInbox">${ICON_INBOX}Feedback inbox</button>` : ''}
     <button type="button" role="menuitem" id="mOut">${ICON_OUT}Sign out</button>`;
   $('mLinks').onclick = () => { closeMenu(); renderLinkForm(false); };
   $('mBoard').onclick = () => { closeMenu(); H.openBoardSettings(); };
   $('mFeedback').onclick = () => { closeMenu(); H.openFeedback(); };
+  $('mInstall').onclick = () => { closeMenu(); installApp(); };
   if ($('mInbox')) $('mInbox').onclick = () => { closeMenu(); H.openInbox(); };
   $('mOut').onclick = () => { closeMenu(); signOutFlow(); };
   // status line
@@ -238,7 +242,7 @@ function renderCard(note = null) {
   if (!$('acct').dataset.form) H.show('acct', false);
   clearInterval(agoTimer); agoTimer = setInterval(() => { if (user && !statusNote) renderCard(); }, 30000);
 }
-function openMenu() { H.show('acctMenu'); $('acctBtn').setAttribute('aria-expanded', 'true'); const b = $('acctMenu').querySelector('button'); if (b) b.focus(); }
+function openMenu() { const mi = $('mInstall'); if (mi) mi.hidden = !canInstall(); H.show('acctMenu'); $('acctBtn').setAttribute('aria-expanded', 'true'); const b = $('acctMenu').querySelector('button'); if (b) b.focus(); }
 function closeMenu() { H.show('acctMenu', false); $('acctBtn').setAttribute('aria-expanded', 'false'); }
 document.addEventListener('click', (e) => { const w = $('acctWrap'); if (w && !w.contains(e.target)) closeMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });

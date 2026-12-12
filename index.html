@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess Weak-Spot Coach</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chess Coach">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="lib/chessground.base.css">
@@ -549,6 +559,23 @@ body.loading main { visibility: hidden; }
 .loader-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
 .cg-wrap coords { font-size: 9px; }
+
+/* Install app button */
+.install-wrap { margin-left: auto; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+.install-wrap.hidden { display: none; }
+.install-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; font-size: 13px; padding: 6px 4px 6px 12px; cursor: pointer; }
+.install-btn svg { width: 15px; height: 15px; color: var(--accent); }
+.install-x { border: 0; background: none; color: var(--muted); font-size: 17px; line-height: 1; padding: 4px 10px 6px 6px; cursor: pointer; }
+.install-btn:hover, .install-x:hover { color: var(--accent); }
+.ios-install { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+.ios-card { background: var(--card); color: var(--ink); border-radius: 16px; padding: 18px 18px 16px; max-width: 420px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.ios-card h3 { margin: 0 0 10px; font-size: 17px; }
+.ios-card ol { margin: 0 0 10px; padding-left: 20px; }
+.ios-card li { margin: 6px 0; }
+.ios-card li svg { width: 16px; height: 16px; vertical-align: -3px; color: #2f7bf5; }
+.ios-card .btn { width: 100%; margin-top: 4px; }
+#acctMenu button[hidden] { display: none; }
+@media (max-width: 640px) { body.signed-in .install-long { display: none; } }
 </style>
 </head>
 <body class="loading">
@@ -573,6 +600,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <svg class="brand-board" viewBox="0 0 20 20" aria-hidden="true"><rect width="10" height="10" class="sq-d"/><rect x="10" y="10" width="10" height="10" class="sq-d"/><rect x="10" width="10" height="10" class="sq-l"/><rect y="10" width="10" height="10" class="sq-l"/></svg>
       <span>Chess Coach</span>
     </a>
+    <div class="install-wrap hidden" id="installWrap"><button type="button" class="install-btn" id="installBtn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7M5 6.8 8 9.8l3-3M3 11.5v2h10v-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Install<span class="install-long">&nbsp;app</span></button><button type="button" class="install-x" id="installX" aria-label="Hide install button">×</button></div>
     <div class="acct-wrap hidden" id="acctWrap">
       <button type="button" class="acct-btn" id="acctBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar" id="acctInitial"></span><span class="acct-name" id="acctName"></span><svg viewBox="0 0 12 12" class="chev" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu hidden" id="acctMenu" role="menu"></div>
@@ -746,6 +774,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211235853"></script>
+<script type="module" src="js/app.js?v=20261212000914"></script>
 </body>
 </html>
