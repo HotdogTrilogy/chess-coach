@@ -1,5 +1,5 @@
 // "Send feedback": a small form that saves a note to the feedback table in Supabase.
-import { sendFeedback, adminFeedback } from './cloud.js?v=20261212003527';
+import { sendFeedback, adminFeedback, feedbackDone } from './cloud.js?v=20261212004223';
 
 let el = null, lastFocus = null;
 const $ = (id) => document.getElementById(id);
@@ -53,8 +53,9 @@ export function closeFeedback() {
 
 // Feedback inbox (admin only)
 const escH = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export async function openInbox() {
-  lastFocus = document.activeElement;
+let ibRows = [], ibView = 'open', ibChange = null;
+export async function openInbox({ onChange } = {}) {
+  lastFocus = document.activeElement; ibChange = onChange || null; ibView = 'open';
   if (!el) {
     el = document.createElement('div');
     el.className = 'bs-backdrop fb-backdrop';
@@ -64,18 +65,50 @@ export async function openInbox() {
   }
   el.innerHTML = `<div class="bs-panel fb-panel inbox" role="dialog" aria-modal="true" aria-labelledby="ibTitle">
       <div class="bs-head"><h2 id="ibTitle">Feedback inbox</h2><button type="button" class="btn ghost" id="ibClose" style="padding:7px 14px">Close</button></div>
+      <div class="seg ib-seg hidden" id="ibSeg"><button type="button" data-v="open" class="on">To do</button><button type="button" data-v="done">Done</button></div>
+      <p class="err hidden" id="ibErr"></p>
       <div id="ibList"><p class="small muted">Loading…</p></div>
     </div>`;
   el.classList.remove('hidden');
   $('ibClose').addEventListener('click', closeFeedback); $('ibClose').focus();
+  $('ibSeg').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { ibView = b.dataset.v; renderInbox(); }));
   try {
-    const rows = await adminFeedback();
-    $('ibList').innerHTML = rows.length ? `<p class="small muted" style="margin-top:0">${rows.length} note${rows.length === 1 ? '' : 's'}, newest first.</p>` + rows.map((r) => `<div class="ib-item">
-        <div class="ib-meta"><b>${escH(r.who || 'Guest (no email)')}</b><span>${escH(new Date(r.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${r.page ? ' · ' + escH(r.page) : ''}</span></div>
-        <p>${escH(r.message)}</p></div>`).join('')
-      : '<p>No feedback yet.</p>';
+    ibRows = await adminFeedback();
+    $('ibSeg').classList.toggle('hidden', !ibRows.length);
+    renderInbox();
   } catch (e) {
     console.warn(e);
     $('ibList').innerHTML = `<p class="err">Couldn't load feedback. ${e && /function|schema cache|PGRST202/i.test(e.message || e.code || '') ? 'The inbox isn\'t set up in the database yet.' : 'Try again in a minute.'}</p>`;
+  }
+}
+const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function renderInbox() {
+  const open = ibRows.filter((r) => !r.done), done = ibRows.filter((r) => r.done);
+  const seg = $('ibSeg');
+  seg.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === ibView); b.textContent = (b.dataset.v === 'open' ? 'To do' : 'Done') + ` (${b.dataset.v === 'open' ? open.length : done.length})`; });
+  const rows = ibView === 'open' ? open : done;
+  if (!ibRows.length) { $('ibList').innerHTML = '<p>No feedback yet.</p>'; return; }
+  if (!rows.length) { $('ibList').innerHTML = `<p class="muted">${ibView === 'open' ? 'All caught up. Nothing left to check off.' : 'Nothing checked off yet.'}</p>`; return; }
+  $('ibList').innerHTML = rows.map((r) => `<div class="ib-item ${r.done ? 'done' : ''}" data-id="${r.id}">
+      <button type="button" class="ib-check" aria-pressed="${r.done ? 'true' : 'false'}" title="${r.done ? 'Move back to To do' : 'Check off'}" aria-label="${r.done ? 'Move back to To do' : 'Check off'}">${CHECK}</button>
+      <div class="ib-body"><div class="ib-meta"><b>${escH(r.who || 'Guest (no email)')}</b><span>${escH(new Date(r.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${r.page ? ' · ' + escH(r.page) : ''}</span></div>
+      <p>${escH(r.message)}</p></div></div>`).join('');
+  $('ibList').querySelectorAll('.ib-check').forEach((b) => b.addEventListener('click', () => toggleDone(+b.closest('.ib-item').dataset.id)));
+}
+async function toggleDone(id) {
+  const r = ibRows.find((x) => x.id === id); if (!r) return;
+  const item = $('ibList').querySelector(`.ib-item[data-id="${id}"]`);
+  const was = !!r.done; r.done = !was;
+  $('ibErr').classList.add('hidden');
+  if (item) { item.classList.add('leaving', r.done ? 'done' : 'undone'); setTimeout(renderInbox, 260); } else renderInbox();
+  try {
+    await feedbackDone(id, r.done);
+    if (ibChange) ibChange(ibRows.filter((x) => !x.done).length);
+  } catch (e) {
+    console.warn(e);
+    r.done = was; renderInbox();
+    const err = $('ibErr');
+    err.textContent = /function|schema cache|PGRST202/i.test((e && (e.message || e.code)) || '') ? 'Checking notes off needs one more database step (feedback-done.sql).' : "Couldn't save that. Try again in a minute.";
+    err.classList.remove('hidden');
   }
 }

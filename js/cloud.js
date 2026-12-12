@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261212003527';
-import { makeSync } from './synccore.js?v=20261212003527';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261212004223';
+import { makeSync } from './synccore.js?v=20261212004223';
 
 let db = null;
 export async function client() {
@@ -299,6 +299,19 @@ export async function sendFeedback({ message, page, contact }) {
   if (error) throw error;
 }
 // Feedback inbox (admin accounts only; the database checks the admin flag)
+export async function feedbackDone(id, done) {
+  const c = await client(); if (!c) throw new Error('no_accounts');
+  const { error } = await c.rpc('admin_feedback_done', { fid: id, is_done: !!done });
+  if (error) throw error;
+}
+// Open (not checked off) notes, for the inbox badge. Falls back to counting the inbox if the newer SQL isn't run yet.
+export async function feedbackOpenCount() {
+  const c = await client(); if (!c) return 0;
+  const { data, error } = await c.rpc('admin_feedback_open');
+  if (!error) return data || 0;
+  const r = await c.rpc('admin_feedback');
+  return r.error ? 0 : (r.data || []).filter((x) => !x.done).length;
+}
 export async function adminFeedback() {
   const c = await client(); if (!c) throw new Error('no_accounts');
   try { await c.auth.refreshSession(); } catch (e) { /* use the current session */ } // pick up an admin flag set since sign-in

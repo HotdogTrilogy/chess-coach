@@ -1,10 +1,10 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261212003527';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212003527';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261212003527';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212003527';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212003527';
-import { canInstall, installApp } from './install.js?v=20261212003527';
+import * as cloud from './cloud.js?v=20261212004223';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212004223';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261212004223';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212004223';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212004223';
+import { canInstall, installApp } from './install.js?v=20261212004223';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -223,13 +223,14 @@ function renderCard(note = null) {
     <button type="button" role="menuitem" id="mLinks">${ICON_LINK}Linked accounts</button>
     <button type="button" role="menuitem" id="mInstall" hidden>${ICON_INSTALL}Install app</button>
     <button type="button" role="menuitem" id="mFeedback">${ICON_FEEDBACK}Send feedback</button>
-    ${user.app_metadata && user.app_metadata.admin ? `<button type="button" role="menuitem" id="mInbox">${ICON_INBOX}Feedback inbox</button>` : ''}
+    ${user.app_metadata && user.app_metadata.admin ? `<button type="button" role="menuitem" id="mInbox">${ICON_INBOX}Feedback inbox<span class="menu-count hidden" id="mInboxCount"></span></button>` : ''}
     <button type="button" role="menuitem" id="mOut">${ICON_OUT}Sign out</button>`;
   $('mLinks').onclick = () => { closeMenu(); renderLinkForm(false); };
   $('mBoard').onclick = () => { closeMenu(); H.openBoardSettings(); };
   $('mFeedback').onclick = () => { closeMenu(); H.openFeedback(); };
   $('mInstall').onclick = () => { closeMenu(); installApp(); };
-  if ($('mInbox')) $('mInbox').onclick = () => { closeMenu(); H.openInbox(); };
+  if ($('mInbox')) $('mInbox').onclick = () => { closeMenu(); H.openInbox({ onChange: setInboxBadge }); };
+  startInboxBadge();
   $('mOut').onclick = () => { closeMenu(); signOutFlow(); };
   // status line
   const st = $('acctStatus');
@@ -246,8 +247,33 @@ function openMenu() { const mi = $('mInstall'); if (mi) mi.hidden = !canInstall(
 function closeMenu() { H.show('acctMenu', false); $('acctBtn').setAttribute('aria-expanded', 'false'); }
 document.addEventListener('click', (e) => { const w = $('acctWrap'); if (w && !w.contains(e.target)) closeMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+// Admin accounts: a badge with the number of feedback notes still to check off
+let inboxTimer = null, inboxN = 0;
+function setInboxBadge(n) {
+  inboxN = n || 0;
+  let b = $('acctBadge');
+  if (!b) { b = document.createElement('span'); b.id = 'acctBadge'; b.className = 'acct-badge hidden'; $('acctInitial').appendChild(b); }
+  b.textContent = inboxN > 99 ? '99+' : String(inboxN);
+  b.classList.toggle('hidden', !inboxN);
+  $('acctBtn').setAttribute('aria-label', inboxN ? `Account menu, ${inboxN} feedback note${inboxN === 1 ? '' : 's'} to check` : 'Account menu');
+  const m = $('mInboxCount'); if (m) { m.textContent = String(inboxN); m.classList.toggle('hidden', !inboxN); }
+  try { if (navigator.setAppBadge) (inboxN ? navigator.setAppBadge(inboxN) : navigator.clearAppBadge()).catch(() => {}); } catch (e) { /* not supported */ }
+}
+async function refreshInboxBadge() {
+  if (!user || !(user.app_metadata && user.app_metadata.admin) || document.hidden) return;
+  try { setInboxBadge(await cloud.feedbackOpenCount()); } catch (e) { /* try again later */ }
+}
+function startInboxBadge() {
+  if (!(user && user.app_metadata && user.app_metadata.admin)) return;
+  refreshInboxBadge();
+  if (inboxTimer) return;
+  inboxTimer = setInterval(refreshInboxBadge, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshInboxBadge(); });
+}
+function stopInboxBadge() { clearInterval(inboxTimer); inboxTimer = null; setInboxBadge(0); }
 function hideTopbarAccount() { H.show('acctWrap', false); H.show('acctStatus', false); closeMenu(); clearInterval(agoTimer); }
 async function signOutFlow() {
+  stopInboxBadge();
   if (lib) lib.stop(); lib = null; pill(''); setRemote(null); setRemoteSave(null); usePzGuest(); useDailyGuest(); H.signedOut();
   await cloud.signOut(); user = profile = null; mode = 'signin';
   hideTopbarAccount(); renderSignedOut();
