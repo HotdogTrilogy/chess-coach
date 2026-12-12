@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211184901';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211184901';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211184901';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211184901';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211184901';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211184901';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211184901';
-import { openBoardSettings } from './settings.js?v=20261211184901';
-import * as prog from './pzprogress.js?v=20261211184901';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211185253';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211185253';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211185253';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211185253';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211185253';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211185253';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211185253';
+import { openBoardSettings } from './settings.js?v=20261211185253';
+import * as prog from './pzprogress.js?v=20261211185253';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -834,6 +834,7 @@ function mateFx(live) {
   const loser = c.turn(), ksq = kingSquare(c, loser);
   if (!ksq) return;
   state.cg.set({ highlight: { custom: new Map([[ksq, 'mated']]) } });
+  markSquare(ksq, 'mate');
   if (!live) return;
   const youWon = pzBoth && pz.mode === 'review' ? null : loser !== p.color;
   mateTimer = setTimeout(() => playSound(youWon === false ? 'mated' : 'mate'), 260);
@@ -963,7 +964,7 @@ function wrong(p, mv, token) {
   setTimeout(() => { if (token === pzToken && pz.mode === 'solve') { pz.line = pz.line.slice(0, pz.base + 1); showAt(pz.base); } }, 700);
   updateScore();
 }
-const AUTO_NEXT_MS = 1800;
+const AUTO_NEXT_MS = 3000;
 function solved(p, msg, line) {
   pzRecord(p, pz.hinted ? 'missed' : 'clean'); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
   playSound('correct');
@@ -1002,14 +1003,16 @@ function enterAnalysis({ reply = true } = {}) {
 }
 // Small badge in the corner of a square (green check for a correct move)
 function markSquare(sq, kind) {
-  document.querySelectorAll('.sq-badge').forEach((e) => e.remove());
+  document.querySelectorAll('.sq-badge.' + kind).forEach((e) => e.remove());
   const white = state.cg.state.orientation === 'white';
   const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
   const col = white ? f : 7 - f, row = white ? 7 - r : r;
   const el = document.createElement('div');
   el.className = 'sq-badge ' + kind;
   el.style.left = (col * 12.5) + '%'; el.style.top = (row * 12.5) + '%';
-  el.innerHTML = '<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  el.innerHTML = kind === 'mate'
+    ? '<span aria-label="Checkmate">#</span>'
+    : '<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   $('board').closest('.board-wrap').appendChild(el);
 }
 function setOpponent(both) {
