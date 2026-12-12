@@ -1,29 +1,29 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212102804';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212102804';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212102804';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212102804';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212102804';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212102804';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212102804';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212102804';
-import { openBoardSettings } from './settings.js?v=20261212102804';
-import { openFeedback, openInbox } from './feedback.js?v=20261212102804';
-import { openEndgames } from './endgames.js?v=20261212102804';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212102804';
-import { maybeStartTour } from './tour.js?v=20261212102804';
-import { haptic } from './haptics.js?v=20261212102804';
-import * as REP from './rep.js?v=20261212102804';
-import * as M from './motifs.js?v=20261212102804';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212104015';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212104015';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212104015';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212104015';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212104015';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212104015';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212104015';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212104015';
+import { openBoardSettings } from './settings.js?v=20261212104015';
+import { openFeedback, openInbox } from './feedback.js?v=20261212104015';
+import { openEndgames } from './endgames.js?v=20261212104015';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212104015';
+import { maybeStartTour } from './tour.js?v=20261212104015';
+import { haptic } from './haptics.js?v=20261212104015';
+import * as REP from './rep.js?v=20261212104015';
+import * as M from './motifs.js?v=20261212104015';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212102804';
-import * as prog from './pzprogress.js?v=20261212102804';
-import * as daily from './daily.js?v=20261212102804';
-import { initInstall, wireInstallButton } from './install.js?v=20261212102804';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212102804';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212102804';
+import { Annotator } from './annotate.js?v=20261212104015';
+import * as prog from './pzprogress.js?v=20261212104015';
+import * as daily from './daily.js?v=20261212104015';
+import { initInstall, wireInstallButton } from './install.js?v=20261212104015';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212104015';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212104015';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1344,7 +1344,9 @@ async function explainHtml(p) {
   const bestScore = (ver && ver.list && ver.list.find((x) => x.move === bestUci)) || (list && (list.find((x) => x.move === bestUci) || list[0]));
   const pct = (e) => (e ? Math.round(povOf(p, e)) : null);
   const bestLine = runLine(p.fen, bestScore && bestScore.move === bestUci && bestScore.pv ? bestScore.pv : (p.pv && p.pv[0] === bestUci ? p.pv : [bestUci]));
-  const gameLine = runLine(p.fen, [p.playedUci, ...(p.replyPv || [])]);
+  // what the opponent does after your game move: the saved reply, or else the engine's answer
+  const gpv = p.replyPv && p.replyPv.length ? p.replyPv : (played && played.pv ? (played.pv[0] === p.playedUci ? played.pv.slice(1) : played.pv) : []);
+  const gameLine = runLine(p.fen, [p.playedUci, ...gpv]);
   const out = [];
   const line = (l) => esc(lineText(p.fen, l.sans));
   const first = bestLine.sans[0];
@@ -1366,7 +1368,24 @@ async function explainHtml(p) {
     else if (threatsBefore.length && threatsBefore.some((t) => t.sq === first.from) && cap.net >= 0) why = `Your ${M.pieceAt(threatsBefore.find((t) => t.sq === first.from))} was under attack, and ${B} gets it to safety${first.san.includes('+') ? ' with check' : ''}${cap.won.length ? `, and then ${gainText}` : ''}: ${line(bestLine)}.`;
     else if (cap.net >= 1) why = `${B}${first.san.includes('+') ? ' (with check)' : ''} wins material: after ${line(bestLine)}, ${gainText}.`;
     else if (cap.net <= -1) why = `${B} gives up ${M.listPieces(cap.lost)} on purpose for a winning attack: ${line(bestLine)}.`;
-    else why = `${B} keeps the pressure on: ${line(bestLine)}.`;
+    else {
+      const home = first.color === 'w' ? '1' : '8';
+      const hits = M.attacks(after.fen(), first.to, me).slice(0, 2);
+      const what = first.san.startsWith('O-O') ? 'gets your king to safety'
+        : first.san.includes('+') ? 'gives check and keeps the initiative'
+          : 'nb'.includes(first.piece) && first.from[1] === home ? `develops your ${M.NAME[first.piece]}`
+            : first.piece === 'p' && 'cdef'.includes(first.to[0]) ? 'claims space in the center'
+              : hits.length ? `puts pressure on the ${hits.map((t) => M.pieceAt(t)).join(' and ')}`
+                : 'is the solid choice';
+      why = `${B} ${what}, and the position stays healthy: ${line(bestLine)}.`;
+    }
+    const g0m = gameLine.sans[0];
+    if (g0m && g0m.from === first.from && g0m.san !== first.san && bestLine.mate !== opp) {
+      // both moves use the same piece: say what the better square does that the other one doesn't
+      const hits = M.attacks(after.fen(), first.to, me).slice(0, 2);
+      const extra = first.san.includes('+') ? 'with check' : hits.length ? `and from ${first.to} it attacks ${hits.map((t) => `the ${M.pieceAt(t)}`).join(' and ')}` : '';
+      why = `Both <b>${esc(first.san)}</b> and <b>${esc(g0m.san)}</b> move your ${M.NAME[first.piece]}${threatsBefore.some((t) => t.sq === first.from) ? ' out of danger' : ''}, but <b>${esc(first.san)}</b> puts it on the better square${extra ? ', ' + extra : ''}: ${line(bestLine)}.${cap.won.length && cap.net > 0 ? ` In that line ${gainText}.` : ''}`;
+    }
     if (ver && ver.gap >= 12 && bestLine.mate !== opp) why += ' It\'s the only move that keeps your advantage here.';
   }
   if (why) out.push(why);
@@ -1386,7 +1405,9 @@ async function explainHtml(p) {
     else if (reply && reply.captured && M.enPrise(afterG, reply.to, me)) bad = `${who}, ${G} leaves your ${M.NAME[reply.captured]} on ${reply.to} undefended, and ${oppName} takes it: ${line(gameLine)}.`;
     else if (replyFork.length >= 2) bad = `${who}, ${G} allows <b>${esc(reply.san)}</b>, a fork of ${replyFork.map((t) => (t.type === 'k' ? 'your king' : `your ${M.pieceAt(t)}`)).join(' and ')}: ${line(gameLine)}.`;
     else if (cap.net <= -1) bad = `${who}, ${G} lets ${oppName} win ${M.listPieces(cap.lost)}: ${line(gameLine)}.`;
-    else if (reply) bad = `${who}, ${G} lets ${oppName} answer <b>${esc(reply.san)}</b>, and your advantage slips away: ${line(gameLine)}.`;
+    else if (reply && (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return M.enPrise(a, g0.to, me); })()) bad = `${who}, after ${G}, ${oppName} answers <b>${esc(reply.san)}</b> and your ${M.NAME[g0.piece]} on ${g0.to} is under attack again: ${line(gameLine)}.`;
+    else if (reply && reply.san.includes('+')) bad = `${who}, ${G} lets ${oppName} start checking with <b>${esc(reply.san)}</b> and take over: ${line(gameLine)}.`;
+    else if (reply) { const rh = (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return M.attacks(a.fen(), reply.to, opp).slice(0, 2); })(); bad = `${who}, ${G} lets ${oppName} answer <b>${esc(reply.san)}</b>${rh.length ? `, hitting your ${rh.map((t) => M.pieceAt(t)).join(' and ')}` : ''}, and your advantage slips away: ${line(gameLine)}.`; }
     else bad = `${who}, ${G} misses the chance.`;
     out.push(bad);
   }
@@ -1599,9 +1620,13 @@ async function renderExplorer(lines, fen, seq) {
   wireHead(lines); wireBook(lines);
   lines.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => { setExplorerSource(b.dataset.src); lines.querySelector('.exrows')?.remove(); updateEval(); }));
   lines.querySelectorAll('.exmv').forEach((b) => b.addEventListener('click', () => playSanAt(b.dataset.san)));
+  lines.dataset.fen = fen; lines.classList.remove('stale');
   $('exOff').addEventListener('click', () => { disconnectLichess(); updateEval(); });
 }
+// The analysis panel always describes one position; after the board moves on (arrows, moves), old buttons do nothing
+const panelFresh = () => { const l = $('pzLines'); return !!(l && pz.line && pz.line[pz.view] && l.dataset.fen === pz.line[pz.view].fen); };
 function playSanAt(san) {
+  if (!panelFresh()) return;
   const at = pz.view, c = new Chess(pz.line[at].fen);
   let mv = null; try { mv = c.move(san); } catch (e) { /* not legal */ }
   if (!mv) return;
@@ -1635,27 +1660,30 @@ function setEvalBar(whitePct, label) {
 function scheduleEval() {
   clearTimeout(evalTimer);
   const lines = $('pzLines');
+  { const n = pz.line && pz.line[pz.view]; if (n && lines.dataset.fen && lines.dataset.fen !== n.fen) lines.classList.add('stale'); }
   if (pz.mode !== 'review') { setEvalBar(null); lines.classList.add('hidden'); lines.innerHTML = ''; return; }
   evalTimer = setTimeout(updateEval, 120);
 }
 async function updateEval() {
   const seq = ++evalSeq, node = pz.line && pz.line[pz.view]; if (!node) return;
   const fen = node.fen, c = new Chess(fen), lines = $('pzLines');
+  if (lines.dataset.fen !== fen) { lines.classList.add('stale'); if (!lines.querySelector('.pzline')) lines.innerHTML = ''; }
+  const stamp = () => { lines.dataset.fen = fen; lines.classList.remove('stale'); };
   lines.classList.remove('hidden');
   if (c.isGameOver()) {
     const mated = c.isCheckmate();
     setEvalBar(mated ? (c.turn() === 'w' ? 0 : 100) : 50, mated ? (c.turn() === 'w' ? '0-1' : '1-0') : '½');
-    lines.innerHTML = `<div class="pzlines-head"><span>Engine</span></div><div class="pzline" style="cursor:default">${mated ? 'Checkmate.' : 'Draw.'} The game is over.</div>`;
+    lines.innerHTML = `<div class="pzlines-head"><span>Engine</span></div><div class="pzline" style="cursor:default">${mated ? 'Checkmate.' : 'Draw.'} The game is over.</div>`; stamp();
     addGameRow(lines, seq);
     return;
   }
-  if (!lines.innerHTML) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>thinking…</span></div>' + bookHtml(); wireBook(lines); }
+  if (!lines.innerHTML) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>thinking…</span></div>' + bookHtml(); wireBook(lines); stamp(); }
   let list;
   try { list = await topMoves(fen); } catch (e) { list = null; }
   if (seq !== evalSeq || !pz.line || !pz.line[pz.view] || pz.line[pz.view].fen !== fen || pz.mode !== 'review') return;
   if (!list || !list.length) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>unavailable</span></div>'; return; }
   setEvalBar(winPctWhite(list[0]), fmtEval(list[0]));
-  if (linesView === 'explorer' && explorerFits(fen)) { renderExplorer(lines, fen, seq); explainFade(); return; }
+  if (linesView === 'explorer' && explorerFits(fen)) { renderExplorer(lines, fen, seq).then(() => { if (seq === evalSeq) stamp(); }); explainFade(); return; }
   const moveNo = c.moveNumber(), white = c.turn() === 'w';
   const bkHere = (() => { const bi = pz.line ? bookInfo(pz.line.map((n) => n.fen), pz.view) : null; return bi && bi.inBook ? bi.moves : []; })();
   lines.innerHTML = linesHead(fen, 'Stockfish') + bookHtml() + list.slice(0, 2).map((ln, k) => {
@@ -1667,10 +1695,10 @@ async function updateEval() {
     return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span>${icon}<span class="mv">${txt.trim()}</span></button>`;
   }).join('');
   addGameRow(lines, seq);
-  wireBook(lines); wireHead(lines);
+  wireBook(lines); wireHead(lines); stamp();
   explainFade();
   lines.querySelectorAll('.pzline[data-k]').forEach((b) => b.addEventListener('click', () => {
-    const ln = list[+b.dataset.k]; if (!ln) return;
+    const ln = list[+b.dataset.k]; if (!ln || !panelFresh()) return;
     enterAnalysis({ reply: false });
     pzToken++; // stop any pending engine reply
     const at = pz.view;

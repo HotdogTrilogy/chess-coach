@@ -65,3 +65,13 @@ export function threatened(fen, me) {
   return pieces(c, me).filter((p) => p.type !== 'k' && enPrise(c, p.sq, me)).sort((x, y) => VAL[y.type] - VAL[x.type]);
 }
 export const pieceAt = (p) => `${NAME[p.type]} on ${p.sq}`;
+
+// Enemy pieces (and loose pawns) the piece on sq attacks
+export function attacks(fenAfter, sq, me) {
+  const c = new Chess(fenAfter), out = [];
+  for (const t of pieces(c, other(me))) {
+    if (t.type === 'k' || !attackersOf(c, t.sq, me).includes(sq)) continue;
+    if (t.type !== 'p' || attackersOf(c, t.sq, other(me)).length === 0) out.push(t);
+  }
+  return out.sort((x, y) => VAL[y.type] - VAL[x.type]);
+}
