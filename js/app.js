@@ -1,21 +1,22 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212005237';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212005237';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212005237';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212005237';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212005237';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212005237';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212005237';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212005237';
-import { openBoardSettings } from './settings.js?v=20261212005237';
-import { openFeedback, openInbox } from './feedback.js?v=20261212005237';
-import { Annotator } from './annotate.js?v=20261212005237';
-import * as prog from './pzprogress.js?v=20261212005237';
-import * as daily from './daily.js?v=20261212005237';
-import { initInstall, wireInstallButton } from './install.js?v=20261212005237';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212005237';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212005237';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212010223';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212010223';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212010223';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212010223';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212010223';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212010223';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212010223';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212010223';
+import { openBoardSettings } from './settings.js?v=20261212010223';
+import { openFeedback, openInbox } from './feedback.js?v=20261212010223';
+import { openEndgames } from './endgames.js?v=20261212010223';
+import { Annotator } from './annotate.js?v=20261212010223';
+import * as prog from './pzprogress.js?v=20261212010223';
+import * as daily from './daily.js?v=20261212010223';
+import { initInstall, wireInstallButton } from './install.js?v=20261212010223';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212010223';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212010223';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -873,8 +874,28 @@ function renderRangeResults() {
       ${ops.map((o) => `<tr><td>${esc(o.family)}</td><td>${o.color === 'w' ? 'White' : 'Black'}</td><td class="n">${o.games}</td><td class="n">${Math.round(o.score * 100)}%</td></tr>`).join('')}</table></div>` : ''}`;
 }
 
+const egRef = (e) => ({ fen: e.fen, played: 'endgame' });
+function endgameCard(r) {
+  const list = (r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' }));
+  if (!list.length) return '';
+  list.sort((a, b) => a.solved - b.solved);
+  const left = list.filter((e) => !e.solved).length, wins = list.filter((e) => e.goal === 'win').length;
+  return `<div class="card egcard"><div class="op-head"><div><h2>Endgame practice</h2><p class="muted small">${wins ? `${wins} winning endgame${wins === 1 ? '' : 's'} you didn't convert` : ''}${wins && list.length - wins ? ' and ' : ''}${list.length - wins ? `${list.length - wins} holdable endgame${list.length - wins === 1 ? '' : 's'} you lost` : ''}. Play them out against the engine until you get them right.</p></div>
+    <button type="button" class="btn ${left ? '' : 'secondary'}" id="egAll">${left ? `Practice endgames (${left === list.length ? left : `${left} left of ${list.length}`})` : `All ${list.length} converted ✓`}</button></div></div>`;
+}
+function wireEndgames(r) {
+  const b = $('egAll'); if (!b) return;
+  b.addEventListener('click', () => {
+    const list = (r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' })).sort((a, b) => a.solved - b.solved);
+    openEndgames(list, 0, {
+      engine: (fen, ms) => pzRun((e) => e.analyse(fen, ms)),
+      onResult: (e, res) => prog.record(egRef(e), res === 'converted' ? 'clean' : 'missed'),
+      onClose: () => { if (state.report) renderWeak(state.report); },
+    });
+  });
+}
 function renderWeak(r) {
-  let html = `<div class="card"><h2>Every pattern found</h2><p class="muted small">Ranked by how much win chance each pattern cost you in total. Only mistakes and blunders count here.</p></div>`;
+  let html = endgameCard(r) + `<div class="card"><h2>Every pattern found</h2><p class="muted small">Ranked by how much win chance each pattern cost you in total. Only mistakes and blunders count here.</p></div>`;
   if (!r.weaknesses.length) html += `<div class="card"><p>No mistakes big enough to flag.</p></div>`;
   for (const w of r.weaknesses) {
     const theme = weaknessTheme(w);
@@ -887,6 +908,7 @@ function renderWeak(r) {
     </div>`;
   }
   $('t-weak').innerHTML = html;
+  wireEndgames(r);
   bindPzButtons($('t-weak'));
 }
 

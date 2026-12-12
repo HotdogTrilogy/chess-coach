@@ -618,6 +618,19 @@ export function buildReport(games) {
   rep.totalMistakes = totalMistakes;
   try { rep.tilt = tiltStats(games); } catch (e) { rep.tilt = null; }
   try { rep.clock = clockStats(done); } catch (e) { rep.clock = null; }
+  // Endgames you let slip: winning endgames you didn't win, and holdable ones you lost
+  rep.endgames = [];
+  for (const g of done) {
+    if (!g.userMoves || g.outcome === 'unknown') continue;
+    const fmtEv = (m) => { const ev = m.evBefore || {}; if (ev.mate !== undefined && ev.mate !== null) { const x = g.userColor === 'w' ? ev.mate : -ev.mate; return (x > 0 ? '' : '−') + 'M' + Math.abs(x); } const v = (g.userColor === 'w' ? ev.cp : -ev.cp) / 100; return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v || 0).toFixed(1); };
+    let m = null, goal = null;
+    if (g.outcome !== 'win') { m = g.userMoves.find((x) => x.phase === 'endgame' && x.wpBefore >= 80 && x.wpBefore < 99.5); goal = 'win'; }
+    if (!m && g.outcome === 'loss') { m = g.userMoves.find((x) => x.phase === 'endgame' && x.wpBefore >= 35 && x.wpBefore < 80 && x.loss >= 20); goal = 'draw'; }
+    if (!m) continue;
+    const fen = g.plies[m.i].before;
+    rep.endgames.push({ fen, color: m.color, goal, evalText: fmtEv(m), wp: m.wpBefore, opponent: g.opponent, moveNo: Math.floor(m.i / 2) + 1, date: g.date, link: g.link, outcome: g.outcome, key: fen.split(' ').slice(0, 4).join(' ') + '|endgame' });
+  }
+  rep.endgames.sort((a, b) => (a.goal === b.goal ? 0 : a.goal === 'win' ? -1 : 1) || b.wp - a.wp);
 
   // Weaknesses: rank by total win% lost
   const list = Object.values(tagStats).map((s) => ({ ...s, games: s.games.size, avgLoss: s.loss / s.count, info: TAGS[s.tag] }));
