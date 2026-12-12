@@ -1,4 +1,4 @@
-import { renderSound } from './synth.js?v=20261211180006';
+import { renderSound } from './synth.js?v=20261211180650';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
@@ -24,11 +24,17 @@ export const PIECE_SETS = [
   { id: 'firi', name: 'Firi' }, { id: 'pixel', name: 'Pixel' }, { id: 'letters', name: 'Letters' },
 ];
 export const ANIMATION = { off: 0, fast: 120, normal: 200, slow: 320 };
-export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'wood', volume: 0.7, v: 2 };
+export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, v: 3 };
 
 const KEY = 'wsc-board';
 // Settings saved before the new sounds had sound off by default: switch those to the new Wood sound once
-const migrate = (p) => (p && !p.v ? { ...p, sound: p.sound === 'off' ? 'wood' : p.sound, v: 2 } : p);
+// (v3: the new Tap sound replaces the automatic Wood default)
+const migrate = (p) => {
+  if (!p) return p;
+  if (!p.v) p = { ...p, sound: p.sound === 'off' ? 'tap' : p.sound, v: 3 };
+  else if (p.v === 2) p = { ...p, sound: p.sound === 'wood' ? 'tap' : p.sound, v: 3 };
+  return p;
+};
 let prefs = { ...DEFAULTS };
 let remoteSave = null, saveTimer = null;
 const listeners = new Set();

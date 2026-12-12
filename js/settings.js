@@ -1,7 +1,7 @@
 // "Board and pieces" settings panel with a live preview board.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { THEMES, PIECE_SETS, ANIMATION, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261211180006';
+import { THEMES, PIECE_SETS, ANIMATION, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261211180650';
 
 const PREVIEW_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 2 5';
 let el = null, cg = null, chess = null, unsub = null, lastFocus = null;
@@ -48,7 +48,7 @@ function sectionHtml() {
     <div class="toggle"><span>Piece animation</span><div class="seg small" role="group" aria-label="Piece animation">${Object.keys(ANIMATION).map((a) => `<button type="button" data-anim="${a}" class="${p.anim === a ? 'on' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div></div>
   </div>
   <div class="bs-section"><h3>Sounds</h3>
-    <div class="toggle"><span>Sound style</span><div class="seg small" role="group" aria-label="Sound style">${['off', 'wood', 'click', 'chime'].map((s) => `<button type="button" data-sound="${s}" class="${p.sound === s ? 'on' : ''}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>
+    <div class="toggle"><span>Sound style</span><div class="seg small" role="group" aria-label="Sound style">${['off', 'tap', 'wood', 'click', 'chime'].map((s) => `<button type="button" data-sound="${s}" class="${p.sound === s ? 'on' : ''}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div></div>
     <div class="toggle ${p.sound === 'off' ? 'hidden' : ''}" id="bsVolRow"><span>Volume</span><span style="display:flex;align-items:center;gap:8px"><input type="range" min="0" max="100" step="5" value="${Math.round(p.volume * 100)}" id="bsVol" aria-label="Volume" style="width:130px"><button type="button" class="btn ghost" id="bsTest" style="padding:5px 10px;font-size:13px">Test</button></span></div>
   </div>`;
 }

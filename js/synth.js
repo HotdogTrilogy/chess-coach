@@ -30,6 +30,15 @@ const WOOD = {
   partials: [[205, 0.55, 0.030], [470, 0.42, 0.020], [1080, 0.32, 0.011], [2150, 0.20, 0.006], [3600, 0.10, 0.004]],
   noise: { amp: 0.55, decay: 0.0028, tone: 0.55 },
 };
+// Soft, muted tap (moves) and a brighter knock (captures)
+const TAP = {
+  partials: [[290, 0.38, 0.016], [720, 0.5, 0.011], [1320, 0.28, 0.0065], [2450, 0.12, 0.0035]],
+  noise: { amp: 0.32, decay: 0.0018, tone: 0.3 },
+};
+const KNOCK = {
+  partials: [[340, 0.3, 0.014], [860, 0.5, 0.010], [1720, 0.36, 0.006], [3300, 0.18, 0.003]],
+  noise: { amp: 0.6, decay: 0.0022, tone: 0.65 },
+};
 const CLICK = {
   partials: [[1450, 0.30, 0.010], [3100, 0.28, 0.006], [5200, 0.16, 0.004]],
   noise: { amp: 0.7, decay: 0.0018, tone: 0.9 },
@@ -39,6 +48,13 @@ const MARIMBA = (f) => ({ partials: [[f, 0.5, 0.32], [f * 3.93, 0.14, 0.07], [f 
 const BLOCK = (f) => ({ partials: [[f, 0.4, 0.05], [f * 2.3, 0.22, 0.03], [f * 4.1, 0.1, 0.015]], noise: { amp: 0.25, decay: 0.002, tone: 0.7 } });
 
 const RECIPES = {
+  tap: {
+    move: [[0, TAP, 1, 1]],
+    capture: [[0, KNOCK, 1, 1], [0.011, KNOCK, 0.55, 1.18]],
+    check: [[0, TAP, 1, 1.12], [0.05, TAP, 0.45, 1.5]],
+    correct: [[0, MARIMBA(784), 0.8, 1], [0.11, MARIMBA(1175), 0.8, 1]],
+    wrong: [[0, MARIMBA(330), 0.8, 1], [0.13, MARIMBA(262), 0.8, 1]],
+  },
   wood: {
     move: [[0, WOOD, 1, 1]],
     capture: [[0, WOOD, 1.05, 0.88], [0.045, WOOD, 0.6, 1.25]],
@@ -73,7 +89,7 @@ export function renderSound(style, kind, sr = 44100) {
   let peak = 0, last = 0;
   for (let i = 0; i < len; i++) { const a = Math.abs(buf[i]); if (a > peak) peak = a; if (a > 0.0005) last = i; }
   const out = buf.subarray(0, Math.min(len, last + Math.floor(sr * 0.02)));
-  const level = { move: 0.55, capture: 0.65, check: 0.6, correct: 0.45, wrong: 0.45 }[kind] || 0.5;
+  const level = { move: style === 'tap' ? 0.5 : 0.55, capture: 0.65, check: 0.6, correct: 0.45, wrong: 0.45 }[kind] || 0.5;
   if (peak > 0) for (let i = 0; i < out.length; i++) out[i] *= level / peak;
   for (let i = 0; i < 64 && i < out.length; i++) out[out.length - 1 - i] *= i / 64; // no click at the end
   return out;

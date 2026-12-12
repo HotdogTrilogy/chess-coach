@@ -1,13 +1,13 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211180006';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211180006';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211180006';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211180006';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211180006';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211180006';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211180006';
-import { openBoardSettings } from './settings.js?v=20261211180006';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211180650';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211180650';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211180650';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211180650';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211180650';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211180650';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211180650';
+import { openBoardSettings } from './settings.js?v=20261211180650';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
