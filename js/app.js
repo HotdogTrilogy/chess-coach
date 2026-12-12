@@ -1,28 +1,28 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212094506';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212094506';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212094506';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212094506';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212094506';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212094506';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212094506';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212094506';
-import { openBoardSettings } from './settings.js?v=20261212094506';
-import { openFeedback, openInbox } from './feedback.js?v=20261212094506';
-import { openEndgames } from './endgames.js?v=20261212094506';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212094506';
-import { maybeStartTour } from './tour.js?v=20261212094506';
-import { haptic } from './haptics.js?v=20261212094506';
-import * as M from './motifs.js?v=20261212094506';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212095323';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212095323';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212095323';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212095323';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212095323';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212095323';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212095323';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212095323';
+import { openBoardSettings } from './settings.js?v=20261212095323';
+import { openFeedback, openInbox } from './feedback.js?v=20261212095323';
+import { openEndgames } from './endgames.js?v=20261212095323';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212095323';
+import { maybeStartTour } from './tour.js?v=20261212095323';
+import { haptic } from './haptics.js?v=20261212095323';
+import * as M from './motifs.js?v=20261212095323';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212094506';
-import * as prog from './pzprogress.js?v=20261212094506';
-import * as daily from './daily.js?v=20261212094506';
-import { initInstall, wireInstallButton } from './install.js?v=20261212094506';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212094506';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212094506';
+import { Annotator } from './annotate.js?v=20261212095323';
+import * as prog from './pzprogress.js?v=20261212095323';
+import * as daily from './daily.js?v=20261212095323';
+import { initInstall, wireInstallButton } from './install.js?v=20261212095323';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212095323';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212095323';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1443,6 +1443,7 @@ function onBoardPress(e) {
   const sel = state.cg.state.selected, here = state.cg.state.pieces.get(sq), selPiece = sel && state.cg.state.pieces.get(sel);
   // click-to-move: a piece is picked up and you click a square it can't go to (not another of its own pieces)
   if (sel && sel !== sq && !legalFrom(sel).includes(sq) && !(here && selPiece && here.color === selPiece.color)) flashSquare(sq);
+  else if (sel && sel !== sq && legalFrom(sel).includes(sq)) haptic('tap'); // click-to-move onto a legal square
   pressInfo = here ? { orig: sq, fen: pz.line && pz.line[pz.view] ? pz.line[pz.view].fen : '' } : null;
 }
 function onBoardRelease(e) {
@@ -1451,6 +1452,7 @@ function onBoardRelease(e) {
   const sq = boardSquareAt(e);
   // dragged a piece onto a square it can't legally reach
   if (sq && sq !== p.orig && !legalFrom(p.orig).includes(sq)) flashSquare(sq);
+  else if (sq && sq !== p.orig && legalFrom(p.orig).includes(sq)) haptic('tap'); // dropped on a legal square
 }
 
 /* ---------- right-click marks (whole squares, colors from the board settings) ---------- */
@@ -1747,7 +1749,7 @@ async function onUserMove(orig, dest) {
   if (!mv) { showAt(from); return; }
   const uci = mv.from + mv.to + (mv.promotion || '');
   appendUcis(from, [uci]);
-  soundForMove(mv, true);
+  soundForMove(mv);
   showAt(from + 1, { live: true });
   if (pz.mode === 'review') {
     if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
