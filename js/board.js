@@ -1,4 +1,5 @@
-import { renderSound } from './synth.js?v=20261212093730';
+import { renderSound } from './synth.js?v=20261212094506';
+import { haptic, setHaptics } from './haptics.js?v=20261212094506';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
@@ -24,7 +25,7 @@ export const PIECE_SETS = [
   { id: 'firi', name: 'Firi' }, { id: 'pixel', name: 'Pixel' }, { id: 'letters', name: 'Letters' },
 ];
 export const ANIMATION = { off: 0, fast: 120, normal: 200, slow: 320 };
-export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, muted: false, annot: { normal: '#3f9b4a', shift: '#d24b3e', alt: '#3b78d1', ctrl: '#e5a42b' }, v: 3 };
+export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, muted: false, haptics: true, annot: { normal: '#3f9b4a', shift: '#d24b3e', alt: '#3b78d1', ctrl: '#e5a42b' }, v: 3 };
 
 const KEY = 'wsc-board';
 // Settings saved before the new sounds had sound off by default: switch those to the new Wood sound once
@@ -86,6 +87,7 @@ export function cgOptions(p = prefs) {
 }
 
 function apply() {
+  setHaptics(prefs.haptics !== false);
   const { light, dark } = colors();
   const root = document.documentElement;
   root.style.setProperty('--board-light', light);
@@ -120,6 +122,7 @@ function bufferFor(a, style, kind) {
 }
 // kind: move | capture | check | correct | wrong
 export function playSound(kind, styleOverride) {
+  if (!styleOverride) { if (kind === 'correct') haptic('success'); else if (kind === 'wrong') haptic('error'); }
   const style = styleOverride || prefs.sound;
   if (!style || style === 'off' || (prefs.muted && !styleOverride)) return;
   const a = audio(); if (!a) return;
@@ -131,4 +134,4 @@ export function playSound(kind, styleOverride) {
   } catch (e) { /* ignore */ }
 }
 // Sound for a chess.js move object
-export function soundForMove(mv) { if (!mv) return; playSound(mv.san.includes('+') || mv.san.includes('#') ? 'check' : mv.captured ? 'capture' : 'move'); }
+export function soundForMove(mv, mine = false) { if (!mv) return; if (mine) haptic('tap'); playSound(mv.san.includes('+') || mv.san.includes('#') ? 'check' : mv.captured ? 'capture' : 'move'); }

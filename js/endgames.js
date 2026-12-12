@@ -2,8 +2,8 @@
 // You play it out against the engine; stay on track until it's won (or held) to count it as converted.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261212093730';
-import { winPctWhite } from './analyze.js?v=20261212093730';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261212094506';
+import { winPctWhite } from './analyze.js?v=20261212094506';
 
 const WIN_KEEP = 70, WIN_DONE = 97, DRAW_KEEP = 30, DRAW_MOVES = 15;
 let lastBest = null, el = null, cg = null, list = [], idx = 0, hooks = {}, chess = null, busy = false, token = 0, lastFocus = null, myMoves = 0, over = false, history = [];
@@ -67,7 +67,7 @@ async function onMove(orig, dest) {
   try { mv = chess.move({ from: orig, to: dest, promotion: 'q' }); } catch (e) { /* illegal */ }
   if (!mv) { sync(); return; }
   history.push(before);
-  myMoves++; soundForMove(mv); busy = true; sync([mv.from, mv.to]);
+  myMoves++; soundForMove(mv, true); busy = true; sync([mv.from, mv.to]);
   const d = item(), t = token;
   if (chess.isCheckmate()) return finish(true, `✓ <b>${esc(mv.san)}</b> is checkmate. Converted!`);
   if (chess.isGameOver()) return d.goal === 'win' ? finish(false, `${esc(mv.san)} ends it in a draw. The win slipped away. Try again.`) : finish(true, `✓ Draw. You held it!`);

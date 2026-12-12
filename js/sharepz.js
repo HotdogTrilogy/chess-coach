@@ -2,7 +2,7 @@
 // so a friend can open it without an account. No names or game links are included.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261212093730';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261212094506';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43,7 +43,7 @@ function onMove(orig, dest) {
   if (!mv) { sync(); return; }
   const u = mv.from + mv.to + (mv.promotion || '');
   if (u === d.b || (d.b.length === 4 && u.slice(0, 4) === d.b) || chess.isCheckmate()) {
-    done = true; soundForMove(mv); playSound('correct'); sync([mv.from, mv.to]);
+    done = true; soundForMove(mv, true); playSound('correct'); sync([mv.from, mv.to]);
     say(`✓ <b>${esc(mv.san)}</b>${chess.isCheckmate() ? ' is checkmate!' : '. That\'s it!'}${tries ? '' : ' First try.'}`, 'ok');
     $('shLine').classList.toggle('hidden', !(d.l && d.l.length > 1));
     $('shHint').classList.add('hidden'); $('shShow').classList.add('hidden');

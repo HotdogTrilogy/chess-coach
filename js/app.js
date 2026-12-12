@@ -1,27 +1,28 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212093730';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212093730';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212093730';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212093730';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212093730';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212093730';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212093730';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212093730';
-import { openBoardSettings } from './settings.js?v=20261212093730';
-import { openFeedback, openInbox } from './feedback.js?v=20261212093730';
-import { openEndgames } from './endgames.js?v=20261212093730';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212093730';
-import { maybeStartTour } from './tour.js?v=20261212093730';
-import * as M from './motifs.js?v=20261212093730';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212094506';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212094506';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212094506';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212094506';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212094506';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212094506';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212094506';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212094506';
+import { openBoardSettings } from './settings.js?v=20261212094506';
+import { openFeedback, openInbox } from './feedback.js?v=20261212094506';
+import { openEndgames } from './endgames.js?v=20261212094506';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212094506';
+import { maybeStartTour } from './tour.js?v=20261212094506';
+import { haptic } from './haptics.js?v=20261212094506';
+import * as M from './motifs.js?v=20261212094506';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212093730';
-import * as prog from './pzprogress.js?v=20261212093730';
-import * as daily from './daily.js?v=20261212093730';
-import { initInstall, wireInstallButton } from './install.js?v=20261212093730';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212093730';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212093730';
+import { Annotator } from './annotate.js?v=20261212094506';
+import * as prog from './pzprogress.js?v=20261212094506';
+import * as daily from './daily.js?v=20261212094506';
+import { initInstall, wireInstallButton } from './install.js?v=20261212094506';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212094506';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212094506';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1425,6 +1426,7 @@ function boardSquareAt(e) {
   return 'abcdefgh'[white ? x : 7 - x] + (white ? 8 - y : y + 1);
 }
 function flashSquare(sq) {
+  haptic('light');
   const white = state.cg.state.orientation !== 'black';
   const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
   const el = document.createElement('div');
@@ -1745,7 +1747,7 @@ async function onUserMove(orig, dest) {
   if (!mv) { showAt(from); return; }
   const uci = mv.from + mv.to + (mv.promotion || '');
   appendUcis(from, [uci]);
-  soundForMove(mv);
+  soundForMove(mv, true);
   showAt(from + 1, { live: true });
   if (pz.mode === 'review') {
     if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }

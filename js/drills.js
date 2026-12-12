@@ -2,7 +2,7 @@
 // then find the stronger move at the spot where you usually go wrong.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261212093730';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261212094506';
 
 let el = null, cg = null, list = [], idx = 0, hooks = {}, chess = null, ply = 0, state = 'line', tries = 0, token = 0, lastFocus = null;
 const $ = (id) => document.getElementById(id);
@@ -43,7 +43,7 @@ function onMove(orig, dest) {
   try { mv = chess.move({ from: orig, to: dest, promotion: 'q' }); } catch (e) { /* illegal */ }
   if (!mv) { sync(); return; }
   if (state === 'line') {
-    if (mv.san === d.line[ply]) { ply++; soundForMove(mv); sync([mv.from, mv.to]); advance(); return; }
+    if (mv.san === d.line[ply]) { ply++; soundForMove(mv, true); sync([mv.from, mv.to]); advance(); return; }
     // not your usual move: show what you play in your games, then carry on
     chess.undo(); playSound('wrong');
     const want = d.line[ply], t = token;
@@ -54,7 +54,7 @@ function onMove(orig, dest) {
   }
   if (state === 'key') {
     if (mv.san === d.best || mv.san.replace(/[+#]/, '') === d.best.replace(/[+#]/, '')) {
-      soundForMove(mv); state = 'done'; sync([mv.from, mv.to]); playSound('correct');
+      soundForMove(mv, true); state = 'done'; sync([mv.from, mv.to]); playSound('correct');
       say(`✓ <b>${esc(mv.san)}</b>. That's the fix! In your games you played ${esc(d.played)}.${tries ? ' It will come back so you can get it first try.' : ''}`, 'ok');
       if (!d.reported) { d.reported = true; d.solved = tries === 0; if (hooks.onResult) hooks.onResult(d, tries === 0 ? 'fixed' : 'retry'); }
       renderCount();
