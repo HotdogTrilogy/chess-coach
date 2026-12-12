@@ -47,6 +47,12 @@ export async function getEvals(g, movetime) {
   const evals = fromLocal(v);
   return evals.length === g.plies.length + 1 ? evals : null;
 }
+// Every saved analysis on this device at once (key -> evals), for loading them all in one quick pass
+export async function allSavedEvals() {
+  const out = new Map();
+  for (const [k, v] of await idbAll()) { try { out.set(k, fromLocal(v)); } catch (e) { /* skip bad record */ } }
+  return out;
+}
 export async function putEvals(g, movetime, evals) {
   const key = gameKey(g), e = encodeEvals(evals);
   await idbPut(key, { mt: movetime, e, at: Date.now(), up: false });

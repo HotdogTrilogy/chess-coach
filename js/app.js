@@ -1,24 +1,24 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212010952';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212010952';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212010952';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212010952';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212010952';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212010952';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212010952';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212010952';
-import { openBoardSettings } from './settings.js?v=20261212010952';
-import { openFeedback, openInbox } from './feedback.js?v=20261212010952';
-import { openEndgames } from './endgames.js?v=20261212010952';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212010952';
-import { maybeStartTour } from './tour.js?v=20261212010952';
-import { Annotator } from './annotate.js?v=20261212010952';
-import * as prog from './pzprogress.js?v=20261212010952';
-import * as daily from './daily.js?v=20261212010952';
-import { initInstall, wireInstallButton } from './install.js?v=20261212010952';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212010952';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212010952';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212065953';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212065953';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212065953';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212065953';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212065953';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212065953';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212065953';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212065953';
+import { openBoardSettings } from './settings.js?v=20261212065953';
+import { openFeedback, openInbox } from './feedback.js?v=20261212065953';
+import { openEndgames } from './endgames.js?v=20261212065953';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212065953';
+import { maybeStartTour } from './tour.js?v=20261212065953';
+import { Annotator } from './annotate.js?v=20261212065953';
+import * as prog from './pzprogress.js?v=20261212065953';
+import * as daily from './daily.js?v=20261212065953';
+import { initInstall, wireInstallButton } from './install.js?v=20261212065953';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212065953';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212065953';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -379,6 +379,32 @@ function startBackground(text, names, cls, movetime) {
 async function runBackground(token) {
   const alive = () => token === bg.token;
   bg.running = true;
+  // 1. Games already analyzed (on this device, or synced from your account) load in one quick pass, no engine
+  try {
+    const saved = await allSavedEvals();
+    if (saved.size && alive()) {
+      const rest = [], { movetime, names } = bg.args;
+      let loaded = 0, slice = performance.now();
+      bgPill('<span class="ring" style="--p:0"></span><span>Loading your saved analysis…</span>');
+      for (const pgn of bg.queue) {
+        if (!alive()) return;
+        const g = parseGames(pgn, names).games[0];
+        const pre = g && saved.get(gameKey(g));
+        if (g && bg.analysed.has(gameKey(g))) continue;
+        if (pre && pre.length === g.plies.length + 1) {
+          const done = await analyseGame(g, null, movetime, () => !alive(), pre);
+          if (done) { bg.analysed.set(gameKey(done), done); loaded++; }
+        } else rest.push(pgn);
+        if (performance.now() - slice > 12) { await sleep(0); slice = performance.now(); } // keep the page responsive
+      }
+      if (!alive()) return;
+      bg.queue = rest;
+      if (loaded) refreshReport();
+    }
+  } catch (e) { console.warn('Loading saved analysis failed; continuing game by game', e); }
+  bg.left = bg.queue.length; bg.total = bg.analysed.size + bg.left;
+  // 2. Only games never analyzed before use the engine
+  if (!bg.queue.length) { bgPill(''); bg.running = false; return; }
   bgStatus();
   let sinceRefresh = 0, lastRefresh = Date.now();
   try {
@@ -399,7 +425,7 @@ async function runBackground(token) {
       }
       bg.left = bg.queue.length; bg.total = bg.analysed.size + bg.left;
       bgStatus();
-      if (sinceRefresh >= 10 || (sinceRefresh && Date.now() - lastRefresh > 20000)) { refreshReport(); sinceRefresh = 0; lastRefresh = Date.now(); }
+      if (sinceRefresh >= (bg.analysed.size > 300 ? 25 : 10) || (sinceRefresh && Date.now() - lastRefresh > (bg.analysed.size > 300 ? 45000 : 20000))) { refreshReport(); sinceRefresh = 0; lastRefresh = Date.now(); }
     }
     if (!alive()) return;
     refreshReport();
