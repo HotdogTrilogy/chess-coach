@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211185253';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211185253';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211185253';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211185253';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211185253';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211185253';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211185253';
-import { openBoardSettings } from './settings.js?v=20261211185253';
-import * as prog from './pzprogress.js?v=20261211185253';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211185634';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211185634';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211185634';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211185634';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211185634';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211185634';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211185634';
+import { openBoardSettings } from './settings.js?v=20261211185634';
+import * as prog from './pzprogress.js?v=20261211185634';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -893,7 +893,7 @@ function updateScore() {
 function loadPuzzle() {
   const p = pz.list[pz.idx];
   pzToken++;
-  if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
+  if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined }, highlight: { custom: new Map() } }); clearMateFx(); return; }
   clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
   pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
@@ -905,6 +905,7 @@ function loadPuzzle() {
     fen: p.fen, orientation: color, turnColor: color, lastMove: pz.line[pz.base].lm || undefined, check: pz.chess.inCheck(),
     movable: { ...look.movable, free: false, color, dests: dests(pz.chess), events: { after: onUserMove } },
     events: { select: () => { if (pz.mode === 'review' && !pz.analyzing) enterAnalysis(); } },
+    highlight: { ...look.highlight, custom: new Map() },
     drawable: { autoShapes: [] },
   };
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
