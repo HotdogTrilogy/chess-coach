@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211211238';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211211238';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211211238';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211211238';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211211238';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211211238';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211211238';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211211238';
-import { openBoardSettings } from './settings.js?v=20261211211238';
-import { openFeedback } from './feedback.js?v=20261211211238';
-import * as prog from './pzprogress.js?v=20261211211238';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211212006';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211212006';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211212006';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211212006';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211212006';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211212006';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211212006';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211212006';
+import { openBoardSettings } from './settings.js?v=20261211212006';
+import { openFeedback } from './feedback.js?v=20261211212006';
+import * as prog from './pzprogress.js?v=20261211212006';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -983,12 +983,49 @@ function showAt(i, { sound = false, live = false } = {}) {
     movable: { color: movable ? (pz.chess.turn() === 'w' ? 'white' : 'black') : undefined, dests: movable ? dests(pz.chess) : new Map() },
     highlight: { custom: new Map() },
   });
-  if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
+  if (pz.mode === 'review' && pz.view === pz.base) {
+    // at the puzzle position: best move in green, what you played in the game in red
+    const shapes = [{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }];
+    if (p.playedUci && p.playedUci.slice(0, 4) !== p.best.slice(0, 4)) shapes.push({ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' });
+    state.cg.setAutoShapes(shapes);
+  } else if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
   clearMateFx();
   if (pz.chess.isCheckmate()) mateFx(live || sound);
   renderMoves();
   scheduleEval();
+}
+
+/* ---------- what you actually played in the game ---------- */
+async function playedEval(p) {
+  if (p._played) return p._played;
+  const list = await topMoves(p.fen);
+  const hit = list && list.find((m) => m.move === p.playedUci);
+  if (hit) return (p._played = hit);
+  const c = new Chess(p.fen);
+  try { c.move({ from: p.playedUci.slice(0, 2), to: p.playedUci.slice(2, 4), promotion: p.playedUci[4] || 'q' }); } catch (e) { return null; }
+  if (c.isGameOver()) return null;
+  const r = await pzRun((e) => e.analyse(c.fen(), 350));
+  return (p._played = r);
+}
+function addGameRow(box, seq) {
+  const p = pz.list[pz.idx];
+  if (!p || !p.playedUci || !p.gameNext || !p.gameNext.length) return;
+  const sans = uciLineSan(p.fen, p.gameNext.slice(0, 10));
+  if (!sans.length) return;
+  const c = new Chess(p.fen);
+  let n = c.moveNumber(), w = c.turn() === 'w', txt = '';
+  sans.forEach((san, i) => { if (w) txt += `${n}. `; else if (i === 0) txt += `${n}… `; txt += (i === 0 ? `<b>${esc(san)}</b>` : esc(san)) + ' '; if (!w) n++; w = !w; });
+  const row = document.createElement('button');
+  row.type = 'button'; row.className = 'pzline game'; row.title = 'Play through what happened in your game';
+  row.innerHTML = `<span class="ev" id="pzGameEv">…</span><span class="mv"><span class="tag">Your game</span> ${txt.trim()}</span>`;
+  box.appendChild(row);
+  row.addEventListener('click', () => setCont('game'));
+  playedEval(p).then((e) => {
+    if (seq !== evalSeq || !e || !document.getElementById('pzGameEv')) return;
+    const ev = $('pzGameEv'); ev.textContent = fmtEval(e);
+    ev.classList.toggle('b', e.mate !== undefined ? e.mate < 0 : (e.cp || 0) < 0);
+  }).catch(() => {});
 }
 
 /* ---------- eval bar + engine lines (live once the puzzle is done) ---------- */
@@ -1041,6 +1078,7 @@ async function updateEval() {
     const ahead = ln.mate !== undefined ? ln.mate < 0 : (ln.cp || 0) < 0;
     return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span><span class="mv">${txt.trim()}</span></button>`;
   }).join('');
+  addGameRow(lines, seq);
   lines.querySelectorAll('.pzline[data-k]').forEach((b) => b.addEventListener('click', () => {
     const ln = list[+b.dataset.k]; if (!ln) return;
     enterAnalysis({ reply: false });
@@ -1350,7 +1388,6 @@ $('pzShow').addEventListener('click', () => {
   pzRecord(p, 'missed'); pz.done = true; pz.mode = 'review'; pz.analyzing = true; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
   appendUcis(pz.base, pz.solveLine);
   showAt(pz.base);
-  state.cg.setAutoShapes([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }]);
   setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. You played ${esc(p.played)}${p.replySan ? ` (they could answer ${esc(p.replySan)})` : ''}.<br><span class="small">Press ▶ to play through the line, or make your own moves against the engine.</span>`);
   updateScore();
 });
