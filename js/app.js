@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212152901';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212152901';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212152901';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212152901';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212152901';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212152901';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212152901';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212152901';
-import { openBoardSettings } from './settings.js?v=20261212152901';
-import { openFeedback, openInbox } from './feedback.js?v=20261212152901';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212152901';
-import { maybeStartTour } from './tour.js?v=20261212152901';
-import { haptic } from './haptics.js?v=20261212152901';
-import * as REP from './rep.js?v=20261212152901';
-import * as M from './motifs.js?v=20261212152901';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212154022';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212154022';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212154022';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212154022';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212154022';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212154022';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212154022';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212154022';
+import { openBoardSettings } from './settings.js?v=20261212154022';
+import { openFeedback, openInbox } from './feedback.js?v=20261212154022';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212154022';
+import { maybeStartTour } from './tour.js?v=20261212154022';
+import { haptic } from './haptics.js?v=20261212154022';
+import * as REP from './rep.js?v=20261212154022';
+import * as M from './motifs.js?v=20261212154022';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212152901';
-import * as prog from './pzprogress.js?v=20261212152901';
-import * as daily from './daily.js?v=20261212152901';
-import { initInstall, wireInstallButton } from './install.js?v=20261212152901';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212152901';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212152901';
+import { Annotator } from './annotate.js?v=20261212154022';
+import * as prog from './pzprogress.js?v=20261212154022';
+import * as daily from './daily.js?v=20261212154022';
+import { initInstall, wireInstallButton } from './install.js?v=20261212154022';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212154022';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212154022';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1292,13 +1292,30 @@ try { pzBoth = localStorage.getItem('wsc-pz-both') === '1'; } catch (e) { /* ign
 function canMoveAt(i) {
   const p = pz.list[pz.idx];
   if (!p || i < pz.base) return false;
-  if (p.analysis) return !new Chess(pz.line[i].fen).isGameOver();
+  if (p.analysis) return !nodeEnd(i);
   if (p.endgame && pz.egClock && pz.egClock.flagged) return false; // out of time: failed, only Try again from here
   const turn = pz.line[i].fen.split(' ')[1];
   if (pz.mode === 'solve') return turn === p.color && i === pz.base && pz.line.length - 1 === pz.base;
   if (!pzBoth && turn !== p.color) return false;
-  return !new Chess(pz.line[i].fen).isGameOver();
+  return !nodeEnd(i);
 }
+// How the game ends at pz.line[i], if it does: checkmate, stalemate, not enough material,
+// the same position three times (counted along the line, game moves included) or the 50-move rule
+const posKey = (fen) => fen.split(' ').slice(0, 4).join(' ');
+function nodeEnd(i) {
+  const node = pz.line && pz.line[i]; if (!node) return null;
+  const c = new Chess(node.fen);
+  if (c.isCheckmate()) return 'checkmate';
+  if (c.isStalemate()) return 'stalemate';
+  if (c.isInsufficientMaterial()) return 'material';
+  const k = posKey(node.fen); let n = 0;
+  for (let j = 0; j <= i; j++) if (posKey(pz.line[j].fen) === k) n++;
+  if (n >= 3) return 'repetition';
+  if (c.isDrawByFiftyMoves()) return 'fifty';
+  return null;
+}
+const DRAW_WHY = { stalemate: 'Stalemate', material: 'Neither side has enough pieces left to checkmate', repetition: 'The same position came up three times', fifty: 'Fifty moves without a capture or pawn move' };
+const drawText = (end) => `<b>Draw.</b> ${DRAW_WHY[end] || 'The game is over'}.`;
 function showAt(i, { sound = false, live = false } = {}) {
   const p = pz.list[pz.idx]; if (!p) return;
   pz.view = Math.max(0, Math.min(i, pz.line.length - 1));
@@ -1827,10 +1844,12 @@ async function updateEval() {
   if (lines.dataset.fen !== fen) { lines.classList.add('stale'); if (!lines.querySelector('.pzline')) lines.innerHTML = ''; }
   const stamp = () => { lines.dataset.fen = fen; lines.classList.remove('stale'); };
   lines.classList.remove('hidden');
-  if (c.isGameOver()) {
-    const mated = c.isCheckmate();
+  const end = nodeEnd(pz.view);
+  if (end) {
+    const mated = end === 'checkmate';
+    anLiveStop(); if (anOn()) setAuto([]);
     setEvalBar(mated ? (c.turn() === 'w' ? 0 : 100) : 50, mated ? (c.turn() === 'w' ? '0-1' : '1-0') : '½');
-    lines.innerHTML = `<div class="pzlines-head"><span>Engine</span></div><div class="pzline" style="cursor:default">${mated ? 'Checkmate.' : 'Draw.'} The game is over.</div>`; stamp();
+    lines.innerHTML = `<div class="pzlines-head"><span>Engine</span></div><div class="pzline" style="cursor:default">${mated ? 'Checkmate. The game is over.' : drawText(end)}</div>`; stamp();
     addGameRow(lines, seq);
     return;
   }
@@ -2045,7 +2064,7 @@ async function onUserMove(orig, dest) {
   if (p.analysis) return;
   if (pz.mode === 'review') {
     if (p.endgame && !pz.egDone) return egCheck(p, from + 1, mv);
-    if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
+    if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(nodeEnd(pz.view) ? gameOverText(pz.view) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
     return playOn();
   }
 
@@ -2192,9 +2211,10 @@ function uciLineSan(fen, ucis) {
   for (const u of ucis) { let mv = null; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* stop */ } if (!mv) break; out.push(mv.san); }
   return out;
 }
-function gameOverText(c) {
-  if (c.isCheckmate()) return `<b>Checkmate.</b> ${c.turn() === pz.list[pz.idx].color ? 'The engine got you.' : 'Nicely played!'}`;
-  return '<b>Draw.</b> The game is over.';
+function gameOverText(i) {
+  const end = nodeEnd(i), c = new Chess(pz.line[i].fen);
+  if (end === 'checkmate') return `<b>Checkmate.</b> ${c.turn() === pz.list[pz.idx].color ? 'The engine got you.' : 'Nicely played!'}`;
+  return drawText(end);
 }
 // Endgame practice: after each of your moves the engine checks you're still winning (or still holding), then replies
 async function egCheck(p, at, mv) {
@@ -2204,7 +2224,7 @@ async function egCheck(p, at, mv) {
   if (pz.egClock && pz.egClock.on && !pz.egOver) pz.egClock.left += pz.egClock.inc * 1000;
   const finish = (ok, msg) => egFinish(p, ok, msg);
   if (c.isCheckmate()) return finish(true, `✓ <b>${esc(mv.san)}</b> is checkmate. Converted!`);
-  if (c.isGameOver()) return p.goal === 'win' ? finish(false, `<b>${esc(mv.san)}</b> ends it in a draw. The win slipped away. Press ◀ to try another move.`) : finish(true, '✓ Draw. You held it!');
+  { const end = nodeEnd(at); if (end) return p.goal === 'win' ? finish(false, `<b>${esc(mv.san)}</b> ends it in a draw. ${DRAW_WHY[end]}, so the win slipped away. Press ◀ to try another move.`) : finish(true, `✓ Draw. ${DRAW_WHY[end]}. You held it!`); }
   setFeedback('Checking…');
   let ev;
   try { ev = await pzRun((e) => e.analyse(c.fen(), 500)); } catch (e) { setFeedback("The engine isn't ready. Try again in a moment."); showAt(at); return; }
@@ -2223,7 +2243,7 @@ async function egCheck(p, at, mv) {
   showAt(at + 1, { sound: true });
   const c2 = new Chess(pz.line[at + 1].fen);
   if (c2.isCheckmate()) return finish(false, 'Checkmate. The engine got you. Press ◀ to try again.');
-  if (c2.isGameOver()) return p.goal === 'win' ? finish(false, 'Draw. The win slipped away. Press ◀ to try again.') : finish(true, '✓ Draw. You held it!');
+  { const end = nodeEnd(at + 1); if (end) return p.goal === 'win' ? finish(false, `Draw. ${DRAW_WHY[end]}, so the win slipped away. Press ◀ to try again.`) : finish(true, `✓ Draw. ${DRAW_WHY[end]}. You held it!`); }
   setFeedback(`${p.goal === 'win' ? 'Still winning' : 'Still holding'} (${evs}). Your move.${p.goal === 'draw' ? ` ${mine} of 15.` : ''}`);
   egClockStart();
 }
@@ -2293,7 +2313,7 @@ function egClockStop() { const c = pz.egClock; if (c && c.timer) { clearInterval
 async function playOn() {
   const token = pzToken, at = pz.view;
   const c = new Chess(pz.line[at].fen);
-  if (c.isGameOver()) { setFeedback(gameOverText(c), c.isCheckmate() && c.turn() !== pz.list[pz.idx].color ? 'ok' : ''); return; }
+  if (nodeEnd(at)) { setFeedback(gameOverText(at), c.isCheckmate() && c.turn() !== pz.list[pz.idx].color ? 'ok' : ''); return; }
   setFeedback('Engine is thinking…');
   try {
     const r = await pzRun((e) => e.analyse(c.fen(), 400));
@@ -2301,7 +2321,7 @@ async function playOn() {
     appendUcis(at, [r.best]);
     showAt(at + 1, { sound: true });
     const c2 = new Chess(pz.line[at + 1].fen);
-    setFeedback(c2.isGameOver() ? gameOverText(c2) : 'Playing it out against the engine. Your move.');
+    setFeedback(nodeEnd(at + 1) ? gameOverText(at + 1) : 'Playing it out against the engine. Your move.');
   } catch (e) { setFeedback('The engine could not reply. Try again.'); }
 }
 function lineFrom(p) {
@@ -2417,8 +2437,7 @@ function openAnalysis({ start, ucis = [], view, color } = {}) {
 function anFeedback() {
   const c = new Chess(pz.line[pz.view].fen);
   if (c.isCheckmate()) return setFeedback(`<b>Checkmate.</b> ${c.turn() === 'w' ? 'Black' : 'White'} wins.`, 'ok');
-  if (c.isStalemate()) return setFeedback('<b>Stalemate.</b> It\'s a draw.');
-  if (c.isGameOver()) return setFeedback('<b>Draw.</b> The game is over.');
+  { const end = nodeEnd(pz.view); if (end) return setFeedback(drawText(end)); }
   const moves = pz.line.length - 1;
   setFeedback(`<b>${c.turn() === 'w' ? 'White' : 'Black'} to move.</b> ${moves ? `<span class="small muted">Move ${pz.view} of ${moves}. Make a move to start a new line from here.</span>` : '<span class="small muted">Make a move for either side.</span>'}`);
 }
@@ -2468,7 +2487,7 @@ function anLiveStart(fen, seq) {
 let anArrowN = (() => { try { const v = localStorage.getItem('wsc-an-arrows'); return v === null ? 1 : Math.max(0, Math.min(3, parseInt(v, 10) || 0)); } catch (e) { return 1; } })();
 function anArrows(list, fen) {
   if (!anOn()) return;
-  if (!anArrowN || !list || !list.length || new Chess(fen).isGameOver()) { setAuto([]); return; }
+  if (!anArrowN || !list || !list.length || (pz.line[pz.view] && pz.line[pz.view].fen === fen && nodeEnd(pz.view))) { setAuto([]); return; }
   const shapes = [], seen = new Set(), op = [0.85, 0.5, 0.32];
   list.slice(0, anArrowN).forEach((x, i) => {
     if (!x.move || seen.has(x.move.slice(0, 4))) return;

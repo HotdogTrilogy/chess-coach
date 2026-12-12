@@ -1,11 +1,11 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261212152901';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212152901';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261212152901';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212152901';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212152901';
-import { setRepRemote } from './rep.js?v=20261212152901';
-import { canInstall, installApp } from './install.js?v=20261212152901';
+import * as cloud from './cloud.js?v=20261212154022';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212154022';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261212154022';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212154022';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212154022';
+import { setRepRemote } from './rep.js?v=20261212154022';
+import { canInstall, installApp } from './install.js?v=20261212154022';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
