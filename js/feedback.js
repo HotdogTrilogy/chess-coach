@@ -1,5 +1,5 @@
 // "Send feedback": a small form that saves a note to the feedback table in Supabase.
-import { sendFeedback } from './cloud.js?v=20261211230646';
+import { sendFeedback, adminFeedback } from './cloud.js?v=20261211231711';
 
 let el = null, lastFocus = null;
 const $ = (id) => document.getElementById(id);
@@ -49,4 +49,33 @@ export function closeFeedback() {
   if (!el) return;
   el.classList.add('hidden');
   if (lastFocus && lastFocus.focus) lastFocus.focus();
+}
+
+// Feedback inbox (admin only)
+const escH = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export async function openInbox() {
+  lastFocus = document.activeElement;
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'bs-backdrop fb-backdrop';
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => { if (e.target === el) closeFeedback(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el && !el.classList.contains('hidden')) closeFeedback(); });
+  }
+  el.innerHTML = `<div class="bs-panel fb-panel inbox" role="dialog" aria-modal="true" aria-labelledby="ibTitle">
+      <div class="bs-head"><h2 id="ibTitle">Feedback inbox</h2><button type="button" class="btn ghost" id="ibClose" style="padding:7px 14px">Close</button></div>
+      <div id="ibList"><p class="small muted">Loading…</p></div>
+    </div>`;
+  el.classList.remove('hidden');
+  $('ibClose').addEventListener('click', closeFeedback); $('ibClose').focus();
+  try {
+    const rows = await adminFeedback();
+    $('ibList').innerHTML = rows.length ? `<p class="small muted" style="margin-top:0">${rows.length} note${rows.length === 1 ? '' : 's'}, newest first.</p>` + rows.map((r) => `<div class="ib-item">
+        <div class="ib-meta"><b>${escH(r.who || 'Guest (no email)')}</b><span>${escH(new Date(r.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${r.page ? ' · ' + escH(r.page) : ''}</span></div>
+        <p>${escH(r.message)}</p></div>`).join('')
+      : '<p>No feedback yet.</p>';
+  } catch (e) {
+    console.warn(e);
+    $('ibList').innerHTML = `<p class="err">Couldn't load feedback. ${e && /function|schema cache|PGRST202/i.test(e.message || e.code || '') ? 'The inbox isn\'t set up in the database yet.' : 'Try again in a minute.'}</p>`;
+  }
 }

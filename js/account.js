@@ -1,8 +1,8 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211230646';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211230646';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261211230646';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211230646';
+import * as cloud from './cloud.js?v=20261211231711';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211231711';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261211231711';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211231711';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -188,6 +188,7 @@ async function enter(u, fresh) {
 // Signed in: the top bar shows the account button + one status line; the big card is only for forms
 const ICON_REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_FEEDBACK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>';
+const ICON_INBOX = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 9.5l1.5-6h8l1.5 6v3.5h-11z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></svg>';
 const ICON_LINK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></svg>';
 const ICON_BOARD = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M2 8h12M8 2v12" /><rect x="2" y="2" width="6" height="6" fill="currentColor" stroke="none" opacity=".35"/><rect x="8" y="8" width="6" height="6" fill="currentColor" stroke="none" opacity=".35"/></svg>';
 const ICON_OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H6M10.5 11l3-3-3-3M13.5 8H6"/></svg>';
@@ -217,10 +218,12 @@ function renderCard(note = null) {
     <button type="button" role="menuitem" id="mBoard">${ICON_BOARD}Board and pieces</button>
     <button type="button" role="menuitem" id="mLinks">${ICON_LINK}Linked accounts</button>
     <button type="button" role="menuitem" id="mFeedback">${ICON_FEEDBACK}Send feedback</button>
+    ${user.app_metadata && user.app_metadata.admin ? `<button type="button" role="menuitem" id="mInbox">${ICON_INBOX}Feedback inbox</button>` : ''}
     <button type="button" role="menuitem" id="mOut">${ICON_OUT}Sign out</button>`;
   $('mLinks').onclick = () => { closeMenu(); renderLinkForm(false); };
   $('mBoard').onclick = () => { closeMenu(); H.openBoardSettings(); };
   $('mFeedback').onclick = () => { closeMenu(); H.openFeedback(); };
+  if ($('mInbox')) $('mInbox').onclick = () => { closeMenu(); H.openInbox(); };
   $('mOut').onclick = () => { closeMenu(); signOutFlow(); };
   // status line
   const st = $('acctStatus');

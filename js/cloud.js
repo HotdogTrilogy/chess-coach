@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211230646';
-import { makeSync } from './synccore.js?v=20261211230646';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211231711';
+import { makeSync } from './synccore.js?v=20261211231711';
 
 let db = null;
 export async function client() {
@@ -294,4 +294,12 @@ export async function sendFeedback({ message, page, contact }) {
   const uid = data && data.session ? data.session.user.id : null;
   const { error } = await c.from('feedback').insert({ user_id: uid, message: message.slice(0, 2000), page: (page || '').slice(0, 100), contact: contact ? contact.slice(0, 200) : null });
   if (error) throw error;
+}
+// Feedback inbox (admin accounts only; the database checks the admin flag)
+export async function adminFeedback() {
+  const c = await client(); if (!c) throw new Error('no_accounts');
+  try { await c.auth.refreshSession(); } catch (e) { /* use the current session */ } // pick up an admin flag set since sign-in
+  const { data, error } = await c.rpc('admin_feedback');
+  if (error) throw error;
+  return data || [];
 }
