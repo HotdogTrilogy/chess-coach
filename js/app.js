@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211221034';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211221034';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211221034';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211221034';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211221034';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211221034';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211221034';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211221034';
-import { openBoardSettings } from './settings.js?v=20261211221034';
-import { openFeedback } from './feedback.js?v=20261211221034';
-import * as prog from './pzprogress.js?v=20261211221034';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211222924';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211222924';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211222924';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211222924';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211222924';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211222924';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211222924';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211222924';
+import { openBoardSettings } from './settings.js?v=20261211222924';
+import { openFeedback } from './feedback.js?v=20261211222924';
+import * as prog from './pzprogress.js?v=20261211222924';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -224,7 +224,8 @@ function filterRecs(recs, cls) {
 }
 // Signed-in users: analyze straight from their saved games
 async function analyzeRows(rows, names) {
-  const max = parseInt($('count').value, 10), cls = $('cls').value;
+  // Accounts: every device analyzes the same way (all time controls, standard depth, start with 20)
+  const max = 20, cls = 'all';
   savePrefs();
   const pgnText = rows.filter((r) => r.pgn).map((r) => r.pgn).join('\n\n');
   state.accountRows = rows;
@@ -237,7 +238,7 @@ function rowsChanged(rows) {
   if (!state.report) return;
   clearTimeout(habitsTimer);
   habitsTimer = setTimeout(() => {
-    try { state.histRecs = rowsToRecords(rows); state.habits = buildHabits(filterRecs(state.histRecs, $('cls').value)); renderHabits(state.habits); renderOverview(state.report); } catch (e) { console.warn(e); }
+    try { state.histRecs = rowsToRecords(rows); state.habits = buildHabits(filterRecs(state.histRecs, accountActive() ? 'all' : $('cls').value)); renderHabits(state.habits); renderOverview(state.report); } catch (e) { console.warn(e); }
     // New games (or moves for older ones) arrived: fold them into the background analysis
     if (bg.args) startBackground(rows.filter((r) => r.pgn).map((r) => r.pgn).join('\n\n'), bg.args.names, bg.args.cls, bg.args.movetime);
   }, 1500);
@@ -265,7 +266,7 @@ async function runAnalysis(text, user, max, cls, fromUpload = false, historyText
   show('setup', false); show('upload', false); show('report', false); show('progress');
   $('progress').scrollIntoView({ behavior: 'smooth', block: 'start' });
   state.stop = false;
-  const movetime = parseInt($('depth').value, 10);
+  const movetime = accountActive() ? 200 : parseInt($('depth').value, 10);
   // Games analyzed before (at this depth or deeper) come straight from the saved results
   const cached = new Map();
   for (const g of games) { const ev = await getEvals(g, movetime); if (ev) cached.set(g, ev); }
@@ -846,7 +847,7 @@ function renderPzChips(r) {
   const q = pz.queue || 'next';
   const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${n.toLocaleString()}</small></button>`;
   $('pzQueue').innerHTML = btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
-  $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); }));
+  $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); pzmSheet(false); }));
   const pool = q === 'solved' ? r.puzzles.filter((p) => !pzOpen(p)) : q === 'review' ? review : open;
   const tags = {};
   pool.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
@@ -1240,6 +1241,7 @@ function renderMoves() {
   $('pzFirst').disabled = $('pzBack').disabled = pz.view === 0;
   $('pzFwd').disabled = $('pzLast').disabled = pz.view >= pz.line.length - 1;
   $('pzReview').classList.toggle('hidden', pz.mode !== 'review');
+  renderPzmTools();
   $('pzActions').classList.toggle('hidden', pz.mode === 'review');
   $('pzOpp').querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.o === 'both') === pzBoth));
 }
@@ -1460,6 +1462,25 @@ function lineFrom(p) {
 }
 $('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
+/* ---------- phone puzzle screen: header, settings sheet, bottom toolbar ---------- */
+function pzmSheet(open) {
+  document.querySelector('.pz-side').classList.toggle('sheet-open', open);
+  $('pzmScrim').classList.toggle('on', open);
+  $('pzmGear').setAttribute('aria-expanded', String(open));
+}
+$('pzmBack').addEventListener('click', () => openTab('overview'));
+$('pzmGear').addEventListener('click', () => pzmSheet(!document.querySelector('.pz-side').classList.contains('sheet-open')));
+$('pzmScrim').addEventListener('click', () => pzmSheet(false));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pzmScrim').classList.contains('on')) pzmSheet(false); });
+$('pzmBoard').addEventListener('click', () => { pzmSheet(false); openBoardSettings(); });
+[['pzmHint', 'pzHint'], ['pzmShow', 'pzShow'], ['pzmPrev', 'pzBack'], ['pzmFwd', 'pzFwd'], ['pzmNext', 'pzNext']].forEach(([a, b]) => $(a).addEventListener('click', () => $(b).click()));
+function renderPzmTools() {
+  const review = pz.mode === 'review';
+  $('pzmHint').classList.toggle('hidden', review); $('pzmShow').classList.toggle('hidden', review);
+  $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
+  $('pzmNext').disabled = pz.idx >= pz.list.length - 1;
+  $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
+}
 // Mouse wheel scrolls the move list sideways (it has no visible scrollbar)
 $('pzMoves').addEventListener('wheel', (e) => { const el = $('pzMoves'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 $('pzFirst').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(0); });

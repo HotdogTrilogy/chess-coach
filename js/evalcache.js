@@ -42,7 +42,8 @@ export function setRemote(r) { remote = r; }
 
 export async function getEvals(g, movetime) {
   const v = await idbGet(gameKey(g));
-  if (!v || v.mt < movetime) return null;
+  // Reuse any saved analysis (from this device or another one) rather than starting over
+  if (!v) return null;
   const evals = fromLocal(v);
   return evals.length === g.plies.length + 1 ? evals : null;
 }
@@ -53,19 +54,30 @@ export async function putEvals(g, movetime, evals) {
 }
 function queueUpload(key, movetime, e) {
   pending.set(key, { game_key: key, movetime, evals: e });
-  clearTimeout(flushTimer);
-  flushTimer = setTimeout(flush, pending.size >= 25 ? 0 : 3000);
+  // send within 3 seconds (not "3 seconds after the last game": analysis never pauses that long)
+  if (pending.size >= 25) { clearTimeout(flushTimer); flushTimer = null; flush(); }
+  else if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = null; flush(); }, 3000);
 }
+// Leaving or hiding the page (closing the tab, switching apps on a phone): send what's waiting
+const flushNow = () => { if (pending.size) { clearTimeout(flushTimer); flushTimer = null; flush(); } };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
+window.addEventListener('pagehide', flushNow);
+let flushing = false;
 async function flush() {
   if (!remote || !pending.size) return;
-  const items = [...pending.values()]; pending = new Map();
+  if (flushing) { if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = null; flush(); }, 400); return; } // one batch at a time
+  flushing = true;
+  const items = [...pending.values()].slice(0, 200); items.forEach((it) => pending.delete(it.game_key));
   try {
     await remote.push(items);
     for (const it of items) { const v = await idbGet(it.game_key); if (v) await idbPut(it.game_key, { ...v, up: true }); }
+    flushing = false;
+    if (pending.size) flush();
   } catch (e) {
+    flushing = false;
     if (e && ['PGRST205', '42P01', 'PGRST204'].includes(e.code)) { console.warn('Account has no analysis table yet; keeping analysis on this device only'); remote = null; return; }
     console.warn('Saving analysis to your account failed; will retry', e);
-    items.forEach((it) => pending.set(it.game_key, it)); flushTimer = setTimeout(flush, 30000);
+    items.forEach((it) => pending.set(it.game_key, it)); if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = null; flush(); }, 30000);
   }
 }
 // Analysis downloaded from the account (another device's work) → this browser
@@ -76,11 +88,11 @@ export async function importRemote(rows) {
   }
 }
 // Analysis done on this device before signing in (or before this feature) → the account
-export async function uploadLocal(gameKeys) {
+export async function uploadLocal() {
   if (!remote) return 0;
   let n = 0;
   for (const [key, v] of await idbAll()) {
-    if (v.up || !gameKeys.has(key)) continue;
+    if (v.up) continue;
     queueUpload(key, v.mt, typeof v.e === 'string' ? v.e : encodeEvals(fromLocal(v)));
     n++;
   }

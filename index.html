@@ -135,6 +135,7 @@ body.acct-on.guest:not(.signed-in) #acct { display: none; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+body.signed-in #setup, body.signed-in #again { display: none !important; } /* accounts download and analyze on their own */
 body.signed-in #setupTitle { display: block !important; }
 body.signed-in #setup .row { grid-template-columns: 1fr 1fr; }
 .acct-tabs { display: flex; gap: 6px; margin: 4px 0 6px; }
@@ -306,6 +307,50 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-layout .pz-side > .pzlines { overflow: visible; min-height: 0; }
   .pz-side .pzbar { order: -1; }
   .pz-side .pz-info { order: 99; }
+}
+/* Phone puzzle screen: app-style header, message above the board, board edge to edge, toolbar at the bottom */
+.pzm-head, .pzm-tools, .pzm-scrim, .pzm-only { display: none; }
+@media (max-width: 640px) {
+  body.pz-wide .topbar, body.pz-wide #acctStatus, body.pz-wide .hero, body.pz-wide .tabs, body.pz-wide footer { display: none !important; }
+  body.pz-wide main { padding: 0 0 96px; }
+  body.pz-wide .pzcard { margin: 0; }
+  .pzm-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 6px; position: sticky; top: 0; z-index: 12; background: var(--bg); }
+  .pzm-title { font-family: Fraunces, Georgia, serif; font-weight: 700; font-size: 22px; }
+  .pzm-title span { font-family: inherit; font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .pzm-icon { width: 44px; height: 44px; border: 0; background: none; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; cursor: pointer; }
+  .pzm-icon:active { background: var(--line); }
+  /* flatten the two columns so the pieces can be ordered freely */
+  .pz-layout { display: flex; flex-direction: column; gap: 10px; }
+  .pz-boardcol, .pz-layout .pz-side { display: contents; }
+  .pz-side .feedback { order: 1; margin: 0 10px; font-size: 16px; background: var(--card); border: 1px solid var(--line); }
+  .pz-side .feedback.ok { background: var(--accent-soft); border-color: transparent; }
+  .pz-side .feedback.bad { border-color: transparent; }
+  .pz-boardcol .board-row { order: 2; }
+  .pz-layout .board-row { width: 100%; gap: 4px; }
+  .evalbar { width: 10px; border-radius: 0; }
+  .evalbar-num { display: none; }
+  .board-row .board-wrap { border-radius: 0; }
+  .pz-side .pzbar { order: 3; margin: 0 10px; }
+  .pzbar .navbtn { display: none; }
+  .pz-side .pzclock { order: 4; margin: 0 10px; }
+  .pz-side .pz-info { order: 5; margin: 0 12px; }
+  .pz-side > .pzexplain { order: 6; margin: 0 10px; }
+  .pz-side > .pzlines { order: 7; margin: 0 10px; }
+  .pz-side .pzreview { order: 8; margin: 0 10px; }
+  .pz-side .pz-actions, .pz-side .pz-pager { display: none; }
+  /* filters, themes and mute live in a sheet opened from the gear */
+  .pz-side .pz-top { display: none; }
+  .pz-side.sheet-open .pz-top { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--card); border-radius: 18px 18px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.25); }
+  .pz-side.sheet-open .pz-top::before { content: 'Puzzle settings'; font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+  .pzm-scrim.on { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.4); }
+  .pzthemes-panel { max-height: 50vh; }
+  .pzm-tools { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; justify-content: space-around; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+  .pzm-tools button { flex: 1; max-width: 86px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 6px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .pzm-tools button.primary { background: var(--accent); color: var(--accent-ink); }
+  .pzm-tools button:disabled { opacity: .35; }
+  .pzm-tools button.hidden { display: none; }
+  body.pz-wide #pills { bottom: 84px; right: 10px; }
+  .pz-side.sheet-open .pzm-only { display: block; width: 100%; }
 }
 /* Puzzle moves + navigation */
 .pzmoves { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; margin-top: 10px; padding: 6px 8px; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; scrollbar-width: none; white-space: nowrap; }
@@ -584,6 +629,11 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
     <div id="t-openings" class="hidden"></div>
     <div id="t-puzzles" class="hidden">
       <div class="card pzcard">
+        <div class="pzm-head">
+          <button type="button" class="pzm-icon" id="pzmBack" aria-label="Back to overview"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div class="pzm-title">Puzzles <span id="pzmCount"></span></div>
+          <button type="button" class="pzm-icon" id="pzmGear" aria-label="Puzzle settings" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
         <div class="pz-layout">
           <div class="pz-boardcol">
             <div class="board-row">
@@ -598,6 +648,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
                 <button type="button" class="navbtn pzmute" id="pzMute" aria-pressed="false" aria-label="Mute sounds" title="Mute sounds"></button>
               </div>
               <details class="pzthemes" id="pzThemes"></details>
+              <button type="button" class="btn ghost pzm-only" id="pzmBoard">Board and pieces settings</button>
             </div>
             <div class="feedback" id="pzFeedback"></div>
             <div class="pz-actions" id="pzActions">
@@ -628,6 +679,14 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
             </div>
           </aside>
         </div>
+        <nav class="pzm-tools" aria-label="Puzzle controls">
+          <button type="button" id="pzmHint"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Hint</span></button>
+          <button type="button" id="pzmShow"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Answer</span></button>
+          <button type="button" id="pzmPrev"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button>
+          <button type="button" id="pzmFwd"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span>Forward</span></button>
+          <button type="button" id="pzmNext" class="primary"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Next</span></button>
+        </nav>
+        <div class="pzm-scrim" id="pzmScrim"></div>
       </div>
     </div>
     <div id="t-range" class="hidden"></div>
@@ -641,6 +700,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211221034"></script>
+<script type="module" src="js/app.js?v=20261211222924"></script>
 </body>
 </html>

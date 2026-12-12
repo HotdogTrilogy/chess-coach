@@ -1,8 +1,8 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211221034';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211221034';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261211221034';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211221034';
+import * as cloud from './cloud.js?v=20261211222924';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211222924';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261211222924';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211222924';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -253,7 +253,7 @@ async function syncAnalyses() {
     const { rows, latest } = await cloud.pullAnalyses(user.id, since);
     await importRemote(rows);
     try { localStorage.setItem(key, latest); } catch (e) { /* ignore */ }
-    if (!since) uploadLocal(new Set(lib.rows.map((r) => r.game_id)));
+    uploadLocal(); // anything finished on this device that never reached the account
   } catch (e) { console.warn('Could not sync saved analysis', e); }
   pill('');
 }
