@@ -1,24 +1,24 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212065953';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212065953';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212065953';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212065953';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212065953';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212065953';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212065953';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212065953';
-import { openBoardSettings } from './settings.js?v=20261212065953';
-import { openFeedback, openInbox } from './feedback.js?v=20261212065953';
-import { openEndgames } from './endgames.js?v=20261212065953';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212065953';
-import { maybeStartTour } from './tour.js?v=20261212065953';
-import { Annotator } from './annotate.js?v=20261212065953';
-import * as prog from './pzprogress.js?v=20261212065953';
-import * as daily from './daily.js?v=20261212065953';
-import { initInstall, wireInstallButton } from './install.js?v=20261212065953';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212065953';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212065953';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212070917';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212070917';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212070917';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212070917';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212070917';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212070917';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212070917';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212070917';
+import { openBoardSettings } from './settings.js?v=20261212070917';
+import { openFeedback, openInbox } from './feedback.js?v=20261212070917';
+import { openEndgames } from './endgames.js?v=20261212070917';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212070917';
+import { maybeStartTour } from './tour.js?v=20261212070917';
+import { Annotator } from './annotate.js?v=20261212070917';
+import * as prog from './pzprogress.js?v=20261212070917';
+import * as daily from './daily.js?v=20261212070917';
+import { initInstall, wireInstallButton } from './install.js?v=20261212070917';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212070917';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212070917';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1632,7 +1632,7 @@ function loadPuzzle() {
   clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
   if ($('pzExplain')) { $('pzExplain').classList.add('hidden'); $('pzExplain').innerHTML = ''; delete $('pzExplain').dataset.k; }
   pz.marks = new Map(); pz.baseCustom = new Map();
-  pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
+  pz.done = false; pz.mode = 'solve'; pz.mtab = 'why'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
   const color = userColor(p);
@@ -1835,12 +1835,17 @@ $('pzmBoard').addEventListener('click', () => { pzmSheet(false); openBoardSettin
 [['pzmHint', 'pzHint'], ['pzmShow', 'pzShow'], ['pzmPrev', 'pzBack'], ['pzmFwd', 'pzFwd'], ['pzmNext', 'pzNext']].forEach(([a, b]) => $(a).addEventListener('click', () => $(b).click()));
 function renderPzmTools() {
   const review = pz.mode === 'review';
+  $('pzmTabs').classList.toggle('hidden', !review);
+  const lay = document.querySelector('.pz-layout');
+  if (lay) lay.dataset.mtab = review ? (pz.mtab || 'why') : 'solve';
+  $('pzmTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === (pz.mtab || 'why')));
   $('pzmHint').classList.toggle('hidden', review); $('pzmShow').classList.toggle('hidden', review);
   $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
   $('pzmNext').disabled = pz.idx >= pz.list.length - 1 && pz.queue !== 'daily';
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
   if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'drills' ? 'Drills' : 'Puzzles';
 }
+$('pzmTabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.mtab = b.dataset.m; renderPzmTools(); }));
 // Mouse wheel scrolls the move list sideways (it has no visible scrollbar)
 $('pzMoves').addEventListener('wheel', (e) => { const el = $('pzMoves'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 $('pzFirst').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(0); });

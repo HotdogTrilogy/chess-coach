@@ -3,7 +3,7 @@
 // - knight-move arrows bend into an L
 // - Shift / Alt / Ctrl (⌘ on a Mac) pick the other colors from the board settings
 // - engine / game arrows ("auto") use the same look
-import { getPrefs, onPrefsChange } from './board.js?v=20261212065953';
+import { getPrefs, onPrefsChange } from './board.js?v=20261212070917';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const ANNOT_KEYS = ['normal', 'shift', 'alt', 'ctrl'];

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chess Weak-Spot Coach</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
@@ -32,7 +32,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, -apple-system, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+main { max-width: 760px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 h1, h2, h3 { font-family: Fraunces, Georgia, serif; line-height: 1.2; margin: 0 0 8px; }
 h1 { font-size: 28px; } h2 { font-size: 21px; } h3 { font-size: 17px; }
 p { margin: 0 0 10px; }
@@ -205,7 +205,8 @@ cg-board square.mk-ctrl { background: color-mix(in srgb, var(--mk-ctrl, #e5a42b)
 .annot { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; opacity: .86; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
 .annot-color { width: 44px; height: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--bg); cursor: pointer; flex: none; }
 /* Hint: light up the whole square of the piece to move */
-cg-board square.hint { background: rgba(255, 196, 64, 0.55); box-shadow: inset 0 0 0 3px rgba(214, 150, 20, 0.85); }
+cg-board square.hint { background: rgba(64, 140, 255, 0.55); box-shadow: inset 0 0 0 4px #2563eb; animation: hintpulse 1.1s ease-in-out 3; }
+@keyframes hintpulse { 0%, 100% { box-shadow: inset 0 0 0 4px #2563eb; } 50% { box-shadow: inset 0 0 0 4px #2563eb, inset 0 0 0 9px rgba(37, 99, 235, .35); } }
 /* Puzzles layout: big board, tidy side panel */
 body.pz-wide main, body.report-wide main { max-width: 1160px; }
 /* Wide screens: report cards pair up in two columns ("half" cards), everything else spans the full width */
@@ -416,13 +417,42 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side.sheet-open .pz-top::before { content: 'Puzzle settings'; font-weight: 700; font-size: 16px; margin-bottom: 4px; }
   .pzm-scrim.on { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.4); }
   .pzthemes-panel { max-height: 50vh; }
-  .pzm-tools { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; justify-content: space-around; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+  .pzm-tools { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; justify-content: space-around; gap: 6px; padding: 8px max(18px, calc(env(safe-area-inset-right) + 8px)) max(14px, calc(env(safe-area-inset-bottom) + 4px)) max(18px, calc(env(safe-area-inset-left) + 8px)); background: var(--bg); border-top: 1px solid var(--line); }
   .pzm-tools button { flex: 1; max-width: 86px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 6px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
   .pzm-tools button.primary { background: var(--accent); color: var(--accent-ink); }
   .pzm-tools button:disabled { opacity: .35; }
   .pzm-tools button.hidden { display: none; }
   body.pz-wide #pills { bottom: 84px; right: 10px; }
   .pz-side.sheet-open .pzm-only { display: block; width: 100%; }
+}
+
+/* Phone puzzle screen fits the screen exactly: no page scrolling. Under the board, one panel at a time (Why / Engine / Details) */
+.pzm-tabs { display: none; }
+@media (max-width: 640px) {
+  body.pz-wide { overflow: hidden; overscroll-behavior: none; }
+  body.pz-wide #t-puzzles:not(.hidden) { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) 0 calc(78px + max(6px, env(safe-area-inset-bottom) - 4px)); overflow: hidden; }
+  body.pz-wide #t-puzzles > * { flex: none; }
+  body.pz-wide #t-puzzles .pzcard { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; border: 0; background: none; box-shadow: none; }
+  body.pz-wide .pz-layout { flex: 1 1 auto; min-height: 0; gap: 8px; justify-content: flex-start; }
+  body.pz-wide .pzm-head { position: static; padding: 4px 6px 2px; }
+  .pz-side .pz-bottom { display: contents; }
+  .pz-side .feedback { padding: 8px 12px; font-size: 15px; line-height: 1.35; }
+  /* the board shrinks on short screens so everything still fits */
+  body.pz-wide .pz-layout .board-row { width: min(100%, calc(100dvh - 400px - env(safe-area-inset-bottom) - env(safe-area-inset-top))); align-self: center; flex: none; }
+  .pz-side .pzbar { flex: none; }
+  .pz-side .pzmoves { margin-top: 0; }
+  .pzm-tabs:not(.hidden) { display: flex; order: 4; margin: 0 10px; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; flex: none; }
+  .pzm-tabs button { flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; border-radius: 7px; cursor: pointer; }
+  .pzm-tabs button.on { background: var(--accent); color: var(--accent-ink); }
+  /* panel items share the space left; each one scrolls inside itself */
+  .pz-side > .pzexplain, .pz-side > .pzlines { order: 6; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .pz-side .pz-info { order: 5; margin: 0 14px; flex: none; }
+  .pz-layout[data-mtab="why"] .pz-side > .pzlines, .pz-layout[data-mtab="why"] .pzreview, .pz-layout[data-mtab="why"] .pzclock, .pz-layout[data-mtab="why"] .pz-info { display: none !important; }
+  .pz-layout[data-mtab="engine"] .pz-side > .pzexplain, .pz-layout[data-mtab="engine"] .pzclock, .pz-layout[data-mtab="engine"] .pz-info { display: none !important; }
+  .pz-layout[data-mtab="info"] .pz-side > .pzexplain, .pz-layout[data-mtab="info"] .pz-side > .pzlines, .pz-layout[data-mtab="info"] .pzreview { display: none !important; }
+  .pz-layout[data-mtab="engine"] .pzreview { flex: none; }
+  .pz-layout[data-mtab="solve"] .pz-side > .pzexplain, .pz-layout[data-mtab="solve"] .pz-side > .pzlines, .pz-layout[data-mtab="solve"] .pzreview { display: none !important; }
+  body.pz-wide #pills { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 /* Puzzle moves + navigation */
 .pzmoves { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; margin-top: 10px; padding: 6px 8px; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; scrollbar-width: none; white-space: nowrap; }
@@ -798,6 +828,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <button class="btn ghost" id="pzPrev">◀ Previous</button>
               <button class="btn" id="pzNext">Next puzzle ▶</button>
             </div>
+            <div class="pzm-tabs hidden" id="pzmTabs" role="tablist" aria-label="What to show under the board"><button type="button" role="tab" data-m="why" class="on">Why</button><button type="button" role="tab" data-m="engine">Engine</button><button type="button" role="tab" data-m="info">Details</button></div>
             <div class="pzexplain hidden" id="pzExplain" aria-live="polite"></div>
             <div class="pzlines hidden" id="pzLines" aria-live="polite"></div>
             <div class="pzreview hidden" id="pzReview">
@@ -839,6 +870,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261212065953"></script>
+<script type="module" src="js/app.js?v=20261212070917"></script>
 </body>
 </html>
