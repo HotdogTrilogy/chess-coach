@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211215141';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211215141';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211215141';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211215141';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211215141';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211215141';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211215141';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211215141';
-import { openBoardSettings } from './settings.js?v=20261211215141';
-import { openFeedback } from './feedback.js?v=20261211215141';
-import * as prog from './pzprogress.js?v=20261211215141';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211215534';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211215534';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211215534';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211215534';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211215534';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211215534';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211215534';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211215534';
+import { openBoardSettings } from './settings.js?v=20261211215534';
+import { openFeedback } from './feedback.js?v=20261211215534';
+import * as prog from './pzprogress.js?v=20261211215534';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1075,15 +1075,22 @@ async function explainHtml(p) {
   if (tip) out.push(`<span class="small muted">Tip: ${esc(tip)}</span>`);
   return out.map((x) => `<p>${x}</p>`).join('');
 }
+function explainFade() {
+  const b = $('pzExplain'); if (!b) return;
+  b.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 4);
+}
 function showExplain(p) {
   const box = $('pzExplain'); if (!box || !p) return;
   const key = pkey(p);
   box.dataset.k = key;
   box.classList.remove('hidden');
   box.innerHTML = `<h4>Why ${esc(pz.solvedSan || p.bestSan)} beats ${esc(p.played)}</h4><p class="small muted">Working it out…</p>`;
-  explainHtml(p).then((html) => { if (box.dataset.k === key) box.innerHTML = `<h4>Why ${esc(pz.solvedSan || p.bestSan)} beats ${esc(p.played)}</h4>${html}`; })
+  explainHtml(p).then((html) => { if (box.dataset.k === key) { box.innerHTML = `<h4>Why ${esc(pz.solvedSan || p.bestSan)} beats ${esc(p.played)}</h4>${html}`; explainFade(); } })
     .catch(() => { if (box.dataset.k === key) box.classList.add('hidden'); });
 }
+
+$('pzExplain').addEventListener('scroll', explainFade, { passive: true });
+window.addEventListener('resize', () => setTimeout(explainFade, 150));
 
 /* ---------- what you actually played in the game ---------- */
 async function playedEval(p) {
@@ -1161,7 +1168,7 @@ async function updateEval() {
   if (!list || !list.length) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>unavailable</span></div>'; return; }
   setEvalBar(winPctWhite(list[0]), fmtEval(list[0]));
   const moveNo = c.moveNumber(), white = c.turn() === 'w';
-  lines.innerHTML = `<div class="pzlines-head"><span>Best moves here</span><span>Stockfish</span></div>` + list.slice(0, 3).map((ln, k) => {
+  lines.innerHTML = `<div class="pzlines-head"><span>Best moves here</span><span>Stockfish</span></div>` + list.slice(0, 2).map((ln, k) => {
     const sans = uciLineSan(fen, ln.pv.slice(0, 10));
     let n = moveNo, w = white, txt = '';
     sans.forEach((san, i) => { if (w) txt += `${n}. `; else if (i === 0) txt += `${n}… `; txt += (i === 0 ? `<b>${esc(san)}</b>` : esc(san)) + ' '; if (!w) n++; w = !w; });
@@ -1169,6 +1176,7 @@ async function updateEval() {
     return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span><span class="mv">${txt.trim()}</span></button>`;
   }).join('');
   addGameRow(lines, seq);
+  explainFade();
   lines.querySelectorAll('.pzline[data-k]').forEach((b) => b.addEventListener('click', () => {
     const ln = list[+b.dataset.k]; if (!ln) return;
     enterAnalysis({ reply: false });
