@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211194257';
-import { makeSync } from './synccore.js?v=20261211194257';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211201156';
+import { makeSync } from './synccore.js?v=20261211201156';
 
 let db = null;
 export async function client() {
@@ -285,4 +285,13 @@ export async function coachAsk({ mode, data, messages }, onText, signal) {
     }
   }
   return text;
+}
+
+/* ---------- feedback ---------- */
+export async function sendFeedback({ message, page, contact }) {
+  const c = await client(); if (!c) throw new Error('no_accounts');
+  const { data } = await c.auth.getSession();
+  const uid = data && data.session ? data.session.user.id : null;
+  const { error } = await c.from('feedback').insert({ user_id: uid, message: message.slice(0, 2000), page: (page || '').slice(0, 100), contact: contact ? contact.slice(0, 200) : null });
+  if (error) throw error;
 }

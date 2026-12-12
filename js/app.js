@@ -1,15 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211194257';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211194257';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211194257';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211194257';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211194257';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211194257';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211194257';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211194257';
-import { openBoardSettings } from './settings.js?v=20261211194257';
-import * as prog from './pzprogress.js?v=20261211194257';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211201156';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211201156';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211201156';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211201156';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211201156';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211201156';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211201156';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211201156';
+import { openBoardSettings } from './settings.js?v=20261211201156';
+import { openFeedback } from './feedback.js?v=20261211201156';
+import * as prog from './pzprogress.js?v=20261211201156';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1347,4 +1348,5 @@ function md(t) {
 loadPrefs();
 renderSaved();
 $('boardSettingsLink').addEventListener('click', (e) => { e.preventDefault(); openBoardSettings(); });
-initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, openBoardSettings, signedOut: () => { coachReset(); stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });
+$('feedbackLink').addEventListener('click', (e) => { e.preventDefault(); openFeedback({ signedIn: accountActive() }); });
+initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, openBoardSettings, openFeedback: () => openFeedback({ signedIn: true }), signedOut: () => { coachReset(); stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });
