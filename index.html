@@ -201,6 +201,11 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .evalbar-num { position: absolute; left: 0; right: 0; font-size: 10px; letter-spacing: -.2px; font-weight: 700; text-align: center; line-height: 1; padding: 3px 0; writing-mode: horizontal-tb; }
 .evalbar-num.top { top: 0; } .evalbar-num.bottom { bottom: 0; } .evalbar-num.onwhite { color: #3a3632; } .evalbar-num.onblack { color: #f2efe6; }
 .evalbar.off { opacity: .35; } .evalbar.off .evalbar-fill { height: 50% !important; } .evalbar.off .evalbar-num { display: none; }
+/* Why the solution beats the game move */
+.pzexplain { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 10px 12px; background: var(--card); font-size: 14px; line-height: 1.45; }
+.pzexplain h4 { margin: 0 0 6px; font-size: 14px; }
+.pzexplain p { margin: 6px 0; }
+.autonext { flex-wrap: wrap; }
 /* Engine lines after a puzzle */
 .pzlines { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .pzlines-head { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; font-size: 12px; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line); }
@@ -552,6 +557,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <details class="pzthemes" id="pzThemes"></details>
             </div>
             <div class="feedback" id="pzFeedback"></div>
+            <div class="pzexplain hidden" id="pzExplain" aria-live="polite"></div>
             <div class="pzclock hidden" id="pzClock" role="note"></div>
             <div class="pz-actions">
               <button class="btn secondary" id="pzHint">Hint</button>
@@ -583,6 +589,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211213620"></script>
+<script type="module" src="js/app.js?v=20261211214302"></script>
 </body>
 </html>

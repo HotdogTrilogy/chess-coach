@@ -527,6 +527,7 @@ export function buildReport(games) {
             mateIn: m.mateIn, endTheme: m.endTheme,
             clock: clockNote(g, m),
             playedUci: g.plies[m.i].uci,
+            replyPv: (m.replyPv || []).slice(0, 8),
             priorFen: g.plies[Math.max(0, m.i - 10)].before,
             prior: g.plies.slice(Math.max(0, m.i - 10), m.i).map((x) => x.uci),
             gameNext: g.plies.slice(m.i, m.i + 10).map((x) => x.uci),

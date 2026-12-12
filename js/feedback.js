@@ -1,5 +1,5 @@
 // "Send feedback": a small form that saves a note to the feedback table in Supabase.
-import { sendFeedback } from './cloud.js?v=20261211213620';
+import { sendFeedback } from './cloud.js?v=20261211214302';
 
 let el = null, lastFocus = null;
 const $ = (id) => document.getElementById(id);

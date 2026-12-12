@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211213620';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211213620';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211213620';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211213620';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211213620';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211213620';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211213620';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211213620';
-import { openBoardSettings } from './settings.js?v=20261211213620';
-import { openFeedback } from './feedback.js?v=20261211213620';
-import * as prog from './pzprogress.js?v=20261211213620';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211214302';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211214302';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211214302';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211214302';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211214302';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211214302';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211214302';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211214302';
+import { openBoardSettings } from './settings.js?v=20261211214302';
+import { openFeedback } from './feedback.js?v=20261211214302';
+import * as prog from './pzprogress.js?v=20261211214302';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -996,6 +996,95 @@ function showAt(i, { sound = false, live = false } = {}) {
   scheduleEval();
 }
 
+/* ---------- why the solution beats the game move (worked out from the engine's lines) ---------- */
+const PVAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const PNAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+function materialFor(fen, color) {
+  let mine = 0, theirs = 0;
+  for (const row of new Chess(fen).board()) for (const x of row) if (x) { if (x.color === color) mine += PVAL[x.type]; else theirs += PVAL[x.type]; }
+  return mine - theirs;
+}
+function matWord(n) {
+  n = Math.abs(n);
+  return n >= 9 ? 'about a queen' : n >= 5 ? 'about a rook' : n >= 3 ? 'about a piece' : n === 2 ? 'two pawns' : 'a pawn';
+}
+// Play a line from fen; returns { sans, end (fen), mate (who got mated: 'w'|'b'|null), plies }
+function runLine(fen, ucis, max = 8) {
+  const c = new Chess(fen), sans = [];
+  for (const u of ucis.slice(0, max)) { let mv = null; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* stop */ } if (!mv) break; sans.push(mv); if (c.isGameOver()) break; }
+  return { sans, end: c.fen(), mate: c.isCheckmate() ? c.turn() : null };
+}
+function lineText(fen, moves) {
+  const c = new Chess(fen); let n = c.moveNumber(), w = c.turn() === 'w', out = '';
+  moves.forEach((m, i) => { if (w) out += `${n}. `; else if (i === 0) out += `${n}… `; out += m.san + ' '; if (!w) n++; w = !w; });
+  return out.trim();
+}
+function firstMoveNote(m) {
+  if (m.san.includes('#')) return 'is checkmate';
+  const bits = [];
+  if (m.captured) bits.push(`captures the ${PNAME[m.captured]} on ${m.to}`);
+  if (m.promotion) bits.push(`promotes to a ${PNAME[m.promotion]}`);
+  if (m.san.includes('+')) bits.push('comes with check');
+  return bits.join(' and ');
+}
+async function explainHtml(p) {
+  const me = p.color, opp = me === 'w' ? 'b' : 'w', oppName = me === 'w' ? 'Black' : 'White';
+  const bestUci = pz.solvedUci || p.best, bestSan = pz.solvedSan || p.bestSan;
+  let list = null, played = null;
+  try { list = await topMoves(p.fen); } catch (e) { /* engine busy */ }
+  try { played = await playedEval(p); } catch (e) { /* engine busy */ }
+  const bestScore = list && (list.find((x) => x.move === bestUci) || list[0]);
+  const pct = (e) => (e ? Math.round(povOf(p, e)) : null);
+  const bestLine = runLine(p.fen, bestScore && bestScore.move === bestUci ? bestScore.pv : (p.pv && p.pv[0] === bestUci ? p.pv : [bestUci]));
+  const gameLine = runLine(p.fen, [p.playedUci, ...(p.replyPv || [])]);
+  const m0 = materialFor(p.fen, me);
+  const out = [];
+  // 1. the solution
+  const first = bestLine.sans[0];
+  const note = first ? firstMoveNote(first) : '';
+  const line = esc(lineText(p.fen, bestLine.sans));
+  let why;
+  if (bestLine.mate === opp) why = `<b>${esc(bestSan)}</b> ${note && note !== 'is checkmate' ? note + ' and ' : ''}${bestLine.sans.length > 1 ? `leads to checkmate: ${line}.` : 'is checkmate.'}`;
+  else {
+    const gain = materialFor(bestLine.end, me) - m0;
+    const lead = `<b>${esc(bestSan)}</b>${note ? ' ' + note + ',' : ''}`;
+    why = gain >= 1 ? `${lead} ${note ? 'and' : ''} wins material. After ${line} you're ahead by ${matWord(gain)}.`.replace(', and wins', ' and wins')
+      : gain <= -1 ? `${lead} ${note ? 'and' : ''} gives up ${matWord(gain)} for a winning attack: ${line}.`.replace(', and gives', ' and gives')
+        : `${lead} ${note ? 'and' : ''} keeps your position strong: ${line}.`.replace(', and keeps', ' and keeps');
+    why = why.replace(/\s+/g, ' ');
+  }
+  out.push(why);
+  // 2. the game move
+  const g0 = gameLine.sans[0];
+  if (g0) {
+    let bad = `In the game, <b>${esc(g0.san)}</b>`;
+    const reply = gameLine.sans[1];
+    if (gameLine.mate === me) bad += ` lets ${oppName} force checkmate with best play: ${esc(lineText(p.fen, gameLine.sans))}.`;
+    else {
+      const loss = materialFor(gameLine.end, me) - m0;
+      if (loss <= -1 && reply) bad += ` allows <b>${esc(reply.san)}</b>${reply.captured ? ` (taking your ${PNAME[reply.captured]})` : ''}, and you end up down ${matWord(loss)}: ${esc(lineText(p.fen, gameLine.sans))}.`;
+      else if (reply) bad += ` lets ${oppName} answer <b>${esc(reply.san)}</b>, and the chance is gone: ${esc(lineText(p.fen, gameLine.sans))}.`;
+      else bad += ' misses the chance.';
+    }
+    out.push(bad);
+  }
+  // 3. the numbers
+  const a = pct(bestScore), b = pct(played);
+  if (a !== null && b !== null) out.push(`<span class="small muted">Your winning chances: <b>${a}%</b> after ${esc(bestSan)} vs <b>${b}%</b> after ${esc(p.played)}.</span>`);
+  const tip = TAGS[p.primary] && TAGS[p.primary].tip;
+  if (tip) out.push(`<span class="small muted">Tip: ${esc(tip)}</span>`);
+  return out.map((x) => `<p>${x}</p>`).join('');
+}
+function showExplain(p) {
+  const box = $('pzExplain'); if (!box || !p) return;
+  const key = pkey(p);
+  box.dataset.k = key;
+  box.classList.remove('hidden');
+  box.innerHTML = `<h4>Why ${esc(pz.solvedSan || p.bestSan)} beats ${esc(p.played)}</h4><p class="small muted">Working it out…</p>`;
+  explainHtml(p).then((html) => { if (box.dataset.k === key) box.innerHTML = `<h4>Why ${esc(pz.solvedSan || p.bestSan)} beats ${esc(p.played)}</h4>${html}`; })
+    .catch(() => { if (box.dataset.k === key) box.classList.add('hidden'); });
+}
+
 /* ---------- what you actually played in the game ---------- */
 async function playedEval(p) {
   if (p._played) return p._played;
@@ -1173,6 +1262,7 @@ function loadPuzzle() {
   pzToken++;
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined }, highlight: { custom: new Map() } }); clearMateFx(); return; }
   clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
+  if ($('pzExplain')) { $('pzExplain').classList.add('hidden'); $('pzExplain').innerHTML = ''; delete $('pzExplain').dataset.k; }
   pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
@@ -1215,8 +1305,8 @@ async function onUserMove(orig, dest) {
   }
 
   const token = pzToken;
-  if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) return solved(p, `✓ <b>${esc(mv.san)}</b> — that's it!`, p.pv && p.pv.length ? p.pv : [uci]);
-  if (c.isCheckmate()) return solved(p, `✓ <b>${esc(mv.san)}</b> is checkmate!`, [uci]);
+  if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. That's it!`, p.pv && p.pv.length ? p.pv : [uci]);
+  if (c.isCheckmate()) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. Checkmate!`, [uci]);
   if (p.playedUci && uci === p.playedUci) return wrong(p, mv, token); // the game move is already known to be a mistake
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
   setFeedback('Checking your move…');
@@ -1233,7 +1323,7 @@ async function onUserMove(orig, dest) {
       if (token !== pzToken) return;
       loss = bestW - povOf(p, r); line = [uci, ...(r.pv || [])];
     }
-    if (loss <= 4) return solved(p, `✓ <b>${esc(mv.san)}</b> works too. The engine's first choice was <b>${esc(p.bestSan)}</b>.`, line);
+    if (loss <= 4) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. That works too! The engine's first choice was <b>${esc(p.bestSan)}</b>.`, line);
   } catch (e) { console.warn('Puzzle check failed', e); }
   if (token === pzToken) wrong(p, mv, token);
 }
@@ -1246,6 +1336,7 @@ function wrong(p, mv, token) {
 }
 const AUTO_NEXT_MS = 3000;
 function solved(p, msg, line) {
+  pz.solvedSan = pz.line[pz.base + 1] ? pz.line[pz.base + 1].san : null; pz.solvedUci = line && line[0];
   pzRecord(p, pz.hinted ? 'missed' : 'clean'); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
   playSound('correct');
   appendUcis(pz.base, line);
@@ -1256,11 +1347,12 @@ function solved(p, msg, line) {
   pz.solvedMsg = `${msg} In the game you played ${esc(p.played)}.`;
   updateScore();
   const hasNext = pz.idx < pz.list.length - 1;
-  if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">That was the last puzzle in this set. Step through the line or keep playing.</span>`, 'ok'); return; }
+  if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">That was the last puzzle in this set. Step through the line or keep playing.</span>`, 'ok'); showExplain(p); return; }
   // Go to the next puzzle on its own, unless you choose to look at this one
   pz.analyzing = false;
-  setFeedback(`${pz.solvedMsg}<div class="autonext"><span class="autonext-bar"><i style="animation-duration:${AUTO_NEXT_MS}ms"></i></span><button type="button" class="linkbtn" id="pzAnalyze">Analyze this puzzle</button></div>`, 'ok');
+  setFeedback(`${pz.solvedMsg}<div class="autonext"><span class="autonext-bar"><i style="animation-duration:${AUTO_NEXT_MS}ms"></i></span><button type="button" class="linkbtn" id="pzWhy">Why is ${esc(pz.solvedSan || p.bestSan)} better?</button><button type="button" class="linkbtn" id="pzAnalyze">Analyze</button></div>`, 'ok');
   $('pzAnalyze').addEventListener('click', () => enterAnalysis());
+  $('pzWhy').addEventListener('click', () => enterAnalysis());
   const token = pzToken;
   clearTimeout(pz.autoTimer);
   pz.autoTimer = setTimeout(() => { pz.autoTimer = null; if (token === pzToken && !pz.analyzing && pz.mode === 'review') { pz.idx++; loadPuzzle(); } }, AUTO_NEXT_MS);
@@ -1270,6 +1362,7 @@ function enterAnalysis({ reply = true } = {}) {
   if (pz.analyzing || pz.mode !== 'review') return false;
   clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = true;
   setFeedback(`${pz.solvedMsg || ''}<br><span class="small">${pzBoth ? 'Analyzing: move either side, or step through the line with the arrows.' : 'Analyzing: keep playing from here, or step through the line with the arrows.'}</span>`, 'ok');
+  showExplain(pz.list[pz.idx]);
   // Play the opponent's reply so it's straight back to you
   if (reply && !pzBoth && pz.view === pz.base + 1) {
     const token = pzToken;
@@ -1389,7 +1482,9 @@ $('pzShow').addEventListener('click', () => {
   pzRecord(p, 'missed'); pz.done = true; pz.mode = 'review'; pz.analyzing = true; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
   appendUcis(pz.base, pz.solveLine);
   showAt(pz.base);
-  setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. You played ${esc(p.played)}${p.replySan ? ` (they could answer ${esc(p.replySan)})` : ''}.<br><span class="small">Press ▶ to play through the line, or make your own moves against the engine.</span>`);
+  pz.solvedSan = p.bestSan; pz.solvedUci = p.best;
+  setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. In the game you played ${esc(p.played)}.<br><span class="small">Press ▶ to play through the line, or make your own moves against the engine.</span>`);
+  showExplain(p);
   updateScore();
 });
 
