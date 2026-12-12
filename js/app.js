@@ -1,13 +1,13 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211180650';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211180650';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211180650';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211180650';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211180650';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211180650';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211180650';
-import { openBoardSettings } from './settings.js?v=20261211180650';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211181537';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211181537';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211181537';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211181537';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211181537';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211181537';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211181537';
+import { openBoardSettings } from './settings.js?v=20261211181537';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -755,12 +755,15 @@ function appendUcis(from, ucis) {
   }
   return pz.line.length - 1;
 }
+// After a puzzle: does the engine play the opponent, or do you move both sides?
+let pzBoth = false;
+try { pzBoth = localStorage.getItem('wsc-pz-both') === '1'; } catch (e) { /* ignore */ }
 function canMoveAt(i) {
   const p = pz.list[pz.idx];
   if (!p || i < pz.base) return false;
   const turn = pz.line[i].fen.split(' ')[1];
-  if (turn !== p.color) return false;
-  if (pz.mode === 'solve') return i === pz.base && pz.line.length - 1 === pz.base;
+  if (pz.mode === 'solve') return turn === p.color && i === pz.base && pz.line.length - 1 === pz.base;
+  if (!pzBoth && turn !== p.color) return false;
   return !new Chess(pz.line[i].fen).isGameOver();
 }
 function showAt(i, { sound = false } = {}) {
@@ -772,7 +775,7 @@ function showAt(i, { sound = false } = {}) {
   state.cg.set({
     fen: node.fen, lastMove: node.lm || undefined, check: pz.chess.inCheck(),
     turnColor: pz.chess.turn() === 'w' ? 'white' : 'black',
-    movable: { color: movable ? userColor(p) : undefined, dests: movable ? dests(pz.chess) : new Map() },
+    movable: { color: movable ? (pz.chess.turn() === 'w' ? 'white' : 'black') : undefined, dests: movable ? dests(pz.chess) : new Map() },
   });
   if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
@@ -797,8 +800,8 @@ function renderMoves() {
   const cur = box.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('pzFirst').disabled = $('pzBack').disabled = pz.view === 0;
   $('pzFwd').disabled = $('pzLast').disabled = pz.view >= pz.line.length - 1;
-  const cont = $('pzCont');
-  if (cont) cont.classList.toggle('hidden', pz.mode !== 'review');
+  $('pzReview').classList.toggle('hidden', pz.mode !== 'review');
+  $('pzOpp').querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.o === 'both') === pzBoth));
 }
 
 function updateMeta() {
@@ -860,7 +863,10 @@ async function onUserMove(orig, dest) {
   appendUcis(from, [uci]);
   showAt(from + 1);
   soundForMove(mv);
-  if (pz.mode === 'review') return playOn();
+  if (pz.mode === 'review') {
+    if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
+    return playOn();
+  }
 
   pz.tried.add(pkey(p));
   const token = pzToken;
@@ -897,8 +903,26 @@ function solved(p, msg, line) {
   playSound('correct');
   appendUcis(pz.base, line);
   showAt(pz.base + 1);
-  setFeedback(`${msg} In the game you played ${esc(p.played)}.<br><span class="small">Step through the line with the arrows, or make a move to keep playing against the engine.</span>`, 'ok');
+  setFeedback(`${msg} In the game you played ${esc(p.played)}.<br><span class="small">${pzBoth ? 'Keep moving either side, or step through the line with the arrows.' : 'Keep playing from here, or step through the line with the arrows.'}</span>`, 'ok');
   updateScore();
+  // Play the opponent's reply so it's straight back to you
+  if (!pzBoth) {
+    const token = pzToken;
+    setTimeout(() => {
+      if (token !== pzToken || pz.view !== pz.base + 1) return;
+      if (pz.line.length > pz.base + 2) showAt(pz.base + 2, { sound: true });
+      else playOn();
+    }, 550);
+  }
+}
+function setOpponent(both) {
+  pzBoth = both;
+  try { localStorage.setItem('wsc-pz-both', both ? '1' : '0'); } catch (e) { /* ignore */ }
+  pzToken++; // cancel any pending engine reply
+  showAt(pz.view);
+  const c = new Chess(pz.line[pz.view].fen);
+  if (!both && pz.mode === 'review' && pz.view === pz.line.length - 1 && c.turn() !== pz.list[pz.idx].color && pz.view > pz.base) playOn();
+  else setFeedback(both ? `You're moving both sides. ${c.turn() === 'w' ? 'White' : 'Black'} to move.` : 'The engine plays your opponent.');
 }
 function setCont(kind) {
   const p = pz.list[pz.idx]; if (!p || pz.mode !== 'review') return;
@@ -945,6 +969,7 @@ $('pzBack').addEventListener('click', () => showAt(pz.view - 1));
 $('pzFwd').addEventListener('click', () => showAt(pz.view + 1, { sound: true }));
 $('pzLast').addEventListener('click', () => showAt(pz.line.length - 1));
 $('pzCont').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setCont(b.dataset.c)));
+$('pzOpp').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setOpponent(b.dataset.o === 'both')));
 document.addEventListener('keydown', (e) => {
   if ($('t-puzzles').classList.contains('hidden') || $('report').classList.contains('hidden') || !pz.line) return;
   if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('.bs-backdrop:not(.hidden)')) return;

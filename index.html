@@ -163,7 +163,9 @@ coords.squares:nth-of-type(odd) :nth-child(odd), coords.squares:nth-of-type(even
 .navbtn { width: 44px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); cursor: pointer; }
 .navbtn:hover:not(:disabled) { background: var(--line); }
 .navbtn:disabled { opacity: .35; cursor: default; }
-#pzCont { margin-left: auto; }
+.pzreview { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.pzopp { display: flex; align-items: center; gap: 8px; }
+.pzreview.hidden { display: none; }
 /* Puzzle clock note */
 .pzclock { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; }
 .pzclock svg { flex: none; margin-top: 1px; }
@@ -380,7 +382,10 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
           <button type="button" class="navbtn" id="pzBack" aria-label="Previous move" title="Previous move (←)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg></button>
           <button type="button" class="navbtn" id="pzFwd" aria-label="Next move" title="Next move (→)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 3v10l8-5z"/></svg></button>
           <button type="button" class="navbtn" id="pzLast" aria-label="Last move" title="Last move (End)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M2 3v10l8-5zM11 3h2v10h-2z"/></svg></button>
-          <div class="seg small hidden" id="pzCont" role="group" aria-label="Line to show"><button type="button" data-c="best" class="on">Best line</button><button type="button" data-c="game">Your game</button></div>
+        </div>
+        <div class="pzreview hidden" id="pzReview">
+          <div class="seg small" id="pzCont" role="group" aria-label="Line to show"><button type="button" data-c="best" class="on">Best line</button><button type="button" data-c="game">Your game</button></div>
+          <div class="pzopp"><span class="small muted">Opponent</span><div class="seg small" id="pzOpp" role="group" aria-label="Who moves the opponent"><button type="button" data-o="engine">Engine</button><button type="button" data-o="both">I move it</button></div></div>
         </div>
         <div class="pzclock hidden" id="pzClock" role="note"></div>
         <div class="feedback" id="pzFeedback"></div>
@@ -405,6 +410,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211180650"></script>
+<script type="module" src="js/app.js?v=20261211181537"></script>
 </body>
 </html>

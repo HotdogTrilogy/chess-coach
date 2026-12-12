@@ -1,7 +1,7 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211180650';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211180650';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261211180650';
+import * as cloud from './cloud.js?v=20261211181537';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211181537';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261211181537';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
