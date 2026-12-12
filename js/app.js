@@ -1,24 +1,24 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212072023';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212072023';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212072023';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212072023';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212072023';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212072023';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212072023';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212072023';
-import { openBoardSettings } from './settings.js?v=20261212072023';
-import { openFeedback, openInbox } from './feedback.js?v=20261212072023';
-import { openEndgames } from './endgames.js?v=20261212072023';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212072023';
-import { maybeStartTour } from './tour.js?v=20261212072023';
-import { Annotator } from './annotate.js?v=20261212072023';
-import * as prog from './pzprogress.js?v=20261212072023';
-import * as daily from './daily.js?v=20261212072023';
-import { initInstall, wireInstallButton } from './install.js?v=20261212072023';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212072023';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212072023';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212073140';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212073140';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212073140';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212073140';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212073140';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212073140';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212073140';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212073140';
+import { openBoardSettings } from './settings.js?v=20261212073140';
+import { openFeedback, openInbox } from './feedback.js?v=20261212073140';
+import { openEndgames } from './endgames.js?v=20261212073140';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212073140';
+import { maybeStartTour } from './tour.js?v=20261212073140';
+import { Annotator } from './annotate.js?v=20261212073140';
+import * as prog from './pzprogress.js?v=20261212073140';
+import * as daily from './daily.js?v=20261212073140';
+import { initInstall, wireInstallButton } from './install.js?v=20261212073140';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212073140';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212073140';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1627,6 +1627,9 @@ function updateScore() {
 function loadPuzzle() {
   loadBook();
   const p = pz.list[pz.idx];
+  // a new position is being set up: a soft shuffle of pieces (only when you're looking at the puzzles)
+  if (p && !$('t-puzzles').classList.contains('hidden') && !$('report').classList.contains('hidden') && pz.lastShown !== prog.puzzleKey(p)) playSound('shuffle');
+  if (p) pz.lastShown = prog.puzzleKey(p);
   pzToken++;
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined }, highlight: { custom: new Map() } }); clearMateFx(); return; }
   clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;

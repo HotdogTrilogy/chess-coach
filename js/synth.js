@@ -85,6 +85,10 @@ const RECIPES = {
     wrong: [[0, BELL(330), 0.6, 1], [0.12, BELL(294), 0.6, 1]],
   },
 };
+// A new position being set up: a quick, soft clatter of pieces
+const SHUFFLE_AT = [0, 0.04, 0.075, 0.12, 0.16, 0.205, 0.255], SHUFFLE_G = [0.55, 0.4, 0.6, 0.35, 0.5, 0.32, 0.22], SHUFFLE_P = [1.04, 0.9, 1.13, 0.97, 1.21, 0.88, 1.07];
+const shuffle = (voice) => SHUFFLE_AT.map((at, i) => [at, voice, SHUFFLE_G[i], SHUFFLE_P[i]]);
+RECIPES.tap.shuffle = shuffle(TAP); RECIPES.wood.shuffle = shuffle(WOOD); RECIPES.click.shuffle = shuffle(CLICK); RECIPES.chime.shuffle = shuffle(TAP);
 export const SOUND_STYLES = Object.keys(RECIPES);
 
 export function renderSound(style, kind, sr = 44100) {
@@ -97,7 +101,7 @@ export function renderSound(style, kind, sr = 44100) {
   let peak = 0, last = 0;
   for (let i = 0; i < len; i++) { const a = Math.abs(buf[i]); if (a > peak) peak = a; if (a > 0.0005) last = i; }
   const out = buf.subarray(0, Math.min(len, last + Math.floor(sr * 0.02)));
-  const level = { move: style === 'tap' ? 0.5 : 0.55, capture: 0.65, check: 0.6, correct: 0.45, wrong: 0.45 }[kind] || 0.5;
+  const level = { move: style === 'tap' ? 0.5 : 0.55, capture: 0.65, check: 0.6, correct: 0.45, wrong: 0.45, shuffle: 0.38 }[kind] || 0.5;
   if (peak > 0) for (let i = 0; i < out.length; i++) out[i] *= level / peak;
   for (let i = 0; i < 64 && i < out.length; i++) out[out.length - 1 - i] *= i / 64; // no click at the end
   return out;
