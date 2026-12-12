@@ -1,28 +1,28 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212111109';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212111109';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212111109';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212111109';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212111109';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212111109';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212111109';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212111109';
-import { openBoardSettings } from './settings.js?v=20261212111109';
-import { openFeedback, openInbox } from './feedback.js?v=20261212111109';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212111109';
-import { maybeStartTour } from './tour.js?v=20261212111109';
-import { haptic } from './haptics.js?v=20261212111109';
-import * as REP from './rep.js?v=20261212111109';
-import * as M from './motifs.js?v=20261212111109';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212112844';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212112844';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212112844';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212112844';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212112844';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212112844';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212112844';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212112844';
+import { openBoardSettings } from './settings.js?v=20261212112844';
+import { openFeedback, openInbox } from './feedback.js?v=20261212112844';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212112844';
+import { maybeStartTour } from './tour.js?v=20261212112844';
+import { haptic } from './haptics.js?v=20261212112844';
+import * as REP from './rep.js?v=20261212112844';
+import * as M from './motifs.js?v=20261212112844';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212111109';
-import * as prog from './pzprogress.js?v=20261212111109';
-import * as daily from './daily.js?v=20261212111109';
-import { initInstall, wireInstallButton } from './install.js?v=20261212111109';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212111109';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212111109';
+import { Annotator } from './annotate.js?v=20261212112844';
+import * as prog from './pzprogress.js?v=20261212112844';
+import * as daily from './daily.js?v=20261212112844';
+import { initInstall, wireInstallButton } from './install.js?v=20261212112844';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212112844';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212112844';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1362,7 +1362,7 @@ function lineStory(p, bestLine, me, oppName) {
     if (m.color === opp && m.piece === 'k' && !m.san.startsWith('O-O')) kingMoved = true;
     if (i === 1 && net <= -2) sac = { type: mv[0].piece, by: m };
     if (i >= 2 && m.color === me && !payoff) {
-      const fork = M.forkTargets(c.fen(), m.to, me);
+      const fork = M.forkTargets(c.fen(), m.to, me).filter((t) => t.type !== 'p');
       const disc = M.discovered(before, c.fen(), m.from, m.to, me);
       if (fork.length >= 2) payoff = { m, text: `<b>${esc(m.san)}</b> is a fork: it ${m.san.includes('+') ? 'checks the king and ' : ''}attacks ${fork.filter((t) => t.type !== 'k').map((t) => `the ${M.pieceAt(t)}`).join(' and ') || 'two pieces'} at the same time` };
       else if (disc.length) payoff = { m, text: `<b>${esc(m.san)}</b> uncovers an attack on ${disc[0].target.type === 'k' ? 'the king' : `the ${M.pieceAt(disc[0].target)}`}` };
@@ -1393,79 +1393,164 @@ async function explainHtml(p) {
   // what the opponent does after your game move: the saved reply, or else the engine's answer
   const gpv = p.replyPv && p.replyPv.length ? p.replyPv : (played && played.pv ? (played.pv[0] === p.playedUci ? played.pv.slice(1) : played.pv) : []);
   const gameLine = runLine(p.fen, [p.playedUci, ...gpv]);
-  const out = [];
   const line = (l) => esc(lineText(p.fen, l.sans));
+  const out = [];
+  const opening = new Chess(p.fen).moveNumber() <= 12;
+  const king = (t) => (t.type === 'k' ? `${oppName}'s king` : `the ${M.pieceAt(t)}`);
+  const yourK = (t) => (t.type === 'k' ? 'your king' : `your ${M.pieceAt(t)}`);
+  const and = (arr) => (arr.length > 1 ? arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1] : arr[0] || '');
+
+  const a0 = pct(bestScore), b0 = pct(played);
+  /* ---------- 1. the idea behind the solution ---------- */
   const first = bestLine.sans[0];
-  // 1. the idea behind the solution
-  let why = '';
+  let why = '', showLine = true;
   if (first) {
     const B = `<b>${esc(first.san)}</b>`;
-    const after = new Chess(p.fen); after.move(first.san);
-    const fork = first.san.includes('#') ? [] : M.forkTargets(after.fen(), first.to, me);
-    const disc = M.discovered(p.fen, after.fen(), first.from, first.to, me);
-    const threatsBefore = M.threatened(p.fen, me);
+    const before = new Chess(p.fen), after = new Chess(p.fen); after.move(first.san);
     const cap = M.captures(bestLine.sans, me);
-    let story = null;
-    const gainText = cap.won.length ? `you win ${M.listPieces(cap.won)}${cap.lost.length ? ` for ${M.listPieces(cap.lost)}` : ''}` : '';
+    const gain = cap.won.length ? `you win ${M.listPieces(cap.won)}${cap.lost.length ? ` for ${M.listPieces(cap.lost)}` : ''}` : '';
+    const threatsBefore = M.threatened(p.fen, me);
+    const fork = first.san.includes('#') ? [] : M.forkTargets(after.fen(), first.to, me).filter((t) => t.type !== 'p');
+    const disc = M.discovered(p.fen, after.fen(), first.from, first.to, me);
+    const ps = M.pinsAndSkewers(after.fen(), first.to, me);
     const mt = M.mateThreat(p.fen, me);
     const mtStill = mt && (() => { const t = M.mateThreat(after.fen(), me); return t && t.to === mt.to && t.piece === mt.piece; })();
+    const nt = M.newThreats(p.fen, after.fen(), me);
+    const trap = M.attacks(after.fen(), first.to, me).find((t) => M.trapped(after.fen(), t.sq));
+    const story = lineStory(p, bestLine, me, oppName);
+    const promo = bestLine.sans.find((m) => m.color === me && m.promotion);
+    const guardedBefore = first.captured ? M.guarding(before, first.to) : [];
+    const removed = guardedBefore.find((g) => bestLine.sans.some((m, i) => i > 0 && m.color === me && m.to === g.sq && m.captured));
     const backed = (t) => (t.backers.length ? `, with the ${M.NAME[t.piece]} backed up by the ${M.pieceAt(t.backers[0])}` : '');
-    if (mt && !mtStill && bestLine.mate !== opp) why = `${B} stops a checkmate. ${oppName} was threatening <b>${esc(mt.san)}</b>${backed(mt)}${mt.backers.length ? ', so your king couldn\'t take it' : ''}. ${first.captured ? `It also takes the ${M.NAME[first.captured]}. ` : ''}After ${line(bestLine)}, you're safe.`;
-    else if (bestLine.mate === opp) why = bestLine.sans.length > 1 ? `${B} starts a forced checkmate: ${line(bestLine)}. Every ${oppName} reply loses.` : `${B} is checkmate.`;
-    else if (first.captured && !new Chess(p.fen).attackers(first.to, opp).length) why = `${B} simply takes the undefended ${M.NAME[first.captured]} on ${first.to}.${cap.net > M.VAL[first.captured] ? ` And it gets better: after ${line(bestLine)}, ${gainText}.` : ''}`;
-    else if (first.captured && M.VAL[first.captured] >= 3 && cap.net >= M.VAL[first.captured] - 1) why = `${B} wins the ${M.NAME[first.captured]} on ${first.to}, and ${oppName} can't win the material back: ${line(bestLine)}.`;
-    else if (fork.length >= 2) why = `${B} is a fork: your ${M.NAME[first.piece]} attacks ${fork.map((t) => (t.type === 'k' ? 'the king' : `the ${M.pieceAt(t)}`)).join(' and ')} at once, and ${oppName} can't save everything.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`;
-    else if (disc.length) { const d = disc[0]; why = `${B} is a discovered ${d.target.type === 'k' ? 'check' : 'attack'}: moving it opens a line for your ${M.NAME[d.by.type]} on ${d.by.sq} to hit ${d.target.type === 'k' ? 'the king' : `the ${M.pieceAt(d.target)}`}.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`; }
-    else if (threatsBefore.length && threatsBefore.some((t) => t.sq === first.from) && cap.net >= 0) why = `Your ${M.pieceAt(threatsBefore.find((t) => t.sq === first.from))} was under attack, and ${B} gets it to safety${first.san.includes('+') ? ' with check' : ''}${cap.won.length ? `, and then ${gainText}` : ''}: ${line(bestLine)}.`;
-    else if ((story = lineStory(p, bestLine, me, oppName))) why = `${story}<br><span class="small muted">Full line: ${line(bestLine)}</span>`;
-    else if (cap.net >= 1) why = `${B}${first.san.includes('+') ? ' (with check)' : ''} wins material: after ${line(bestLine)}, ${gainText}.`;
-    else if (cap.net <= -2 && povOf(p, bestScore || {}) >= 60) why = `${B} gives up ${M.listPieces(cap.lost)} on purpose for a strong attack: ${line(bestLine)}.`;
-    else {
+    const payoffText = gain ? ` In the end ${gain}.` : '';
+
+    if (mt && !mtStill && bestLine.mate !== opp) {
+      why = `${B} stops a checkmate. ${oppName} was threatening <b>${esc(mt.san)}</b>${backed(mt)}${mt.backers.length ? ', so your king couldn\'t take it' : ''}.${first.captured ? ` And it takes the ${M.NAME[first.captured]} while it's at it.` : ''}`;
+    } else if (bestLine.mate === opp) {
+      const n = Math.ceil(bestLine.sans.length / 2);
+      why = n <= 1 ? `${B} is checkmate.` : `${B} starts a forced checkmate in ${n}. Every ${oppName} reply loses.`;
+    } else if (first.captured && !before.attackers(first.to, opp).length) {
+      why = `${B} simply takes the undefended ${M.NAME[first.captured]} on ${first.to}.${cap.net > M.VAL[first.captured] ? payoffText : ''}`;
+    } else if (removed) {
+      why = `${B} removes a defender: the ${M.NAME[first.captured]} on ${first.to} was guarding the ${M.pieceAt(removed)}, and once it's gone you can take that too.${payoffText}`;
+    } else if (first.captured && M.VAL[first.captured] >= 3 && cap.net >= M.VAL[first.captured] - 1) {
+      why = `${B} wins the ${M.NAME[first.captured]} on ${first.to}, and ${oppName} can't win the material back.`;
+    } else if (first.captured && M.VAL[first.captured] >= 5 && cap.net >= 3) {
+      why = `${B} wins the ${M.NAME[first.captured]} on ${first.to}. ${oppName} gets a little back, but ${gain}.`;
+    } else if (fork.length >= 2) {
+      why = `${B} is a fork: your ${M.NAME[first.piece]} attacks ${and(fork.map(king))} at once, and ${oppName} can't save everything.${payoffText}`;
+    } else if (ps.length && ps[0].kind === 'pin' && cap.net >= 0) {
+      const x = ps[0];
+      why = `${B} pins the ${M.pieceAt(x.front)}: ${x.absolute ? 'it can\'t move at all, because the king is behind it' : `if it moves, the ${M.pieceAt(x.back)} behind it is lost`}.${payoffText}`;
+    } else if (ps.length && ps[0].kind === 'skewer' && cap.net >= 1) {
+      const x = ps[0];
+      why = `${B} is a skewer: it attacks ${king(x.front)}, and when ${x.front.type === 'k' ? 'the king' : 'it'} moves out of the way, the ${M.pieceAt(x.back)} behind is lost.${payoffText}`;
+    } else if (disc.length) {
+      const d = disc[0];
+      why = `${B} is a discovered ${d.target.type === 'k' ? 'check' : 'attack'}: moving it opens the line for your ${M.NAME[d.by.type]} on ${d.by.sq} to hit ${king(d.target)}.${payoffText}`;
+    } else if (trap && cap.net >= 1) {
+      why = `${B} traps the ${M.pieceAt(trap)}: it's under attack and every square it can run to loses it too.${payoffText}`;
+    } else if (threatsBefore.some((t) => t.sq === first.from) && cap.net >= 0) {
+      const t = threatsBefore.find((x) => x.sq === first.from);
+      const hits = M.attacks(after.fen(), first.to, me).slice(0, 2);
+      why = `Your ${M.pieceAt(t)} was under attack. ${B} gets it to safety${first.san.includes('+') ? ' with check' : hits.length ? `, and from ${first.to} it attacks ${and(hits.map((h) => `the ${M.pieceAt(h)}`))}` : ''}.${payoffText}`;
+    } else if (story) {
+      why = story;
+    } else if (nt.mate) {
+      why = `${B} threatens checkmate with <b>${esc(nt.mate.san)}</b>, and ${oppName} has to spend the next move stopping it.${payoffText}`;
+    } else if (promo) {
+      why = `${B} gets your pawn rolling: in this line it reaches the last rank and becomes a ${M.NAME[promo.promotion]}.`;
+    } else if (nt.pieces.length && cap.net >= 1) {
+      why = `${B} attacks ${and(nt.pieces.slice(0, 2).map((t) => `the ${M.pieceAt(t)}`))}, and ${oppName} can't cover everything.${payoffText}`;
+    } else if (cap.net >= 1) {
+      why = `${B}${first.san.includes('+') ? ', with check,' : ''} wins material.${payoffText}`;
+    } else if (cap.net <= -2 && povOf(p, bestScore || {}) >= 60) {
+      why = `${B} gives up ${M.listPieces(cap.lost)} on purpose, and the attack is worth more than the material.`;
+    } else {
+      // quiet moves: say what they do
       const home = first.color === 'w' ? '1' : '8';
       const hits = M.attacks(after.fen(), first.to, me).slice(0, 2);
-      const what = first.san.startsWith('O-O') ? 'gets your king to safety'
-        : first.san.includes('+') ? 'gives check and keeps the initiative'
-          : 'nb'.includes(first.piece) && first.from[1] === home ? `develops your ${M.NAME[first.piece]}`
-            : first.piece === 'p' && 'cdef'.includes(first.to[0]) ? 'claims space in the center'
-              : hits.length ? `puts pressure on the ${hits.map((t) => M.pieceAt(t)).join(' and ')}`
-                : 'is the solid choice';
-      why = `${B} ${what}, and the position stays healthy: ${line(bestLine)}.`;
+      const passed = first.piece === 'p' && M.isPassed(after, first.to);
+      const endgame = (() => { let n = 0; for (const row of before.board()) for (const x of row) if (x && 'qrbn'.includes(x.type)) n++; return n <= 4; })();
+      const kc = (sq) => { const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1; return Math.max(Math.abs(f - 3.5), Math.abs(r - 3.5)); };
+      let what;
+      if (first.san.startsWith('O-O')) what = 'castles, getting your king to safety and your rook into the game';
+      else if (first.san.includes('+')) what = 'gives check and keeps the initiative';
+      else if (endgame && first.piece === 'k' && kc(first.to) < kc(first.from)) what = 'brings your king toward the center. In an endgame the king is a fighting piece';
+      else if (passed) what = `pushes your passed pawn. Nothing can stop it with a pawn, so ${oppName} has to tie a piece down to it`;
+      else if ('nb'.includes(first.piece) && first.from[1] === home) what = `develops your ${M.NAME[first.piece]}${hits.length ? ` with an attack on the ${M.pieceAt(hits[0])}` : ''}`;
+      else if (first.piece === 'p' && ['c3', 'c6'].includes(first.to) && opening) what = `prepares to push the ${me === 'w' ? 'd-pawn to d4' : 'd-pawn to d5'} with pawn support`;
+      else if (first.piece === 'p' && 'cdef'.includes(first.to[0]) && opening) what = 'claims space in the center';
+      else if (nt.pieces.length) what = `creates a threat against the ${M.pieceAt(nt.pieces[0])}`;
+      else if (first.piece === 'r' && (() => { const f = first.to[0]; let mine = 0, theirs = 0; for (let r = 1; r <= 8; r++) { const x = after.get(f + r); if (x && x.type === 'p') (x.color === me ? mine++ : theirs++); } return mine === 0; })()) what = `puts your rook on the ${first.to[0]}-file, where nothing blocks it`;
+      else if (hits.length) what = `puts pressure on the ${and(hits.map((t) => M.pieceAt(t)))}`;
+      else {
+        const mob = (fen, sq) => { const c = new Chess(fen); if (c.turn() !== me) { const f = fen.split(' '); f[1] = me; f[3] = '-'; try { return new Chess(f.join(' ')).moves({ square: sq }).length; } catch (e) { return 0; } } return c.moves({ square: sq }).length; };
+        const m0 = mob(p.fen, first.from), m1 = mob(after.fen(), first.to);
+        what = m1 >= m0 + 3 ? `makes your ${M.NAME[first.piece]} more active: it goes from ${m0} squares to ${m1}` : 'is a calm, safe move';
+      }
+      const drop = a0 !== null && b0 !== null ? a0 - b0 : 0;
+      why = drop >= 20 ? `There's no trick to find here. The point is to avoid <b>${esc(p.played)}</b>. ${B} ${what}.` : `${B} ${what}.`;
     }
+    // both moves use the same piece: say what the better square does that the other one doesn't
     const g0m = gameLine.sans[0];
-    if (g0m && g0m.from === first.from && g0m.san !== first.san && bestLine.mate !== opp) {
-      // both moves use the same piece: say what the better square does that the other one doesn't
+    if (g0m && g0m.from === first.from && g0m.san !== first.san && bestLine.mate !== opp && !(mt && !mtStill)) {
       const hits = M.attacks(after.fen(), first.to, me).slice(0, 2);
-      const extra = first.san.includes('+') ? 'with check' : hits.length ? `and from ${first.to} it attacks ${hits.map((t) => `the ${M.pieceAt(t)}`).join(' and ')}` : '';
-      why = `Both <b>${esc(first.san)}</b> and <b>${esc(g0m.san)}</b> move your ${M.NAME[first.piece]}${threatsBefore.some((t) => t.sq === first.from) ? ' out of danger' : ''}, but <b>${esc(first.san)}</b> puts it on the better square${extra ? ', ' + extra : ''}: ${line(bestLine)}.${cap.won.length && cap.net > 0 ? ` In that line ${gainText}.` : ''}`;
+      const extra = first.san.includes('+') ? ' with check' : hits.length ? `, where it attacks ${and(hits.map((t) => `the ${M.pieceAt(t)}`))}` : '';
+      const gAfter = new Chess(p.fen); gAfter.move(g0m.san);
+      why = M.enPrise(gAfter, g0m.to, me)
+        ? `Both <b>${esc(first.san)}</b> and <b>${esc(g0m.san)}</b> move your ${M.NAME[first.piece]}, but on ${g0m.to} it can be taken. ${first.to} is safe${extra}.${payoffText}`
+        : `Both <b>${esc(first.san)}</b> and <b>${esc(g0m.san)}</b> move your ${M.NAME[first.piece]}${threatsBefore.some((t) => t.sq === first.from) ? ' out of danger' : ''}, but <b>${esc(first.san)}</b> puts it on the better square${extra}.${payoffText}`;
     }
     if (ver && ver.gap >= 12 && bestLine.mate !== opp) why += ' It\'s the only move that keeps your advantage here.';
+    if (showLine && bestLine.sans.length > 1) why += `<br><span class="small muted">Best line: ${line(bestLine)}</span>`;
   }
   if (why) out.push(why);
-  // 2. what went wrong in the game
+
+  /* ---------- 2. what went wrong in the game ---------- */
   const g0 = gameLine.sans[0];
   if (g0) {
     const who = p.drill ? 'In your games' : 'In the game';
     const G = `<b>${esc(g0.san)}</b>`, reply = gameLine.sans[1];
     const afterG = new Chess(p.fen); afterG.move(g0.san);
+    const afterR = reply ? (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return a; })() : null;
+    const R = reply ? `<b>${esc(reply.san)}</b>` : '';
     const cap = M.captures(gameLine.sans, me);
     const threatsBefore = M.threatened(p.fen, me);
-    const replyFork = reply && !reply.captured ? (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return M.forkTargets(a.fen(), reply.to, opp); })() : [];
-    let bad;
+    const replyFork = reply && afterR && !reply.san.includes('#') ? M.forkTargets(afterR.fen(), reply.to, opp) : [];
+    const replyPS = reply && afterR ? M.pinsAndSkewers(afterR.fen(), reply.to, opp).filter((x) => x.kind === 'pin' && x.front.type !== 'p') : [];
+    const replyMate = afterR && !reply.san.includes('+') ? M.mateThreat(afterR.fen(), me) : null;
+    const bf = bestLine.sans[0];
+    const missed = bf && bf.captured && M.VAL[bf.captured] >= 3 && g0.to !== bf.to && M.captures(bestLine.sans, me).net >= 2 ? `${G} misses that you could take the ${M.NAME[bf.captured]} on ${bf.to}.` : '';
     const mtG = M.mateThreat(afterG.fen(), me);
-    if (gameLine.mate === me && mtG && reply && reply.san === mtG.san) bad = `${who}, ${G} doesn't deal with the threat, and <b>${esc(mtG.san)}</b> is checkmate${mtG.backers.length ? ` (the ${M.NAME[mtG.piece]} is backed up by the ${M.pieceAt(mtG.backers[0])})` : ''}.`;
-    else if (gameLine.mate === me) bad = `${who}, ${G} lets ${oppName} force checkmate: ${line(gameLine)}.`;
-    else if (reply && reply.captured && reply.to === g0.to && M.enPrise(afterG, g0.to, me)) bad = `${who}, ${G} puts your ${M.NAME[g0.piece]} on a square where it can simply be taken: ${line(gameLine)}.`;
-    else if (reply && reply.captured && threatsBefore.some((t) => t.sq === reply.to)) bad = `${who}, ${oppName} was already attacking your ${M.pieceAt(threatsBefore.find((t) => t.sq === reply.to))}, and ${G} doesn't deal with it: ${line(gameLine)}.`;
-    else if (reply && reply.captured && M.enPrise(afterG, reply.to, me)) bad = `${who}, ${G} leaves your ${M.NAME[reply.captured]} on ${reply.to} undefended, and ${oppName} takes it: ${line(gameLine)}.`;
-    else if (replyFork.length >= 2) bad = `${who}, ${G} allows <b>${esc(reply.san)}</b>, a fork of ${replyFork.map((t) => (t.type === 'k' ? 'your king' : `your ${M.pieceAt(t)}`)).join(' and ')}: ${line(gameLine)}.`;
-    else if (cap.net <= -1) bad = `${who}, ${G} lets ${oppName} win ${M.listPieces(cap.lost)}: ${line(gameLine)}.`;
-    else if (reply && (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return M.enPrise(a, g0.to, me); })()) bad = `${who}, after ${G}, ${oppName} answers <b>${esc(reply.san)}</b> and your ${M.NAME[g0.piece]} on ${g0.to} is under attack again: ${line(gameLine)}.`;
-    else if (reply && reply.san.includes('+')) bad = `${who}, ${G} lets ${oppName} start checking with <b>${esc(reply.san)}</b> and take over: ${line(gameLine)}.`;
-    else if (reply) { const rh = (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return M.attacks(a.fen(), reply.to, opp).slice(0, 2); })(); bad = `${who}, ${G} lets ${oppName} answer <b>${esc(reply.san)}</b>${rh.length ? `, hitting your ${rh.map((t) => M.pieceAt(t)).join(' and ')}` : ''}, and your advantage slips away: ${line(gameLine)}.`; }
-    else bad = `${who}, ${G} misses the chance.`;
+    const before = new Chess(p.fen);
+    const notCastled = (() => { const k = before.get(me === 'w' ? 'e1' : 'e8'); return k && k.type === 'k'; })();
+    const undev = M.undeveloped(before, me);
+    const chased = reply && afterR && opening && g0.piece === 'q' && afterR.attackers(g0.to, opp).length && 'pnb'.includes(reply.piece);
+    let bad;
+    if (gameLine.mate === me && mtG && reply && reply.san === mtG.san) bad = `${G} doesn't deal with the threat, and ${R} is checkmate${mtG.backers.length ? ` (the ${M.NAME[mtG.piece]} is backed up by the ${M.pieceAt(mtG.backers[0])})` : ''}.`;
+    else if (gameLine.mate === me) bad = `${G} walks into a forced checkmate.`;
+    else if (reply && reply.captured && reply.to === g0.to && M.enPrise(afterG, g0.to, me)) bad = `${G} puts your ${M.NAME[g0.piece]} on a square where it can simply be taken by ${R}.`;
+    else if (reply && reply.captured && threatsBefore.some((t) => t.sq === reply.to)) bad = `${oppName} was already attacking your ${M.pieceAt(threatsBefore.find((t) => t.sq === reply.to))}, and ${G} doesn't deal with it. ${R} takes it.`;
+    else if (reply && reply.captured && M.enPrise(afterG, reply.to, me)) bad = `${G} leaves your ${M.NAME[reply.captured]} on ${reply.to} without protection, and ${R} takes it.`;
+    else if (replyFork.length >= 2) bad = `${G} allows ${R}, a fork of ${and(replyFork.map(yourK))}.`;
+    else if (replyMate) bad = `After ${G}, ${oppName} plays ${R} and threatens <b>${esc(replyMate.san)}</b>, checkmate.`;
+    else if (replyPS.length) bad = `After ${G}, ${R} pins ${yourK(replyPS[0].front)}${replyPS[0].absolute ? ' to your king' : ` to your ${M.NAME[replyPS[0].back.type]}`}.`;
+    else if (chased) bad = `${G} brings your queen out early, and ${oppName} develops with tempo: ${R} attacks her and she has to move again.`;
+    else if (opening && g0.piece === 'k' && notCastled && !g0.san.startsWith('O-O')) bad = `${G} moves your king and gives up the right to castle, so it stays stuck in the middle.`;
+    else if (cap.net <= -1) bad = `${G} lets ${oppName} win ${M.listPieces(cap.lost)}.`;
+    else if (reply && afterR && M.enPrise(afterR, g0.to, me)) bad = `After ${G}, ${R} attacks your ${M.NAME[g0.piece]} on ${g0.to} again.`;
+    else if (opening && undev >= 2 && 'aghb'.includes(g0.to[0]) && g0.piece === 'p') bad = `${G} spends a move on the edge of the board while ${undev} of your pieces are still at home.`;
+    else if (reply && reply.san.includes('+')) bad = `${G} lets ${oppName} start checking with ${R} and take over.`;
+    else if (reply) { const rh = afterR ? M.attacks(afterR.fen(), reply.to, opp).slice(0, 2) : []; bad = `${G} lets ${oppName} answer ${R}${rh.length ? `, hitting ${and(rh.map(yourK))}` : ''}, and your advantage slips away.`; }
+    else bad = `${G} misses the chance.`;
+    if (missed) bad = /checkmate/.test(bad) ? `${missed} Worse, it walks into a checkmate.` : missed;
+    bad = `${who}, ${bad[0] === '<' ? bad : bad[0].toLowerCase() + bad.slice(1)}`.replace(`${who}, ${oppName.toLowerCase()}`, `${who}, ${oppName}`);
+    if (gameLine.sans.length > 1) bad += `<br><span class="small muted">What happens: ${line(gameLine)}</span>`;
     out.push(bad);
   }
-  // 3. the numbers
+
+  /* ---------- 3. the numbers and a tip ---------- */
   const a = pct(bestScore), b = pct(played);
   if (a !== null && b !== null) out.push(`<span class="small muted">Your winning chances: <b>${a}%</b> after ${esc(bestSan)} vs <b>${b}%</b> after ${esc(p.played)}.</span>`);
   const tip = TAGS[p.primary] && TAGS[p.primary].tip;

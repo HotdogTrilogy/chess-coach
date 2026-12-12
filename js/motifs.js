@@ -90,3 +90,77 @@ export function mateThreat(fen, me) {
   }
   return null;
 }
+
+/* ---------- lines, pins, skewers, traps, threats, passed pawns ---------- */
+const DIRS = { b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
+DIRS.q = [...DIRS.b, ...DIRS.r];
+const sqOf = (f, r) => (f >= 0 && f < 8 && r >= 0 && r < 8 ? 'abcdefgh'[f] + (r + 1) : null);
+// Along each line from a slider of yours: the first enemy piece hit and the one right behind it
+function rays(c, sq) {
+  const p = c.get(sq); if (!p || !DIRS[p.type]) return [];
+  const f0 = sq.charCodeAt(0) - 97, r0 = +sq[1] - 1, out = [];
+  for (const [df, dr] of DIRS[p.type]) {
+    let f = f0 + df, r = r0 + dr, first = null;
+    while (sqOf(f, r)) {
+      const s = sqOf(f, r), x = c.get(s);
+      if (x) {
+        if (!first) { if (x.color === p.color) break; first = { sq: s, type: x.type }; }
+        else { if (x.color !== p.color) out.push({ front: first, back: { sq: s, type: x.type } }); break; }
+      }
+      f += df; r += dr;
+    }
+  }
+  return out;
+}
+// After your move: a pin (front piece can't move without exposing something bigger) or a skewer (bigger piece in front)
+export function pinsAndSkewers(fenAfter, sq, me) {
+  const c = new Chess(fenAfter), out = [];
+  for (const { front, back } of rays(c, sq)) {
+    if (back.type === 'k' || VAL[back.type] > VAL[front.type]) out.push({ kind: 'pin', front, back, absolute: back.type === 'k' });
+    else if ((front.type === 'k' || VAL[front.type] > VAL[back.type]) && back.type !== 'p') out.push({ kind: 'skewer', front, back });
+  }
+  return out;
+}
+// Is the enemy piece on sq trapped: under attack, and every square it can go to loses it too?
+export function trapped(fenWithOwnerToMove, sq) {
+  const c = new Chess(fenWithOwnerToMove), p = c.get(sq);
+  if (!p || p.type === 'k' || p.type === 'p' || p.color !== c.turn()) return false;
+  if (!enPrise(c, sq, p.color)) return false;
+  const moves = c.moves({ square: sq, verbose: true });
+  for (const m of moves) {
+    if (m.captured && VAL[m.captured] >= VAL[p.type]) return false; // it can take something worth as much
+    c.move(m);
+    const lost = enPrise(c, m.to, p.color);
+    c.undo();
+    if (!lost) return false;
+  }
+  return true;
+}
+// What you threaten after your move (if you could move again): pieces you'd win, or a checkmate
+export function newThreats(fenBefore, fenAfter, me) {
+  const before = new Set(threatened(fenBefore, other(me)).map((t) => t.sq));
+  const now = threatened(fenAfter, other(me)).filter((t) => !before.has(t.sq) && t.type !== 'p');
+  const mate = mateThreat(fenAfter, other(me)); // can you mate if it were your move?
+  return { pieces: now, mate };
+}
+export function isPassed(c, sq) {
+  const p = c.get(sq); if (!p || p.type !== 'p') return false;
+  const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, dir = p.color === 'w' ? 1 : -1;
+  for (let ff = f - 1; ff <= f + 1; ff++) for (let rr = r + dir; rr >= 0 && rr < 8; rr += dir) {
+    const s = sqOf(ff, rr); if (!s) continue;
+    const x = c.get(s); if (x && x.type === 'p' && x.color !== p.color) return false;
+  }
+  return true;
+}
+// Which enemy pieces the piece on sq was guarding
+export function guarding(c, sq) {
+  const p = c.get(sq); if (!p) return [];
+  const out = [];
+  for (const t of pieces(c, p.color)) if (t.sq !== sq && t.type !== 'k' && attackersOf(c, t.sq, p.color).includes(sq)) out.push(t);
+  return out;
+}
+export function undeveloped(c, color) {
+  const home = color === 'w' ? { b1: 'n', g1: 'n', c1: 'b', f1: 'b' } : { b8: 'n', g8: 'n', c8: 'b', f8: 'b' };
+  return Object.entries(home).filter(([s, t]) => { const x = c.get(s); return x && x.type === t && x.color === color; }).length;
+}
+export { flipTurn };
