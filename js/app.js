@@ -1,14 +1,15 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211192257';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211192257';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211192257';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211192257';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211192257';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211192257';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211192257';
-import { openBoardSettings } from './settings.js?v=20261211192257';
-import * as prog from './pzprogress.js?v=20261211192257';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211193425';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211193425';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211193425';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211193425';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211193425';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211193425';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211193425';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211193425';
+import { openBoardSettings } from './settings.js?v=20261211193425';
+import * as prog from './pzprogress.js?v=20261211193425';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1195,37 +1196,118 @@ function coachSummary(r) {
     })),
   };
 }
-async function renderCoach(r) {
-  const el = $('t-coach');
-  el.innerHTML = `<div class="card"><h2>AI coach</h2><p class="muted">Claude reads your results and writes a short training plan: what to fix first, what to study in your openings, and a weekly routine.</p><div id="coachBody"><p class="small muted">Checking whether AI coaching is available here…</p></div></div>`;
-  const sample = await getSample();
-  const body = $('coachBody');
-  if (!sample) {
-    document.querySelector('#tabs button[data-t=coach]').classList.add('hidden');
-    return;
-  }
-  body.innerHTML = `<button class="btn" id="coachGo">Write my training plan</button><div class="coach-out" id="coachOut"></div>`;
-  $('coachGo').addEventListener('click', async () => {
-    $('coachGo').disabled = true; $('coachGo').textContent = 'Writing…';
-    const prompt = `You are an experienced, encouraging chess coach. Below is an engine-based analysis of a player's recent online games (JSON). Write a personalized coaching plan for them.
-
-Rules:
+const COACH_PLAN_PROMPT = `Write a personalized coaching plan for this player.
 - Base every point on the data. Refer to their actual openings, moves and patterns.
-- If "habits" has entries (patterns in when/how they play), weave the strongest into "What's costing you the most" and the training plan (e.g. when to play, session limits).
-- Sections, using markdown "## " headings: "What's costing you the most" (top 2-3 issues, why they happen, one concrete habit each), "Your openings" (for their 2-3 most played openings: the key ideas and plans they should know, and fix any repeated slips listed — give the better move and the idea behind it), "This week's training plan" (a 7-day routine of 20-30 min/day mixing puzzles of their weak themes, one opening line, and one endgame topic if relevant).
-- Be concise: under 450 words. Use short bullet points. No preamble.
-
-DATA:
-${JSON.stringify(coachSummary(r))}`;
-    try {
-      const res = await sample(prompt, { modelTier: 'default', onText: ({ text }) => { $('coachOut').innerHTML = md(text); } });
-      $('coachOut').innerHTML = md(res.text);
-      $('coachGo').textContent = 'Rewrite plan'; $('coachGo').disabled = false;
-    } catch (e) {
-      $('coachGo').disabled = false; $('coachGo').textContent = 'Write my training plan';
-      $('coachOut').innerHTML = e && e.code === 'not_granted' ? '<p class="small muted">AI coaching was not allowed. You can still use every other tab.</p>' : `<p class="err">Couldn't get a plan right now${e && e.code === 'rate_limited' ? ' (too many requests — try again in a minute)' : ''}.</p>`;
-    }
-  });
+- If "habits" has entries (patterns in when and how they play), weave the strongest into the plan (for example when to play, session limits).
+- Sections, using markdown "## " headings: "What's costing you the most" (top 2-3 issues, why they happen, one concrete habit each), "Your openings" (their 2-3 most played openings: key ideas and the fix for their early slips), "This week's training" (a simple 7-day routine using puzzles from their own games, with minutes per day).
+- Under 450 words. Short bullet points. No preamble.`;
+const COACH_SUGGEST = ['What should I work on this week?', 'Why do I lose with Black?', 'Which opening should I drop?', 'Am I tilting after losses?', 'How do I stop hanging pieces?'];
+const coach = { backend: null, report: null, plan: '', chat: [], busy: false, status: null };
+const coachKey = () => 'wsc-coach:' + (accountActive() ? 'acct' : 'guest');
+function coachLoad() { try { const o = JSON.parse(localStorage.getItem(coachKey()) || '{}'); coach.plan = o.plan || ''; coach.chat = Array.isArray(o.chat) ? o.chat.slice(-20) : []; } catch (e) { /* ignore */ } }
+function coachSave() { try { localStorage.setItem(coachKey(), JSON.stringify({ plan: coach.plan, chat: coach.chat.slice(-20) })); } catch (e) { /* ignore */ } }
+function coachError(e) {
+  const c = e && e.code;
+  if (c === 'daily_limit') return `You've used today's ${e.limit || ''} coach requests. More tomorrow.`;
+  if (c === 'no_api_key') return "The coach isn't fully set up yet (the AI key is missing).";
+  if (c === 'not_enabled') return "The coach isn't turned on for this account.";
+  if (c === 'not_granted') return 'AI coaching was not allowed. You can still use every other tab.';
+  return "Couldn't reach the coach right now. Try again in a minute.";
+}
+// One place to ask: the Claude preview (sample) or the account gateway
+async function coachRun(mode, messages, onText) {
+  const data = coachSummary(coach.report);
+  if (coach.backend === 'sample') {
+    const convo = messages.map((m) => `${m.role === 'user' ? 'PLAYER' : 'COACH'}: ${m.content}`).join('\n\n');
+    const prompt = `You are an experienced, encouraging chess coach. Ground every claim in this engine-based analysis of the player's games (JSON). Never invent games or statistics.\n\nDATA:\n${JSON.stringify(data)}\n\n${mode === 'plan' ? COACH_PLAN_PROMPT : `Conversation so far:\n${convo}\n\nReply to the player's last message as their coach. Short, practical, bullet points.`}`;
+    const sample = await getSample();
+    const res = await sample(prompt, { modelTier: 'default', onText: ({ text }) => onText(text) });
+    return res.text;
+  }
+  return coachAsk({ mode, data, messages }, onText);
+}
+async function renderCoach(r) {
+  coach.report = r;
+  const el = $('t-coach'), tabBtn = document.querySelector('#tabs button[data-t=coach]');
+  if (el.dataset.built) return; // keep the conversation when the report refreshes
+  if (!coach.backend) {
+    if (await getSample()) coach.backend = 'sample';
+    else if (accountActive()) { coach.status = await coachStatus(); if (coach.status) coach.backend = 'account'; }
+  }
+  if (!coach.backend) { tabBtn.classList.add('hidden'); return; }
+  tabBtn.classList.remove('hidden');
+  el.dataset.built = '1';
+  coachLoad();
+  el.innerHTML = `<div class="card coachcard half">
+      <div class="coach-head"><h2>AI coach</h2><span class="small muted" id="coachUse"></span></div>
+      <p class="muted small">Your coach reads your analyzed games (weak spots, openings and habits) and writes advice for you.</p>
+      <div class="actions"><button class="btn" id="coachGo">${coach.plan ? 'Rewrite my training plan' : 'Write my training plan'}</button></div>
+      <div class="coach-out" id="coachOut">${coach.plan ? md(coach.plan) : ''}</div>
+    </div>
+    <div class="card coachcard half">
+      <div class="coach-head"><h3>Ask your coach</h3><button type="button" class="linkbtn small" id="coachClear">Clear chat</button></div>
+      <div class="coach-chat" id="coachChat"></div>
+      <div class="coach-suggest" id="coachSuggest">${COACH_SUGGEST.map((q) => `<button type="button">${esc(q)}</button>`).join('')}</div>
+      <form class="coach-form" id="coachForm"><textarea id="coachInput" rows="2" maxlength="1500" placeholder="Ask about your games…"></textarea><button class="btn" id="coachSend">Send</button></form>
+    </div>`;
+  renderCoachChat(); renderCoachUse();
+  $('coachGo').addEventListener('click', coachWritePlan);
+  $('coachForm').addEventListener('submit', (e) => { e.preventDefault(); coachSend($('coachInput').value); });
+  $('coachInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); coachSend($('coachInput').value); } });
+  $('coachSuggest').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => coachSend(b.textContent)));
+  $('coachClear').addEventListener('click', () => { coach.chat = []; coachSave(); renderCoachChat(); });
+}
+function coachReset() {
+  coach.backend = null; coach.status = null; coach.plan = ''; coach.chat = [];
+  const el = $('t-coach'); delete el.dataset.built; el.innerHTML = '';
+  document.querySelector('#tabs button[data-t=coach]').classList.add('hidden');
+}
+function renderCoachUse() {
+  const s = coach.status; if (!s || !$('coachUse')) return;
+  $('coachUse').textContent = `${Math.max(0, s.limit - s.used)} of ${s.limit} requests left today`;
+}
+function coachBusy(on) {
+  coach.busy = on;
+  ['coachGo', 'coachSend'].forEach((id) => { if ($(id)) $(id).disabled = on; });
+}
+async function coachWritePlan() {
+  if (coach.busy) return;
+  coachBusy(true);
+  const out = $('coachOut'); const btn = $('coachGo');
+  btn.textContent = 'Writing…'; out.innerHTML = '<p class="small muted">Reading your games…</p>';
+  try {
+    const text = await coachRun('plan', [{ role: 'user', content: COACH_PLAN_PROMPT }], (t) => { out.innerHTML = md(t); });
+    coach.plan = text; coachSave(); out.innerHTML = md(text);
+    if (coach.status) { coach.status.used++; renderCoachUse(); }
+  } catch (e) { out.innerHTML = `<p class="err">${esc(coachError(e))}</p>` + (coach.plan ? md(coach.plan) : ''); }
+  btn.textContent = coach.plan ? 'Rewrite my training plan' : 'Write my training plan';
+  coachBusy(false);
+}
+function renderCoachChat(streaming) {
+  const box = $('coachChat'); if (!box) return;
+  const items = coach.chat.map((m) => `<div class="msg ${m.role}">${m.role === 'user' ? esc(m.content) : md(m.content)}</div>`);
+  if (streaming !== undefined) items.push(`<div class="msg assistant">${streaming ? md(streaming) : '<span class="typing"><i></i><i></i><i></i></span>'}</div>`);
+  box.innerHTML = items.join('') || '<p class="small muted">Ask anything about your games, or tap a suggestion.</p>';
+  box.scrollTop = box.scrollHeight;
+  $('coachSuggest').classList.toggle('hidden', coach.chat.length > 0);
+}
+async function coachSend(q) {
+  q = (q || '').trim(); if (!q || coach.busy) return;
+  coachBusy(true);
+  $('coachInput').value = '';
+  coach.chat.push({ role: 'user', content: q });
+  renderCoachChat('');
+  // Give the coach the plan as earlier context, then the chat
+  const history = (coach.plan ? [{ role: 'user', content: 'Write my training plan.' }, { role: 'assistant', content: coach.plan }] : []).concat(coach.chat);
+  try {
+    const text = await coachRun('chat', history, (t) => renderCoachChat(t));
+    coach.chat.push({ role: 'assistant', content: text || '…' });
+    if (coach.status) { coach.status.used++; renderCoachUse(); }
+  } catch (e) {
+    coach.chat.push({ role: 'assistant', content: coachError(e) });
+  }
+  coachSave(); renderCoachChat(); coachBusy(false);
+  $('coachInput').focus();
 }
 function md(t) {
   const lines = esc(t).split('\n'); let html = ''; let inList = false;
@@ -1242,4 +1324,4 @@ function md(t) {
 loadPrefs();
 renderSaved();
 $('boardSettingsLink').addEventListener('click', (e) => { e.preventDefault(); openBoardSettings(); });
-initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, openBoardSettings, signedOut: () => { stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });
+initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, openBoardSettings, signedOut: () => { coachReset(); stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });

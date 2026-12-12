@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211192257';
-import { makeSync } from './synccore.js?v=20261211192257';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211193425';
+import { makeSync } from './synccore.js?v=20261211193425';
 
 let db = null;
 export async function client() {
@@ -237,4 +237,50 @@ export async function pullAnalyses(userId, since) {
     if (data.length < 500) break;
   }
   return { rows, latest };
+}
+
+/* ---------- AI coach (Supabase Edge Function "coach") ---------- */
+async function coachCall(body, signal) {
+  const c = await client(); if (!c) throw new Error('no_accounts');
+  const { data } = await c.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  if (!token) { const e = new Error('not_signed_in'); e.code = 'not_signed_in'; throw e; }
+  return fetch(SUPABASE_URL + '/functions/v1/coach', {
+    method: 'POST', signal,
+    headers: { Authorization: 'Bearer ' + token, apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+// { enabled, used, limit } or null when this account can't use the coach (or it isn't set up)
+export async function coachStatus() {
+  try {
+    const r = await coachCall({ check: true });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.enabled ? j : null;
+  } catch (e) { return null; }
+}
+// Streams the coach's reply; onText gets the text so far. Resolves with the full text.
+export async function coachAsk({ mode, data, messages }, onText, signal) {
+  const r = await coachCall({ mode, data, messages }, signal);
+  if (!r.ok) {
+    let j = {}; try { j = await r.json(); } catch (e) { /* not json */ }
+    const err = new Error(j.error || 'coach_error'); err.code = j.error || 'coach_error'; err.limit = j.limit; throw err;
+  }
+  const reader = r.body.getReader(); const dec = new TextDecoder();
+  let buf = '', text = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
+      if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') { text += ev.delta.text; onText(text); }
+      else if (ev.type === 'error') { const err = new Error('ai_error'); err.code = 'ai_error'; throw err; }
+    }
+  }
+  return text;
 }
