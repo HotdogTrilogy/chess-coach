@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211193425';
-import { makeSync } from './synccore.js?v=20261211193425';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261211194257';
+import { makeSync } from './synccore.js?v=20261211194257';
 
 let db = null;
 export async function client() {
@@ -17,6 +17,8 @@ export async function client() {
 }
 
 /* ---------- auth ---------- */
+// Fresh copy of the signed-in user from the server (picks up changes made in Supabase since sign-in)
+export async function refreshedUser() { const c = await client(); if (!c) return null; try { const { data } = await c.auth.getUser(); return data && data.user ? data.user : null; } catch (e) { return null; } }
 export async function currentUser() { const c = await client(); if (!c) return null; const { data } = await c.auth.getSession(); return data.session ? data.session.user : null; }
 export async function signUp(email, password) {
   const c = await client();

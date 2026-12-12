@@ -1,15 +1,15 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211193425';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211193425';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211193425';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211193425';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211193425';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211193425';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211193425';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211193425';
-import { openBoardSettings } from './settings.js?v=20261211193425';
-import * as prog from './pzprogress.js?v=20261211193425';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211194257';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211194257';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211194257';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211194257';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211194257';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211194257';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211194257';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211194257';
+import { openBoardSettings } from './settings.js?v=20261211194257';
+import * as prog from './pzprogress.js?v=20261211194257';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1232,9 +1232,10 @@ async function renderCoach(r) {
   if (el.dataset.built) return; // keep the conversation when the report refreshes
   if (!coach.backend) {
     if (await getSample()) coach.backend = 'sample';
-    else if (accountActive()) { coach.status = await coachStatus(); if (coach.status) coach.backend = 'account'; }
+    else if (accountActive() && coachPreview()) { coach.status = await coachStatus(); coach.backend = coach.status ? 'account' : 'shelved'; }
   }
   if (!coach.backend) { tabBtn.classList.add('hidden'); return; }
+  if (coach.backend === 'shelved') { tabBtn.classList.remove('hidden'); renderCoachShelved(el); return; }
   tabBtn.classList.remove('hidden');
   el.dataset.built = '1';
   coachLoad();
@@ -1256,6 +1257,28 @@ async function renderCoach(r) {
   $('coachInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); coachSend($('coachInput').value); } });
   $('coachSuggest').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => coachSend(b.textContent)));
   $('coachClear').addEventListener('click', () => { coach.chat = []; coachSave(); renderCoachChat(); });
+}
+// Only for accounts with the preview flag, until the coach gateway is set up
+function renderCoachShelved(el) {
+  el.innerHTML = `<div class="card coachcard shelved">
+    <div class="coach-head"><h2>AI coach</h2><span class="pill">Shelved · only you can see this</span></div>
+    <p>Built and ready to switch on. It isn't running yet, so it costs nothing.</p>
+    <h3>What it will do</h3>
+    <ul class="coach-list">
+      <li><b>Write a training plan</b> from your analyzed games: what's costing you the most, fixes for your openings, and a 7-day routine using puzzles from your own games.</li>
+      <li><b>Ask your coach</b>: chat about your own games ("Why do I lose with Black?"), grounded in your real stats.</li>
+      <li>Only accounts you allow can use it, with a daily cap so costs can't run away.</li>
+    </ul>
+    <details class="coach-steps"><summary>How to switch it on (about 10 minutes)</summary>
+      <ol>
+        <li>At console.anthropic.com, add a little credit under Billing and create an API key. Keep it private.</li>
+        <li>In Supabase: Edge Functions → Secrets → add <code>ANTHROPIC_API_KEY</code> with that key.</li>
+        <li>Edge Functions → Deploy a new function → Via Editor. Name it <code>coach</code>, paste the code from <code>supabase/functions/coach/index.ts</code> in the GitHub project, and deploy (keep JWT verification on).</li>
+        <li>SQL Editor: run <code>supabase/coach.sql</code> from the GitHub project, then add yourself:<br><code>insert into public.coach_access (user_id) select id from auth.users where email = 'YOUR-EMAIL';</code></li>
+      </ol>
+      <p class="small muted">After that, refresh and this tab turns into the real coach.</p>
+    </details>
+  </div>`;
 }
 function coachReset() {
   coach.backend = null; coach.status = null; coach.plan = ''; coach.chat = [];

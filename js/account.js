@@ -1,8 +1,8 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211193425';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211193425';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261211193425';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211193425';
+import * as cloud from './cloud.js?v=20261211194257';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211194257';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261211194257';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211194257';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -10,6 +10,8 @@ let user = null, profile = null, lib = null;
 let mode = 'create';   // signed-out tab
 
 export function accountActive() { return !!(user && profile && lib); }
+// Accounts flagged for the AI coach preview (set in Supabase: user metadata coach_preview = true)
+export function coachPreview() { return !!(user && user.user_metadata && user.user_metadata.coach_preview); }
 const esc = (s) => H.esc(s);
 const names = () => [profile?.chesscom, profile?.lichess].filter(Boolean);
 const siteName = (p) => (p === 'lichess' ? 'Lichess' : 'Chess.com');
@@ -139,6 +141,8 @@ function renderRecovery() {
 /* ---------- signed in ---------- */
 async function enter(u, fresh) {
   user = u;
+  // pick up account flags changed in Supabase since this sign-in (e.g. the AI coach preview)
+  try { const fu = await Promise.race([cloud.refreshedUser(), new Promise((r) => setTimeout(() => r(null), 2500))]); if (fu && fu.id === u.id) user = u = fu; } catch (e) { /* keep the saved copy */ }
   // Board look follows the account across devices
   if (u.user_metadata && u.user_metadata.board) adoptRemote(u.user_metadata.board);
   setRemoteSave((p) => cloud.saveBoardPrefs(p));
