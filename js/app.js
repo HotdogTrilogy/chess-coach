@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212150748';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212150748';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212150748';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212150748';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212150748';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212150748';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212150748';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212150748';
-import { openBoardSettings } from './settings.js?v=20261212150748';
-import { openFeedback, openInbox } from './feedback.js?v=20261212150748';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212150748';
-import { maybeStartTour } from './tour.js?v=20261212150748';
-import { haptic } from './haptics.js?v=20261212150748';
-import * as REP from './rep.js?v=20261212150748';
-import * as M from './motifs.js?v=20261212150748';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212151104';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212151104';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212151104';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212151104';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212151104';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212151104';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212151104';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212151104';
+import { openBoardSettings } from './settings.js?v=20261212151104';
+import { openFeedback, openInbox } from './feedback.js?v=20261212151104';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212151104';
+import { maybeStartTour } from './tour.js?v=20261212151104';
+import { haptic } from './haptics.js?v=20261212151104';
+import * as REP from './rep.js?v=20261212151104';
+import * as M from './motifs.js?v=20261212151104';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212150748';
-import * as prog from './pzprogress.js?v=20261212150748';
-import * as daily from './daily.js?v=20261212150748';
-import { initInstall, wireInstallButton } from './install.js?v=20261212150748';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212150748';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212150748';
+import { Annotator } from './annotate.js?v=20261212151104';
+import * as prog from './pzprogress.js?v=20261212151104';
+import * as daily from './daily.js?v=20261212151104';
+import { initInstall, wireInstallButton } from './install.js?v=20261212151104';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212151104';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212151104';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1033,7 +1033,7 @@ function openDrillBoard(drills, start) {
 }
 // Endgames you let slip, played out on the training board against the engine
 function egPuzzle(e) {
-  return { endgame: true, fen: e.fen, color: e.color, goal: e.goal, evalText: e.evalText, opponent: e.opponent, moveNo: e.moveNo, date: e.date, link: e.link, outcome: e.outcome, key: e.key, played: 'endgame', best: null, pv: [], tags: [], cls: 'endgame' };
+  return { endgame: true, fen: e.fen, color: e.color, goal: e.goal, evalText: e.evalText, opponent: e.opponent, moveNo: e.moveNo, date: e.date, link: e.link, outcome: e.outcome, tc: e.tc || null, left: e.left ?? null, key: e.key, played: 'endgame', best: null, pv: [], tags: [], cls: 'endgame' };
 }
 function openEndgameBoard(list, start = 0) {
   pz.egList = list.map(egPuzzle);
@@ -2194,7 +2194,7 @@ async function egCheck(p, at, mv) {
   const token = pzToken, c = new Chess(pz.line[at].fen);
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
   egClockStop();
-  if (pz.egClock && pz.egClock.on && !pz.egOver) pz.egClock.left += EG_INC;
+  if (pz.egClock && pz.egClock.on && !pz.egOver) pz.egClock.left += pz.egClock.inc * 1000;
   const finish = (ok, msg) => egFinish(p, ok, msg);
   if (c.isCheckmate()) return finish(true, `✓ <b>${esc(mv.san)}</b> is checkmate. Converted!`);
   if (c.isGameOver()) return p.goal === 'win' ? finish(false, `<b>${esc(mv.san)}</b> ends it in a draw. The win slipped away. Press ◀ to try another move.`) : finish(true, '✓ Draw. You held it!');
@@ -2233,20 +2233,33 @@ function egFinish(p, ok, msg) {
   showAt(pz.view); updateScore(); egClockRender();
 }
 /* ---------- endgame clock: optional time control for the endgame trainer ---------- */
-const EG_INC = 2000; // +2 seconds a move
-const EG_TIMES = [0, 60, 180, 300];
-let egClockSec = (() => { try { const v = +localStorage.getItem('wsc-eg-clock'); return EG_TIMES.includes(v) ? v : 0; } catch (e) { return 0; } })();
+// Clock choices: off, 1+0, 1+1, or the clock from the real game (the time you had left there, plus its increment)
+const fmtTc = (tc) => `${tc.base % 60 ? tc.base + 's' : tc.base / 60}+${tc.inc}`;
+let egClockMode = (() => { try { const v = localStorage.getItem('wsc-eg-clock'); return ['off', '1+0', '1+1', 'game'].includes(v) ? v : v === '60' ? '1+0' : 'off'; } catch (e) { return 'off'; } })();
+function egClockSpec(p) {
+  if (egClockMode === '1+0') return { base: 60, inc: 0 };
+  if (egClockMode === '1+1') return { base: 60, inc: 1 };
+  if (egClockMode === 'game' && p && p.tc) return { base: p.left != null ? Math.max(1, p.left) : p.tc.base, inc: p.tc.inc, game: true };
+  return null;
+}
 function egTools() {
   const box = $('egTools'); if (!box) return;
-  box.innerHTML = `<div class="an-row"><span class="small muted">Clock</span><div class="seg small" id="egClockSeg" role="group" aria-label="Time control">${EG_TIMES.map((t) => `<button type="button" data-s="${t}" class="${t === egClockSec ? 'on' : ''}">${t ? t / 60 + ' min' : 'Off'}</button>`).join('')}</div><span class="eg-clock hidden" id="egClockNum" role="timer" aria-live="off"></span></div>${egClockSec ? '<span class="small muted">+2 seconds a move. Run out and the try counts as a miss.</span>' : ''}`;
+  const p = pz.list[pz.idx], tc = p && p.tc;
+  const opts = [['off', 'Off'], ['1+0', '1 min'], ['1+1', '1 + 1'], ['game', tc ? `Game (${fmtTc(tc)})` : 'Game']];
+  const spec = egClockSpec(p);
+  let note = '';
+  if (egClockMode === 'game' && !tc) note = "This game didn't record a clock, so it's untimed.";
+  else if (spec && spec.game) note = p.left != null ? `You start with the ${fmtClock(spec.base)} you had left in the game${spec.inc ? `, +${spec.inc}s a move` : ''}.` : `The game's full clock${spec.inc ? `, +${spec.inc}s a move` : ''}.`;
+  else if (spec) note = `${spec.inc ? `+${spec.inc}s a move. ` : ''}Run out and the try counts as a miss.`;
+  box.innerHTML = `<div class="an-row"><span class="small muted">Clock</span><div class="seg small" id="egClockSeg" role="group" aria-label="Time control">${opts.map(([v, l]) => `<button type="button" data-s="${v}" class="${v === egClockMode ? 'on' : ''}"${v === 'game' && !tc ? ' title="No clock was recorded for this game"' : ''}>${l}</button>`).join('')}</div><span class="eg-clock hidden" id="egClockNum" role="timer" aria-live="off"></span></div>${note ? `<span class="small muted">${note}</span>` : ''}`;
   box.querySelectorAll('#egClockSeg button').forEach((b) => b.addEventListener('click', () => {
-    egClockSec = +b.dataset.s; try { localStorage.setItem('wsc-eg-clock', String(egClockSec)); } catch (e) { /* ignore */ }
+    egClockMode = b.dataset.s; try { localStorage.setItem('wsc-eg-clock', egClockMode); } catch (e) { /* ignore */ }
     // a new clock starts the position over
     if (pz.line && pz.line.length - 1 > pz.base || pz.egOver) { pz.egKeepRecord = pz.egRecorded; loadPuzzle(); }
     else { egTools(); egClockReset(); egClockStart(); }
   }));
 }
-function egClockReset() { egClockStop(); pz.egClock = { on: egClockSec > 0, left: egClockSec * 1000, timer: null, last: 0 }; egClockRender(); }
+function egClockReset() { egClockStop(); const sp = egClockSpec(pz.list[pz.idx]); pz.egClock = { on: !!sp, left: sp ? sp.base * 1000 : 0, inc: sp ? sp.inc : 0, timer: null, last: 0 }; egClockRender(); }
 function egClockRender() {
   const el = $('egClockNum'); if (!el) return;
   const c = pz.egClock;

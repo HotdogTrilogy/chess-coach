@@ -628,7 +628,7 @@ export function buildReport(games) {
     if (!m && g.outcome === 'loss') { m = g.userMoves.find((x) => x.phase === 'endgame' && x.wpBefore >= 35 && x.wpBefore < 80 && x.loss >= 20); goal = 'draw'; }
     if (!m) continue;
     const fen = g.plies[m.i].before;
-    rep.endgames.push({ fen, color: m.color, goal, evalText: fmtEv(m), wp: m.wpBefore, opponent: g.opponent, moveNo: Math.floor(m.i / 2) + 1, date: g.date, link: g.link, outcome: g.outcome, key: fen.split(' ').slice(0, 4).join(' ') + '|endgame' });
+    rep.endgames.push({ fen, color: m.color, goal, evalText: fmtEv(m), wp: m.wpBefore, opponent: g.opponent, moveNo: Math.floor(m.i / 2) + 1, date: g.date, link: g.link, outcome: g.outcome, tc: g.tc && g.tc.base ? { base: g.tc.base, inc: g.tc.inc || 0 } : null, left: m.clockBefore ?? null, key: fen.split(' ').slice(0, 4).join(' ') + '|endgame' });
   }
   rep.endgames.sort((a, b) => (a.goal === b.goal ? 0 : a.goal === 'win' ? -1 : 1) || b.wp - a.wp);
 
