@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211191909';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211191909';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211191909';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211191909';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211191909';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211191909';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211191909';
-import { openBoardSettings } from './settings.js?v=20261211191909';
-import * as prog from './pzprogress.js?v=20261211191909';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211192257';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211192257';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211192257';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211192257';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211192257';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211192257';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211192257';
+import { openBoardSettings } from './settings.js?v=20261211192257';
+import * as prog from './pzprogress.js?v=20261211192257';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -398,6 +398,28 @@ function refreshReport() {
 function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; }
 $('stop').addEventListener('click', () => { state.stop = true; $('stop').disabled = true; $('progText').textContent = 'Finishing the current game…'; setTimeout(() => { $('stop').disabled = false; }, 3000); });
 $('again').addEventListener('click', () => { show('report', false); show('setup'); renderSaved(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+/* ---------- quick mute on the puzzle board ---------- */
+const ICON_SOUND_ON = '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z" fill="currentColor"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.8a6 6 0 0 1 0 8.4"/></svg>';
+const ICON_SOUND_OFF = '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z" fill="currentColor"/><path d="M11 6l3.5 4M14.5 6L11 10"/></svg>';
+function renderMute() {
+  const p = getPrefs(), off = p.muted || p.sound === 'off';
+  const b = $('pzMute');
+  b.innerHTML = off ? ICON_SOUND_OFF : ICON_SOUND_ON;
+  b.classList.toggle('on', off);
+  b.setAttribute('aria-pressed', String(off));
+  b.title = b.ariaLabel = off ? 'Turn sounds on' : 'Mute sounds';
+  b.setAttribute('aria-label', b.title);
+}
+$('pzMute').addEventListener('click', () => {
+  const p = getPrefs();
+  if (p.sound === 'off') updateBoardPrefs({ sound: 'tap', muted: false }); // sounds were switched off in settings: turn the default back on
+  else updateBoardPrefs({ muted: !p.muted });
+  renderMute();
+  if (!getPrefs().muted) playSound('move');
+});
+onPrefsChange(renderMute);
+renderMute();
 
 /* ---------- logo: back to the home page ---------- */
 $('homeLink').addEventListener('click', (e) => {

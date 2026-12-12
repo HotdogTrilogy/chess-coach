@@ -1,7 +1,7 @@
 // "Board and pieces" settings panel with a live preview board.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { THEMES, PIECE_SETS, ANIMATION, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261211191909';
+import { THEMES, PIECE_SETS, ANIMATION, getPrefs, update, reset, cgOptions, onPrefsChange, playSound, soundForMove, colors } from './board.js?v=20261211192257';
 
 const PREVIEW_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 2 5';
 let el = null, cg = null, chess = null, unsub = null, lastFocus = null;
@@ -66,7 +66,7 @@ function bindControls() {
   el.querySelectorAll('[data-pieces]').forEach((b) => b.addEventListener('click', () => { update({ pieces: b.dataset.pieces }); rerender(); }));
   el.querySelectorAll('[data-flag]').forEach((i) => i.addEventListener('change', () => update({ [i.dataset.flag]: i.checked })));
   el.querySelectorAll('[data-anim]').forEach((b) => b.addEventListener('click', () => { update({ anim: b.dataset.anim }); rerender(); }));
-  el.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', () => { update({ sound: b.dataset.sound }); rerender(); if (b.dataset.sound !== 'off') playSound('move'); }));
+  el.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', () => { update({ sound: b.dataset.sound, muted: false }); rerender(); if (b.dataset.sound !== 'off') playSound('move'); }));
   const vol = $('bsVol');
   if (vol) vol.addEventListener('change', () => { update({ volume: vol.value / 100 }); playSound('move'); });
   const test = $('bsTest');

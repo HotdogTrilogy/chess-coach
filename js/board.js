@@ -1,4 +1,4 @@
-import { renderSound } from './synth.js?v=20261211191909';
+import { renderSound } from './synth.js?v=20261211192257';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
@@ -24,7 +24,7 @@ export const PIECE_SETS = [
   { id: 'firi', name: 'Firi' }, { id: 'pixel', name: 'Pixel' }, { id: 'letters', name: 'Letters' },
 ];
 export const ANIMATION = { off: 0, fast: 120, normal: 200, slow: 320 };
-export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, v: 3 };
+export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, muted: false, v: 3 };
 
 const KEY = 'wsc-board';
 // Settings saved before the new sounds had sound off by default: switch those to the new Wood sound once
@@ -119,7 +119,7 @@ function bufferFor(a, style, kind) {
 // kind: move | capture | check | correct | wrong
 export function playSound(kind, styleOverride) {
   const style = styleOverride || prefs.sound;
-  if (!style || style === 'off') return;
+  if (!style || style === 'off' || (prefs.muted && !styleOverride)) return;
   const a = audio(); if (!a) return;
   try {
     const b = bufferFor(a, style, kind); if (!b) return;
