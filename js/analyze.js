@@ -75,6 +75,31 @@ export class Engine {
       this.send('go movetime ' + movetime);
     });
   }
+  // Top n moves with scores (WHITE's point of view): [{ move, cp|mate, pv }], best first.
+  analyseMulti(fen, movetime = 400, n = 8) {
+    return new Promise((resolve) => {
+      const lines = new Map();
+      const whiteToMove = fen.split(' ')[1] === 'w';
+      const sign = whiteToMove ? 1 : -1;
+      const h = (line) => {
+        if (line.startsWith('info') && line.includes(' pv ')) {
+          const k = parseInt((line.match(/multipv (\d+)/) || [0, 1])[1], 10);
+          const m = line.match(/score (cp|mate) (-?\d+)/);
+          if (!m || / (upper|lower)bound/.test(line)) return;
+          const pv = line.split(' pv ')[1].trim().split(/\s+/);
+          lines.set(k, m[1] === 'cp' ? { move: pv[0], cp: parseInt(m[2], 10) * sign, pv } : { move: pv[0], mate: parseInt(m[2], 10) * sign, pv });
+        } else if (line.startsWith('bestmove')) {
+          this.handlers = this.handlers.filter((x) => x !== h);
+          this.send('setoption name MultiPV value 1');
+          resolve([...lines.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]));
+        }
+      };
+      this.handlers.push(h);
+      this.send('setoption name MultiPV value ' + n);
+      this.send('position fen ' + fen);
+      this.send('go movetime ' + movetime);
+    });
+  }
   stop() { this.send('stop'); }
   terminate() { try { this.worker.terminate(); } catch (e) { /* ignore */ } }
 }
@@ -501,6 +526,10 @@ export function buildReport(games) {
             moveNo: Math.floor(m.i / 2) + 1, color: m.color, opponent: g.opponent, link: g.link, date: g.date, replySan: m.replySan,
             mateIn: m.mateIn, endTheme: m.endTheme,
             clock: clockNote(g, m),
+            playedUci: g.plies[m.i].uci,
+            priorFen: g.plies[Math.max(0, m.i - 10)].before,
+            prior: g.plies.slice(Math.max(0, m.i - 10), m.i).map((x) => x.uci),
+            gameNext: g.plies.slice(m.i, m.i + 10).map((x) => x.uci),
           });
         }
       }

@@ -151,6 +151,19 @@ coords.squares:nth-of-type(odd) :nth-child(even), coords.squares:nth-of-type(eve
 .orientation-white .ranks :nth-child(even), .orientation-white .files :nth-child(odd),
 .orientation-black .ranks :nth-child(odd), .orientation-black .files :nth-child(even),
 coords.squares:nth-of-type(odd) :nth-child(odd), coords.squares:nth-of-type(even) :nth-child(even) { color: var(--board-light); }
+/* Puzzle moves + navigation */
+.pzmoves { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; margin-top: 10px; padding: 6px 8px; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; scrollbar-width: thin; white-space: nowrap; }
+.pzmoves .mn { color: var(--muted); font-size: 12px; margin: 0 1px 0 6px; }
+.pzmoves .mv { border: 0; background: none; font: inherit; color: var(--ink); padding: 3px 6px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+.pzmoves .mv.before { color: var(--muted); font-weight: 400; }
+.pzmoves .mv:hover { background: var(--line); }
+.pzmoves .mv.cur { background: var(--accent); color: #fff; }
+.pzmark { color: var(--accent); font-size: 12px; margin: 0 4px; }
+.pznav { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.navbtn { width: 44px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); cursor: pointer; }
+.navbtn:hover:not(:disabled) { background: var(--line); }
+.navbtn:disabled { opacity: .35; cursor: default; }
+#pzCont { margin-left: auto; }
 /* Puzzle clock note */
 .pzclock { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; }
 .pzclock svg { flex: none; margin-top: 1px; }
@@ -361,14 +374,22 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
         <p class="muted small">Each position is one where you went wrong. Find the move you missed.</p>
         <div class="chips" id="pzFilters"></div>
         <div class="board-wrap"><div class="board" id="board"></div></div>
+        <div class="pzmoves" id="pzMoves" aria-label="Moves"></div>
+        <div class="pznav">
+          <button type="button" class="navbtn" id="pzFirst" aria-label="First move" title="First move (Home)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3 3h2v10H3zM14 3v10L6 8z"/></svg></button>
+          <button type="button" class="navbtn" id="pzBack" aria-label="Previous move" title="Previous move (←)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 3v10L4 8z"/></svg></button>
+          <button type="button" class="navbtn" id="pzFwd" aria-label="Next move" title="Next move (→)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 3v10l8-5z"/></svg></button>
+          <button type="button" class="navbtn" id="pzLast" aria-label="Last move" title="Last move (End)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M2 3v10l8-5zM11 3h2v10h-2z"/></svg></button>
+          <div class="seg small hidden" id="pzCont" role="group" aria-label="Line to show"><button type="button" data-c="best" class="on">Best line</button><button type="button" data-c="game">Your game</button></div>
+        </div>
         <div class="pzclock hidden" id="pzClock" role="note"></div>
         <div class="feedback" id="pzFeedback"></div>
         <p class="small muted" id="pzMeta"></p>
         <div class="actions">
-          <button class="btn ghost" id="pzPrev">◀ Prev</button>
+          <button class="btn ghost" id="pzPrev">◀ Previous puzzle</button>
           <button class="btn secondary" id="pzHint">Hint</button>
           <button class="btn secondary" id="pzShow">Show answer</button>
-          <button class="btn" id="pzNext">Next ▶</button>
+          <button class="btn" id="pzNext">Next puzzle ▶</button>
         </div>
         <p class="small muted" id="pzScore" style="margin-top:10px"></p>
       </div>
@@ -384,6 +405,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211174523"></script>
+<script type="module" src="js/app.js?v=20261211180006"></script>
 </body>
 </html>

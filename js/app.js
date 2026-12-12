@@ -1,13 +1,13 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211174523';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211174523';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211174523';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211174523';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211174523';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211174523';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211174523';
-import { openBoardSettings } from './settings.js?v=20261211174523';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211180006';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211180006';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211180006';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211180006';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211180006';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211180006';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211180006';
+import { openBoardSettings } from './settings.js?v=20261211180006';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -653,7 +653,7 @@ function renderOpenings(r) {
 }
 
 /* ---------- puzzles ---------- */
-const pz = { list: [], all: [], idx: 0, filter: 'all', solved: new Set(), tried: new Set(), chess: null, done: false };
+const pz = { list: [], all: [], idx: 0, filter: 'all', solved: new Set(), tried: new Set(), chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.solved = new Set(); pz.tried = new Set();
@@ -694,23 +694,113 @@ function dests(chess) {
   for (const m of chess.moves({ verbose: true })) { if (!d.has(m.from)) d.set(m.from, []); d.get(m.from).push(m.to); }
   return d;
 }
-function loadPuzzle() {
-  const p = pz.list[pz.idx];
-  if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
-  pz.chess = new Chess(p.fen); pz.done = false;
-  const color = p.color === 'w' ? 'white' : 'black';
-  const look = cgOptions();
-  const cfg = {
-    ...look,
-    fen: p.fen, orientation: color, turnColor: color, lastMove: undefined, check: pz.chess.inCheck(),
-    movable: { ...look.movable, free: false, color, dests: dests(pz.chess), events: { after: onUserMove } },
-    drawable: { autoShapes: [] },
-  };
-  if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
-  setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
-  updateMeta();
-  updateScore();
+/* ---------- puzzle engine: its own worker, so answers never wait behind background analysis ---------- */
+let pzEnginePromise = null, pzQueue = Promise.resolve();
+function puzzleEngine() {
+  if (!pzEnginePromise) {
+    pzEnginePromise = (async () => {
+      let lastErr;
+      for (const url of await engineCandidates()) {
+        const e = new Engine(url);
+        try { await Promise.race([e.init(), new Promise((_, rej) => setTimeout(() => rej(new Error('Engine start timeout')), 20000))]); return e; }
+        catch (err) { lastErr = err; e.terminate(); }
+      }
+      throw lastErr || new Error('No engine available');
+    })();
+    pzEnginePromise.catch(() => { pzEnginePromise = null; });
+  }
+  return pzEnginePromise;
 }
+// One job at a time on the puzzle engine
+function pzRun(fn) { const r = pzQueue.then(async () => fn(await puzzleEngine())); pzQueue = r.catch(() => {}); return r; }
+const pzScores = new Map(); // fen -> promise of top moves
+function topMoves(fen) {
+  if (!pzScores.has(fen)) {
+    const pr = pzRun((e) => e.analyseMulti(fen, 450, 8));
+    pr.catch(() => pzScores.delete(fen));
+    pzScores.set(fen, pr);
+    if (pzScores.size > 60) pzScores.delete(pzScores.keys().next().value);
+  }
+  return pzScores.get(fen);
+}
+
+/* ---------- puzzle state: a line of positions you can step through ---------- */
+// pz.line: [{ fen, san, lm, uci }] — game moves before the puzzle, the puzzle position (pz.base), then moves after.
+// pz.mode: 'solve' (find the move) | 'review' (done: step through, or keep playing against the engine)
+let pzToken = 0;
+function userColor(p) { return p.color === 'w' ? 'white' : 'black'; }
+function buildLine(p) {
+  const line = [];
+  let c;
+  try { c = new Chess(p.priorFen || p.fen); } catch (e) { c = new Chess(p.fen); }
+  line.push({ fen: c.fen(), san: null, lm: null });
+  for (const u of p.prior || []) {
+    let mv = null;
+    try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* bad data */ }
+    if (!mv) break;
+    line.push({ fen: c.fen(), san: mv.san, lm: [mv.from, mv.to], uci: u, color: mv.color });
+  }
+  if (line[line.length - 1].fen.split(' ').slice(0, 4).join(' ') !== p.fen.split(' ').slice(0, 4).join(' ')) return [{ fen: p.fen, san: null, lm: null }];
+  return line;
+}
+// Add moves (UCI) after index `from`; returns the new last index
+function appendUcis(from, ucis) {
+  pz.line = pz.line.slice(0, from + 1);
+  const c = new Chess(pz.line[from].fen);
+  for (const u of ucis) {
+    let mv = null;
+    try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* stop */ }
+    if (!mv) break;
+    pz.line.push({ fen: c.fen(), san: mv.san, lm: [mv.from, mv.to], uci: u, color: mv.color, captured: mv.captured });
+  }
+  return pz.line.length - 1;
+}
+function canMoveAt(i) {
+  const p = pz.list[pz.idx];
+  if (!p || i < pz.base) return false;
+  const turn = pz.line[i].fen.split(' ')[1];
+  if (turn !== p.color) return false;
+  if (pz.mode === 'solve') return i === pz.base && pz.line.length - 1 === pz.base;
+  return !new Chess(pz.line[i].fen).isGameOver();
+}
+function showAt(i, { sound = false } = {}) {
+  const p = pz.list[pz.idx]; if (!p) return;
+  pz.view = Math.max(0, Math.min(i, pz.line.length - 1));
+  const node = pz.line[pz.view];
+  pz.chess = new Chess(node.fen);
+  const movable = canMoveAt(pz.view);
+  state.cg.set({
+    fen: node.fen, lastMove: node.lm || undefined, check: pz.chess.inCheck(),
+    turnColor: pz.chess.turn() === 'w' ? 'white' : 'black',
+    movable: { color: movable ? userColor(p) : undefined, dests: movable ? dests(pz.chess) : new Map() },
+  });
+  if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
+  if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
+  renderMoves();
+}
+function renderMoves() {
+  const box = $('pzMoves'); if (!box) return;
+  let html = '', n = 0;
+  pz.line.forEach((node, i) => {
+    if (!node.san) return;
+    const white = node.color === 'w';
+    const moveNo = Math.floor(new Chess(pz.line[i - 1].fen).moveNumber());
+    if (white) html += `<span class="mn">${moveNo}.</span>`;
+    else if (n === 0 || i === pz.base + 1) html += `<span class="mn">${moveNo}…</span>`;
+    if (i === pz.base + 1) html += '<span class="pzmark" title="Puzzle position">◆</span>';
+    html += `<button type="button" data-i="${i}" class="mv ${i <= pz.base ? 'before' : ''} ${i === pz.view ? 'cur' : ''}">${esc(node.san)}</button>`;
+    n++;
+  });
+  if (pz.base === pz.line.length - 1) html += '<span class="pzmark" title="Puzzle position">◆ ?</span>';
+  box.innerHTML = html;
+  box.querySelectorAll('.mv').forEach((b) => b.addEventListener('click', () => showAt(+b.dataset.i)));
+  const cur = box.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('pzFirst').disabled = $('pzBack').disabled = pz.view === 0;
+  $('pzFwd').disabled = $('pzLast').disabled = pz.view >= pz.line.length - 1;
+  const cont = $('pzCont');
+  if (cont) cont.classList.toggle('hidden', pz.mode !== 'review');
+}
+
 function updateMeta() {
   const p = pz.list[pz.idx]; if (!p) return;
   renderClock(p);
@@ -733,43 +823,115 @@ function renderClock(p) {
 function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
 function updateScore() { $('pzScore').textContent = pz.tried.size ? `Solved ${pz.solved.size} of ${pz.tried.size} tried` : ''; }
 
-async function onUserMove(orig, dest) {
+function loadPuzzle() {
   const p = pz.list[pz.idx];
-  if (!p || pz.done) return;
-  const piece = pz.chess.get(orig);
+  pzToken++;
+  if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
+  pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null;
+  pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
+  pz.chess = new Chess(p.fen);
+  const color = userColor(p);
+  const look = cgOptions();
+  const cfg = {
+    ...look,
+    fen: p.fen, orientation: color, turnColor: color, lastMove: pz.line[pz.base].lm || undefined, check: pz.chess.inCheck(),
+    movable: { ...look.movable, free: false, color, dests: dests(pz.chess), events: { after: onUserMove } },
+    drawable: { autoShapes: [] },
+  };
+  if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
+  renderMoves();
+  setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
+  updateMeta();
+  updateScore();
+  topMoves(p.fen).catch(() => {}); // get the answers ready while you think
+}
+const povOf = (p, x) => (p.color === 'w' ? winPctWhite(x) : 100 - winPctWhite(x));
+async function onUserMove(orig, dest) {
+  const p = pz.list[pz.idx]; if (!p) return;
+  const from = pz.view;
+  const c = new Chess(pz.line[from].fen);
+  const piece = c.get(orig);
   let promo;
-  if (piece && piece.type === 'p' && (dest[1] === '8' || dest[1] === '1')) promo = (p.best.slice(0, 4) === orig + dest && p.best[4]) ? p.best[4] : 'q';
-  const uci = orig + dest + (promo || '');
-  pz.tried.add(pkey(p));
-  const fenBefore = pz.chess.fen();
-  const mv = pz.chess.move({ from: orig, to: dest, promotion: promo || 'q' });
-  if (!mv) { loadPuzzle(); return; }
+  if (piece && piece.type === 'p' && (dest[1] === '8' || dest[1] === '1')) promo = (pz.mode === 'solve' && p.best.slice(0, 4) === orig + dest && p.best[4]) ? p.best[4] : 'q';
+  let mv = null;
+  try { mv = c.move({ from: orig, to: dest, promotion: promo || 'q' }); } catch (e) { /* illegal */ }
+  if (!mv) { showAt(from); return; }
+  const uci = mv.from + mv.to + (mv.promotion || '');
+  appendUcis(from, [uci]);
+  showAt(from + 1);
   soundForMove(mv);
-  if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) {
-    return solved(p, `✓ <b>${esc(mv.san)}</b> — that's it!`);
-  }
-  if (pz.chess.isCheckmate()) return solved(p, `✓ <b>${esc(mv.san)}</b> is checkmate!`);
-  // Check whether it's an equally good alternative
+  if (pz.mode === 'review') return playOn();
+
+  pz.tried.add(pkey(p));
+  const token = pzToken;
+  if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) return solved(p, `✓ <b>${esc(mv.san)}</b> — that's it!`, p.pv && p.pv.length ? p.pv : [uci]);
+  if (c.isCheckmate()) return solved(p, `✓ <b>${esc(mv.san)}</b> is checkmate!`, [uci]);
+  if (p.playedUci && uci === p.playedUci) return wrong(p, mv, token); // the game move is already known to be a mistake
+  state.cg.set({ movable: { color: undefined, dests: new Map() } });
   setFeedback('Checking your move…');
   try {
-    await ensurePool();
-    const ref = await state.pool.analyse(fenBefore, 250);
-    const alt = await state.pool.analyse(pz.chess.fen(), 250);
-    const pov = (w) => (p.color === 'w' ? w : 100 - w);
-    const loss = pov(winPctWhite(ref)) - pov(winPctWhite(alt));
-    if (loss <= 4) return solved(p, `✓ <b>${esc(mv.san)}</b> works too. The engine's first choice was <b>${esc(p.bestSan)}</b>.`);
-  } catch (e) { /* fall through */ }
-  setTimeout(() => playSound('wrong'), 150);
-  setFeedback(`✗ <b>${esc(mv.san)}</b> isn't it${mv.san === p.played ? ' — that is what you played in the game' : ''}. Try again.`, 'bad');
-  setTimeout(() => { if (pz.list[pz.idx] === p && !pz.done) { pz.chess = new Chess(p.fen); state.cg.set({ fen: p.fen, lastMove: undefined, movable: { color: p.color === 'w' ? 'white' : 'black', dests: dests(pz.chess) }, turnColor: p.color === 'w' ? 'white' : 'black' }); } }, 900);
+    const list = await topMoves(p.fen);
+    if (token !== pzToken) return;
+    const bestW = povOf(p, list[0]);
+    const hit = list.find((x) => x.move === uci);
+    let loss, line;
+    if (hit) { loss = bestW - povOf(p, hit); line = hit.pv; }
+    else if (list.length >= 3 && bestW - povOf(p, list[list.length - 1]) > 4) loss = 99; // worse than every move in the top list
+    else {
+      const r = await pzRun((e) => e.analyse(c.fen(), 300));
+      if (token !== pzToken) return;
+      loss = bestW - povOf(p, r); line = [uci, ...(r.pv || [])];
+    }
+    if (loss <= 4) return solved(p, `✓ <b>${esc(mv.san)}</b> works too. The engine's first choice was <b>${esc(p.bestSan)}</b>.`, line);
+  } catch (e) { console.warn('Puzzle check failed', e); }
+  if (token === pzToken) wrong(p, mv, token);
 }
-function solved(p, msg) {
-  pz.solved.add(pkey(p)); pz.done = true;
-  setTimeout(() => playSound('correct'), 180);
-  state.cg.set({ movable: { color: undefined, dests: new Map() } });
-  const line = p.pvSan && p.pvSan.length > 1 ? `<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>` : '';
-  setFeedback(`${msg} In the game you played ${esc(p.played)}.${line}`, 'ok');
+function wrong(p, mv, token) {
+  playSound('wrong');
+  setFeedback(`✗ <b>${esc(mv.san)}</b> isn't it${mv.san === p.played ? ' — that is what you played in the game' : ''}. Try again.`, 'bad');
+  setTimeout(() => { if (token === pzToken && pz.mode === 'solve') { pz.line = pz.line.slice(0, pz.base + 1); showAt(pz.base); } }, 700);
   updateScore();
+}
+function solved(p, msg, line) {
+  pz.solved.add(pkey(p)); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
+  playSound('correct');
+  appendUcis(pz.base, line);
+  showAt(pz.base + 1);
+  setFeedback(`${msg} In the game you played ${esc(p.played)}.<br><span class="small">Step through the line with the arrows, or make a move to keep playing against the engine.</span>`, 'ok');
+  updateScore();
+}
+function setCont(kind) {
+  const p = pz.list[pz.idx]; if (!p || pz.mode !== 'review') return;
+  pz.cont = kind; pzToken++;
+  appendUcis(pz.base, kind === 'game' ? (p.gameNext || []) : (pz.solveLine || p.pv || []));
+  showAt(pz.base + 1, { sound: true });
+  $('pzCont').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === kind));
+  setFeedback(kind === 'game'
+    ? `What happened in your game: you played <b>${esc(p.played)}</b>${p.replySan ? ` and the best reply was ${esc(p.replySan)}` : ''}. Step through with the arrows.`
+    : `The engine's line: <b>${esc(lineFrom({ ...p, pvSan: uciLineSan(p.fen, pz.solveLine || p.pv || []) }))}</b>`);
+}
+function uciLineSan(fen, ucis) {
+  const c = new Chess(fen); const out = [];
+  for (const u of ucis) { let mv = null; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* stop */ } if (!mv) break; out.push(mv.san); }
+  return out;
+}
+function gameOverText(c) {
+  if (c.isCheckmate()) return `<b>Checkmate.</b> ${c.turn() === pz.list[pz.idx].color ? 'The engine got you.' : 'Nicely played!'}`;
+  return '<b>Draw.</b> The game is over.';
+}
+async function playOn() {
+  const token = pzToken, at = pz.view;
+  const c = new Chess(pz.line[at].fen);
+  if (c.isGameOver()) { setFeedback(gameOverText(c), c.isCheckmate() && c.turn() !== pz.list[pz.idx].color ? 'ok' : ''); return; }
+  setFeedback('Engine is thinking…');
+  try {
+    const r = await pzRun((e) => e.analyse(c.fen(), 400));
+    if (token !== pzToken || pz.view !== at || pz.line.length - 1 !== at || !r.best) return;
+    appendUcis(at, [r.best]);
+    showAt(at + 1, { sound: true });
+    const c2 = new Chess(pz.line[at + 1].fen);
+    setFeedback(c2.isGameOver() ? gameOverText(c2) : 'Playing it out against the engine. Your move.');
+  } catch (e) { setFeedback('The engine could not reply. Try again.'); }
 }
 function lineFrom(p) {
   const startNo = p.moveNo; let out = ''; let n = startNo; let white = p.color === 'w';
@@ -778,22 +940,35 @@ function lineFrom(p) {
 }
 $('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
+$('pzFirst').addEventListener('click', () => showAt(0));
+$('pzBack').addEventListener('click', () => showAt(pz.view - 1));
+$('pzFwd').addEventListener('click', () => showAt(pz.view + 1, { sound: true }));
+$('pzLast').addEventListener('click', () => showAt(pz.line.length - 1));
+$('pzCont').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setCont(b.dataset.c)));
+document.addEventListener('keydown', (e) => {
+  if ($('t-puzzles').classList.contains('hidden') || $('report').classList.contains('hidden') || !pz.line) return;
+  if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('.bs-backdrop:not(.hidden)')) return;
+  const k = { ArrowLeft: () => showAt(pz.view - 1), ArrowRight: () => showAt(pz.view + 1, { sound: true }), Home: () => showAt(0), End: () => showAt(pz.line.length - 1) }[e.key];
+  if (k) { e.preventDefault(); k(); }
+});
 $('pzHint').addEventListener('click', () => {
   const p = pz.list[pz.idx]; if (!p) return;
+  if (pz.mode === 'solve' && pz.view !== pz.base) showAt(pz.base);
   const from = p.best.slice(0, 2);
   const piece = new Chess(p.fen).get(from);
   const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
   state.cg.setAutoShapes([{ orig: from, brush: 'green' }]);
-    const theme = { missedMate: 'There is a forced mate.', missedFork: 'Look for a fork.', missedWin: 'Something is free to take.', missedTactic: 'Look at checks and captures.' }[p.primary] || '';
+  const theme = { missedMate: 'There is a forced mate.', missedFork: 'Look for a fork.', missedWin: 'Something is free to take.', missedTactic: 'Look at checks and captures.' }[p.primary] || '';
   setFeedback(`Hint: move your <b>${names[piece?.type] || 'piece'}</b> on ${from}. ${theme}`);
 });
 $('pzShow').addEventListener('click', () => {
   const p = pz.list[pz.idx]; if (!p) return;
-  pz.tried.add(pkey(p)); pz.done = true;
+  pzToken++;
+  pz.tried.add(pkey(p)); pz.done = true; pz.mode = 'review'; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
+  appendUcis(pz.base, pz.solveLine);
+  showAt(pz.base);
   state.cg.setAutoShapes([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }]);
-  playSound('move');
-  state.cg.set({ movable: { color: undefined, dests: new Map() } });
-  setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. You played ${esc(p.played)}${p.replySan ? ` (they could answer ${esc(p.replySan)})` : ''}.<br><span class="small">Engine line: ${esc(lineFrom(p))}</span>`);
+  setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. You played ${esc(p.played)}${p.replySan ? ` (they could answer ${esc(p.replySan)})` : ''}.<br><span class="small">Press ▶ to play through the line, or make your own moves against the engine.</span>`);
   updateScore();
 });
 
