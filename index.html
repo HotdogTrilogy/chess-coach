@@ -414,6 +414,17 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .pzclock.low { background: #fbe9e4; color: #7a2d1c; }
 .pzclock.rushed { background: #fdf3dc; color: #6b4d0f; }
 .pzc-opp { font-size: 12px; opacity: .8; white-space: nowrap; margin-left: auto; }
+/* Daily 5 */
+.daily-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.daily-main { flex: 1; min-width: 220px; }
+.daily-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.daily-head h2 { margin: 0; }
+.streak { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; color: #d9822b; }
+.flame { color: #e8742a; flex: none; }
+.daily-dots { display: flex; gap: 8px; margin: 10px 0 6px; }
+.daily-dots i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: var(--bg); }
+.daily-dots i.on { background: var(--accent); border-color: var(--accent); }
+.daily-done { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.08); font-size: 14px; }
 /* Progress chart */
 .prog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .prog-head h2 { margin-bottom: 2px; }
@@ -726,6 +737,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211231711"></script>
+<script type="module" src="js/app.js?v=20261211232804"></script>
 </body>
 </html>

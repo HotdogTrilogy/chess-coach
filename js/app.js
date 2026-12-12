@@ -1,17 +1,18 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211231711';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211231711';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211231711';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211231711';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211231711';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211231711';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211231711';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211231711';
-import { openBoardSettings } from './settings.js?v=20261211231711';
-import { openFeedback, openInbox } from './feedback.js?v=20261211231711';
-import { Annotator } from './annotate.js?v=20261211231711';
-import * as prog from './pzprogress.js?v=20261211231711';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211232804';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211232804';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211232804';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211232804';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211232804';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211232804';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211232804';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211232804';
+import { openBoardSettings } from './settings.js?v=20261211232804';
+import { openFeedback, openInbox } from './feedback.js?v=20261211232804';
+import { Annotator } from './annotate.js?v=20261211232804';
+import * as prog from './pzprogress.js?v=20261211232804';
+import * as daily from './daily.js?v=20261211232804';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -484,6 +485,34 @@ function renderReport() {
   if (wasLoading) hideLoader();
 }
 
+/* ---------- Daily 5 ---------- */
+const FLAME = '<svg class="flame" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5c.4 2.3 2.9 3.6 2.9 6.6a2.9 2.9 0 0 1-1 2.3c.1-1.3-.6-2.3-1.5-3-.2 1.4-1.1 2.2-2 2.9A3 3 0 0 0 5.2 13 4.6 4.6 0 0 1 3.4 9.4C3.4 6 7 5 8 1.5z" fill="currentColor"/></svg>';
+// Today's five: reviews that are due first, then the biggest new mistakes (never already-solved ones)
+function ensureDaily(r) {
+  if (!r || !r.puzzles) return daily.getDaily();
+  const open = r.puzzles.filter((p) => prog.stateOf(p) !== 'solved');
+  const valid = new Set(open.map(prog.puzzleKey));
+  return daily.ensureSet(valid, () => prog.order(open, (p) => prog.stateOf(p)).map(prog.puzzleKey));
+}
+function renderDailyCard() {
+  const el = $('dailyCard'); if (!el || !state.report) return;
+  const d = ensureDaily(state.report);
+  if (!d.keys.length) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const n = d.done.length, total = d.keys.length;
+  const label = d.finishedToday ? "Review today's puzzles" : n ? `Continue (${n}/${total})` : 'Start';
+  el.innerHTML = `<div class="daily-row">
+      <div class="daily-main">
+        <div class="daily-head"><h2>Daily 5</h2>${d.streak ? `<span class="streak">${FLAME}${d.streak}-day streak</span>` : ''}</div>
+        <div class="daily-dots" aria-label="${n} of ${total} done">${d.keys.map((k) => `<i class="${d.done.includes(k) ? 'on' : ''}"></i>`).join('')}</div>
+        <p class="small muted">${d.finishedToday ? 'Done for today. New puzzles tomorrow.' : 'Five puzzles from your own games: reviews that are due, then your biggest new mistakes.'}</p>
+      </div>
+      <button type="button" class="btn ${d.finishedToday ? 'secondary' : ''}" id="dailyGo">${label}</button>
+    </div>`;
+  $('dailyGo').addEventListener('click', () => { pz.queue = 'daily'; openTab('puzzles'); setPzFilter(); });
+}
+daily.onDailyChange(() => { renderDailyCard(); if (pz.report) renderPzChips(pz.report); });
+
 /* ---------- progress over time (Overview) ---------- */
 const CLS_NAMES = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily' };
 const progress = { metric: 'rating', cls: null };
@@ -610,6 +639,7 @@ function renderOverview(r) {
   const hb = state.habits;
   let html = '';
   if (hb && hb.now.length) html += nowCard(hb.now);
+  html += `<div class="card daily-card hidden" id="dailyCard"></div>`;
   html += `<div class="card">
     <h2>Your snapshot</h2>
     <p class="muted small">${g.toLocaleString()} game${g > 1 ? 's' : ''} analyzed as <b>${esc(state.user)}</b>${bg.left > 0 && bg.ctx ? ` · the other ${bg.left.toLocaleString()} are being analyzed in the background, and this page updates as they finish` : ''}</p>
@@ -649,6 +679,7 @@ function renderOverview(r) {
   html += `</div></div>`;
   $('t-overview').innerHTML = html;
   renderProgress($('progressCard'));
+  renderDailyCard();
   bindPzButtons($('t-overview'));
   $('t-overview').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
 }
@@ -823,7 +854,8 @@ const pz = { list: [], all: [], idx: 0, filter: 'next', themes: new Set((() => {
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.report = r; pz.session = new Map();
-  pz.queue = 'next';
+  const dl = ensureDaily(r);
+  pz.queue = dl.keys.length && !dl.finishedToday ? 'daily' : 'next';
   renderPzChips(r);
   setPzFilter();
 }
@@ -846,8 +878,10 @@ function renderPzChips(r) {
   const due = review.filter((p) => pzState(p) === 'due').length;
   const solved = r.puzzles.length - open.length;
   const q = pz.queue || 'next';
-  const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${n.toLocaleString()}</small></button>`;
-  $('pzQueue').innerHTML = btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
+  const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${typeof n === 'number' ? n.toLocaleString() : n}</small></button>`;
+  const dl = ensureDaily(r);
+  $('pzQueue').innerHTML = (dl.keys.length ? btn('daily', 'Daily 5', `${dl.done.length}/${dl.keys.length}`) : '') + btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
+  $('pzThemes').classList.toggle('hidden', q === 'daily');
   $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); pzmSheet(false); }));
   const pool = q === 'solved' ? r.puzzles.filter((p) => !pzOpen(p)) : q === 'review' ? review : open;
   const tags = {};
@@ -874,6 +908,10 @@ function renderPzChips(r) {
 function saveThemes() { try { localStorage.setItem('wsc-pz-themes', JSON.stringify([...pz.themes])); } catch (e) { /* ignore */ } }
 function pzFiltered() {
   const q = pz.queue || 'next';
+  if (q === 'daily') {
+    const byKey = new Map(pz.all.map((p) => [prog.puzzleKey(p), p]));
+    return daily.getDaily().keys.map((k) => byKey.get(k)).filter(Boolean);
+  }
   let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : q === 'review' ? pz.all.filter((p) => ['due', 'later'].includes(pzState(p))) : pz.all.filter(pzOpen);
   // any checked theme matches
   if (pz.themes.size) list = list.filter((p) => (pz.themes.has('lowtime') && p.clock && p.clock.low) || (p.tags || []).some((t) => pz.themes.has(t)));
@@ -894,7 +932,14 @@ function pzRecord(p, result) {
   if (pz.recorded) return;
   pz.recorded = true;
   if (!pz.session.has(k)) pz.session.set(k, prog.stateOf(p));
+  const d = daily.markDone(k); // before recording, so today's set still holds it
   prog.record(p, result);
+  if (d.completed) setTimeout(() => {
+    const f = $('pzFeedback'); if (!f) return;
+    const n = document.createElement('div'); n.className = 'daily-done';
+    n.innerHTML = `${FLAME}<b>Daily 5 complete!</b> ${d.streak > 1 ? `${d.streak}-day streak.` : 'Streak started.'} Come back tomorrow for five more.`;
+    f.appendChild(n);
+  }, 60);
 }
 prog.onProgressChange(() => {
   if (!pz.report) return;
@@ -1431,7 +1476,7 @@ function solved(p, msg, line) {
   pz.solvedMsg = `${msg} In the game you played <b>${esc(p.played)}</b>${p.playedUci && line && line[0] && line[0].slice(0, 4) !== p.playedUci.slice(0, 4) ? ' <span class="redarrow">(red arrow)</span>' : ''}.`;
   updateScore();
   const hasNext = pz.idx < pz.list.length - 1;
-  if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">That was the last puzzle in this set. Step through the line or keep playing.</span>`, 'ok'); showExplain(p); return; }
+  if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">${pz.queue === 'daily' ? "That's today's five. Next puzzle continues with Up next." : 'That was the last puzzle in this set. Step through the line or keep playing.'}</span>`, 'ok'); showExplain(p); return; }
   // Stay on the puzzle: your game move shows as a red arrow; Forward (or your next move) continues the line
   pz.analyzing = false;
   enterAnalysis({ reply: false });
@@ -1518,7 +1563,7 @@ function lineFrom(p) {
   p.pvSan.forEach((s, i) => { if (white) out += `${n}. ${s} `; else out += (i === 0 ? `${n}… ` : '') + s + ' '; if (!white) n++; white = !white; });
   return out.trim();
 }
-$('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } });
+$('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } else if (pz.queue === 'daily') { pz.queue = 'next'; setPzFilter(); } });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
 /* ---------- phone puzzle screen: header, settings sheet, bottom toolbar ---------- */
 function pzmSheet(open) {
@@ -1536,7 +1581,7 @@ function renderPzmTools() {
   const review = pz.mode === 'review';
   $('pzmHint').classList.toggle('hidden', review); $('pzmShow').classList.toggle('hidden', review);
   $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
-  $('pzmNext').disabled = pz.idx >= pz.list.length - 1;
+  $('pzmNext').disabled = pz.idx >= pz.list.length - 1 && pz.queue !== 'daily';
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
 }
 // Mouse wheel scrolls the move list sideways (it has no visible scrollbar)
