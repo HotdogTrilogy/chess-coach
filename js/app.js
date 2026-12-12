@@ -1,28 +1,28 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212105520';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212105520';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212105520';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212105520';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212105520';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212105520';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212105520';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212105520';
-import { openBoardSettings } from './settings.js?v=20261212105520';
-import { openFeedback, openInbox } from './feedback.js?v=20261212105520';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212105520';
-import { maybeStartTour } from './tour.js?v=20261212105520';
-import { haptic } from './haptics.js?v=20261212105520';
-import * as REP from './rep.js?v=20261212105520';
-import * as M from './motifs.js?v=20261212105520';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212110044';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212110044';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212110044';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212110044';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212110044';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212110044';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212110044';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212110044';
+import { openBoardSettings } from './settings.js?v=20261212110044';
+import { openFeedback, openInbox } from './feedback.js?v=20261212110044';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212110044';
+import { maybeStartTour } from './tour.js?v=20261212110044';
+import { haptic } from './haptics.js?v=20261212110044';
+import * as REP from './rep.js?v=20261212110044';
+import * as M from './motifs.js?v=20261212110044';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212105520';
-import * as prog from './pzprogress.js?v=20261212105520';
-import * as daily from './daily.js?v=20261212105520';
-import { initInstall, wireInstallButton } from './install.js?v=20261212105520';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212105520';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212105520';
+import { Annotator } from './annotate.js?v=20261212110044';
+import * as prog from './pzprogress.js?v=20261212110044';
+import * as daily from './daily.js?v=20261212110044';
+import { initInstall, wireInstallButton } from './install.js?v=20261212110044';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212110044';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212110044';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1579,8 +1579,8 @@ function clearAnnotations() { if (state.annot) { state.annot.arrows = []; state.
 /* ---------- opening book (named openings) ---------- */
 const moveLabel = (i) => { const n = pz.line[i]; if (!n || !n.san) return ''; const no = new Chess(pz.line[i - 1].fen).moveNumber(); return `${no}${n.color === 'w' ? '.' : '…'} ${n.san}`; };
 const MINI = {
-  book: '<span class="mini-badge book" title="Book move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3.2 4.6 2.9 2.5 3.2v8.6c2.1-.3 4.1 0 5.5 1 1.4-1 3.4-1.3 5.5-1V3.2c-2.1-.3-4.1 0-5.5 1zM8 4.2v8.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></span>',
-  engine: '<span class="mini-badge engine" title="Engine move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.8 3.8 9h3.6L6.8 14.2 12.2 7H8.6z" fill="#fff"/></svg></span>',
+  book: '<span class="mini-badge book" title="Book move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.6c2.3-.8 4.6-.6 6 .7v9.1c-1.4-1.2-3.7-1.4-6-.7zM14.5 3.6c-2.3-.8-4.6-.6-6 .7v9.1c1.4-1.2 3.7-1.4 6-.7z" fill="#fff"/></svg></span>',
+  engine: '<span class="mini-badge engine" title="Engine move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 1 3.5 9.2h4L6.4 15l6.1-8.2h-4z" fill="#fff"/></svg></span>',
 };
 function bookHtml() {
   const info = pz.line ? bookInfo(pz.line.map((n) => n.fen), pz.view) : null;
@@ -2010,9 +2010,9 @@ function markSquare(sq, kind) {
   el.style.left = (col * 12.5) + '%'; el.style.top = (row * 12.5) + '%';
   el.innerHTML = kind === 'mate'
     ? '<span aria-label="Checkmate">#</span>'
-    : kind === 'book' ? '<span title="Book move" aria-label="Book move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3.2 4.6 2.9 2.5 3.2v8.6c2.1-.3 4.1 0 5.5 1 1.4-1 3.4-1.3 5.5-1V3.2c-2.1-.3-4.1 0-5.5 1zM8 4.2v8.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>'
-    : kind === 'engine' ? '<span title="Engine\'s top move" aria-label="Engine\'s top move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.8 3.8 9h3.6L6.8 14.2 12.2 7H8.6z" fill="#fff"/></svg></span>'
-    : '<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    : kind === 'book' ? '<span title="Book move" aria-label="Book move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.6c2.3-.8 4.6-.6 6 .7v9.1c-1.4-1.2-3.7-1.4-6-.7zM14.5 3.6c-2.3-.8-4.6-.6-6 .7v9.1c1.4-1.2 3.7-1.4 6-.7z" fill="#fff"/></svg></span>'
+    : kind === 'engine' ? '<span title="Engine\'s top move" aria-label="Engine\'s top move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 1 3.5 9.2h4L6.4 15l6.1-8.2h-4z" fill="#fff"/></svg></span>'
+    : '<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.6l3.2 3.1L13 4.6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   $('board').closest('.board-wrap').appendChild(el);
 }
 function setOpponent(both) {

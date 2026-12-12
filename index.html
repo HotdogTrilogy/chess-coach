@@ -503,19 +503,22 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
 .pill.pzst.solved { background: var(--line); color: var(--muted); }
 /* Correct-move badge and the automatic next puzzle */
 .sq-badge { position: absolute; width: 12.5%; height: 12.5%; z-index: 4; pointer-events: none; }
-.sq-badge span { box-shadow: 0 1px 2px rgba(0,0,0,.3) !important; position: absolute; right: 5%; top: 5%; width: 21%; height: 21%; min-width: 12px; min-height: 12px; max-width: 18px; max-height: 18px; border-radius: 50%; background: #2f9e5b; box-shadow: 0 1px 4px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; animation: badgeIn .28s cubic-bezier(.2,1.6,.4,1); }
-.sq-badge svg { width: 64%; height: 64%; }
+.sq-badge span { position: absolute; right: 4px; top: 4px; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; background: #2f9e5b; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.28); display: grid; place-items: center; animation: badgeIn .28s cubic-bezier(.2,1.6,.4,1); }
+@media (max-width: 640px) { .sq-badge span { right: 2px; top: 2px; width: 13px; height: 13px; border-width: 1px; } }
+.sq-badge svg { width: 9px; height: 9px; display: block; }
+@media (max-width: 640px) { .sq-badge svg { width: 7px; height: 7px; } }
 @keyframes badgeIn { from { transform: scale(0); } }
 .sq-badge.book span, .sq-badge.engine span { animation: none; }
 .sq-badge.book span { background: #a8742a; }
 .pzlines.stale .pzline, .pzlines.stale .bkmv { opacity: .5; pointer-events: none; }
-.mini-badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border-radius: 50%; align-self: center; }
-.mini-badge svg { width: 8px; height: 8px; }
+.mini-badge { flex: none; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; align-self: center; }
+.mini-badge svg { width: 8px; height: 8px; display: block; }
 .mini-badge.book { background: #a8742a; } .mini-badge.engine { background: #3567d6; }
 .pzline .tag.bk { display: inline-flex; align-items: center; gap: 5px; }
 .sq-badge.engine span { background: #3567d6; }
 .sq-badge.mate span { background: #d43b3b; color: #fff; font: 800 9px/1 system-ui, sans-serif; }
-@media (min-width: 420px) { .sq-badge.mate span { font-size: 11px; } }
+.sq-badge.mate span span, .sq-badge.mate span { letter-spacing: 0; }
+
 @media (prefers-reduced-motion: reduce) { .sq-badge span { animation: none; } }
 .autonext { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .autonext-bar { flex: 1; height: 4px; border-radius: 4px; background: rgba(47, 158, 91, .2); overflow: hidden; }
@@ -910,6 +913,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261212105520"></script>
+<script type="module" src="js/app.js?v=20261212110044"></script>
 </body>
 </html>
