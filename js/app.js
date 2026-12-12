@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211225036';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211225036';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211225036';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211225036';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211225036';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211225036';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211225036';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211225036';
-import { openBoardSettings } from './settings.js?v=20261211225036';
-import { openFeedback } from './feedback.js?v=20261211225036';
-import { Annotator } from './annotate.js?v=20261211225036';
-import * as prog from './pzprogress.js?v=20261211225036';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211230048';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211230048';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211230048';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211230048';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211230048';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211230048';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211230048';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211230048';
+import { openBoardSettings } from './settings.js?v=20261211230048';
+import { openFeedback } from './feedback.js?v=20261211230048';
+import { Annotator } from './annotate.js?v=20261211230048';
+import * as prog from './pzprogress.js?v=20261211230048';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -988,10 +988,12 @@ function showAt(i, { sound = false, live = false } = {}) {
   state.cg.set({
     fen: node.fen, lastMove: node.lm || undefined, check: pz.chess.inCheck(),
     turnColor: pz.chess.turn() === 'w' ? 'white' : 'black',
-    movable: { color: movable ? (pz.chess.turn() === 'w' ? 'white' : 'black') : undefined, dests: movable ? dests(pz.chess) : new Map() },
+    // 'both': any piece can be picked up; only the side to move has legal squares, so the others slide back
+    movable: { color: movable ? 'both' : undefined, dests: movable ? dests(pz.chess) : new Map() },
     highlight: { custom: new Map() },
   });
   pz.marks = new Map(); pz.baseCustom = new Map(); clearAnnotations();
+  setTimeout(syncLift, 0);
   if (pz.mode === 'review' && pz.view === pz.base) {
     // at the puzzle position: best move in green, what you played in the game in red
     const shapes = [{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }];
@@ -1134,6 +1136,48 @@ function addGameRow(box, seq) {
     const ev = $('pzGameEv'); ev.textContent = fmtEval(e);
     ev.classList.toggle('b', e.mate !== undefined ? e.mate < 0 : (e.cp || 0) < 0);
   }).catch(() => {});
+}
+
+/* ---------- "pick up" the clicked piece: it lifts with a shadow until you move it or click away ---------- */
+function syncLift() {
+  if (!state.cg) return;
+  const sel = state.cg.state.selected;
+  $('board').querySelectorAll('cg-board piece').forEach((el) => el.classList.toggle('lifted', !!sel && el.cgKey === sel && !el.classList.contains('ghost')));
+}
+
+/* ---------- illegal move: the target square flashes red ---------- */
+function boardSquareAt(e) {
+  const r = $('board').getBoundingClientRect(), pt = e.changedTouches ? e.changedTouches[0] : e;
+  const x = Math.floor((pt.clientX - r.left) / r.width * 8), y = Math.floor((pt.clientY - r.top) / r.height * 8);
+  if (x < 0 || x > 7 || y < 0 || y > 7) return null;
+  const white = state.cg.state.orientation !== 'black';
+  return 'abcdefgh'[white ? x : 7 - x] + (white ? 8 - y : y + 1);
+}
+function flashSquare(sq) {
+  const white = state.cg.state.orientation !== 'black';
+  const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
+  const el = document.createElement('div');
+  el.className = 'sq-flash';
+  el.style.left = ((white ? f : 7 - f) * 12.5) + '%'; el.style.top = ((white ? 7 - r : r) * 12.5) + '%';
+  $('board').closest('.board-wrap').appendChild(el);
+  setTimeout(() => el.remove(), 600);
+}
+let pressInfo = null;
+function legalFrom(orig) { const d = state.cg && state.cg.state.movable.dests; return (d && d.get(orig)) || []; }
+function onBoardPress(e) {
+  if (!state.cg || (e.button !== undefined && e.button !== 0) || !state.cg.state.movable.color) { pressInfo = null; return; }
+  const sq = boardSquareAt(e); if (!sq) { pressInfo = null; return; }
+  const sel = state.cg.state.selected, here = state.cg.state.pieces.get(sq), selPiece = sel && state.cg.state.pieces.get(sel);
+  // click-to-move: a piece is picked up and you click a square it can't go to (not another of its own pieces)
+  if (sel && sel !== sq && !legalFrom(sel).includes(sq) && !(here && selPiece && here.color === selPiece.color)) flashSquare(sq);
+  pressInfo = here ? { orig: sq, fen: pz.line && pz.line[pz.view] ? pz.line[pz.view].fen : '' } : null;
+}
+function onBoardRelease(e) {
+  const p = pressInfo; pressInfo = null;
+  if (!p || !state.cg) return;
+  const sq = boardSquareAt(e);
+  // dragged a piece onto a square it can't legally reach
+  if (sq && sq !== p.orig && !legalFrom(p.orig).includes(sq)) flashSquare(sq);
 }
 
 /* ---------- right-click marks (whole squares, colors from the board settings) ---------- */
@@ -1304,8 +1348,8 @@ function loadPuzzle() {
   const cfg = {
     ...look,
     fen: p.fen, orientation: color, turnColor: color, lastMove: pz.line[pz.base].lm || undefined, check: pz.chess.inCheck(),
-    movable: { ...look.movable, free: false, color, dests: dests(pz.chess), events: { after: onUserMove } },
-    events: { select: () => { if (pz.mode === 'review' && !pz.analyzing) enterAnalysis(); } },
+    movable: { ...look.movable, free: false, color: 'both', dests: dests(pz.chess), events: { after: onUserMove } },
+    events: { select: () => { if (pz.mode === 'review' && !pz.analyzing) enterAnalysis(); setTimeout(syncLift, 0); } },
     highlight: { ...look.highlight, custom: new Map() },
     drawable: { enabled: false, visible: false },
   };
@@ -1317,6 +1361,7 @@ function loadPuzzle() {
     Object.assign(cfg, { fen: prev.fen, lastMove: prev.lm || undefined, check: new Chess(prev.fen).inCheck(), turnColor: color === 'white' ? 'black' : 'white', movable: { ...cfg.movable, color: undefined, dests: new Map() } });
   }
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
+  if (!state.flashBound) { state.flashBound = true; $('board').addEventListener('mousedown', onBoardPress, true); $('board').addEventListener('touchstart', onBoardPress, { capture: true, passive: true }); window.addEventListener('mouseup', onBoardRelease); window.addEventListener('touchend', onBoardRelease); }
   if (!state.annot) state.annot = new Annotator($('board').closest('.board-wrap'), $('board'), () => state.cg.state.orientation, (marks) => { pz.marks = new Map([...marks].map(([sq, k]) => [sq, 'mk-' + k])); paintMarks(); });
   clearAnnotations(); setAuto([]);
   renderMoves();
