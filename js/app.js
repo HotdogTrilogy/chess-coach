@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212143305';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212143305';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212143305';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212143305';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212143305';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212143305';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212143305';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212143305';
-import { openBoardSettings } from './settings.js?v=20261212143305';
-import { openFeedback, openInbox } from './feedback.js?v=20261212143305';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212143305';
-import { maybeStartTour } from './tour.js?v=20261212143305';
-import { haptic } from './haptics.js?v=20261212143305';
-import * as REP from './rep.js?v=20261212143305';
-import * as M from './motifs.js?v=20261212143305';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212145816';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212145816';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212145816';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212145816';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212145816';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212145816';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212145816';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212145816';
+import { openBoardSettings } from './settings.js?v=20261212145816';
+import { openFeedback, openInbox } from './feedback.js?v=20261212145816';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212145816';
+import { maybeStartTour } from './tour.js?v=20261212145816';
+import { haptic } from './haptics.js?v=20261212145816';
+import * as REP from './rep.js?v=20261212145816';
+import * as M from './motifs.js?v=20261212145816';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212143305';
-import * as prog from './pzprogress.js?v=20261212143305';
-import * as daily from './daily.js?v=20261212143305';
-import { initInstall, wireInstallButton } from './install.js?v=20261212143305';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212143305';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212143305';
+import { Annotator } from './annotate.js?v=20261212145816';
+import * as prog from './pzprogress.js?v=20261212145816';
+import * as daily from './daily.js?v=20261212145816';
+import { initInstall, wireInstallButton } from './install.js?v=20261212145816';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212145816';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212145816';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -501,12 +501,16 @@ $('homeLink').addEventListener('click', (e) => {
 /* ---------- tabs ---------- */
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.t === 'more') { const open = $('tabs').classList.toggle('more-open'); b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Less' : 'More'; return; }
+  if (b.dataset.t === 'analysis') { openAnalysis(); return; }
   openTab(b.dataset.t);
 }));
 function openTab(t, { scroll = true, train = null } = {}) {
   // leaving the training board (drills / endgames) for the normal puzzles: back to Up next
   if (t === 'puzzles' && !train && pz.train) { pz.train = null; pz.queue = 'next'; if (pz.report) setPzFilter(); }
   document.body.classList.toggle('pz-train', !!train);
+  document.body.classList.toggle('pz-analysis', train === 'analysis');
+  document.body.classList.toggle('pz-eg', train === 'endgames');
+  if (t === 'puzzles' && train === 'endgames') setTimeout(egClockStart, 0);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === (train || t)));
   if (t === 'endgames' && state.report) renderEndgames(state.report);
   ['overview', 'habits', 'weak', 'openings', 'endgames', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
@@ -1114,6 +1118,7 @@ const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.report = r; pz.session = new Map();
   const dl = ensureDaily(r);
+  if (pz.train === 'analysis') { renderPzChips(r); return; } // don't pull you off the analysis board
   pz.queue = dl.keys.length && !dl.finishedToday ? 'daily' : 'next';
   renderPzChips(r);
   setPzFilter();
@@ -1168,6 +1173,7 @@ function renderPzChips(r) {
 function saveThemes() { try { localStorage.setItem('wsc-pz-themes', JSON.stringify([...pz.themes])); } catch (e) { /* ignore */ } }
 function pzFiltered() {
   const q = pz.queue || 'next';
+  if (q === 'analysis') return pz.anItem ? [pz.anItem] : [];
   if (q === 'drills') return pz.drillList || [];
   if (q === 'endgames') return pz.egList || [];
   if (q === 'daily') {
@@ -1285,6 +1291,7 @@ try { pzBoth = localStorage.getItem('wsc-pz-both') === '1'; } catch (e) { /* ign
 function canMoveAt(i) {
   const p = pz.list[pz.idx];
   if (!p || i < pz.base) return false;
+  if (p.analysis) return !new Chess(pz.line[i].fen).isGameOver();
   const turn = pz.line[i].fen.split(' ')[1];
   if (pz.mode === 'solve') return turn === p.color && i === pz.base && pz.line.length - 1 === pz.base;
   if (!pzBoth && turn !== p.color) return false;
@@ -1323,6 +1330,7 @@ function showAt(i, { sound = false, live = false } = {}) {
   paintMoveBadge();
   renderMoves();
   scheduleEval();
+  if (p.analysis) { anFeedback(); anSave(); }
 }
 
 /* ---------- why the solution beats the game move (worked out from the engine's lines) ---------- */
@@ -1878,7 +1886,7 @@ function mateFx(live) {
   pz.baseCustom = new Map([[ksq, 'mated']]); paintMarks();
   markSquare(ksq, 'mate');
   if (!live) return;
-  const youWon = pzBoth && pz.mode === 'review' ? null : loser !== p.color;
+  const youWon = p.analysis || (pzBoth && pz.mode === 'review') ? null : loser !== p.color;
   mateTimer = setTimeout(() => playSound(youWon === false ? 'mated' : 'mate'), 260);
 }
 function renderMoves() {
@@ -1891,29 +1899,31 @@ function renderMoves() {
     const moveNo = Math.floor(new Chess(pz.line[i - 1].fen).moveNumber());
     if (white) html += `<span class="mn">${moveNo}.</span>`;
     else if (n === 0 || i === pz.base + 1) html += `<span class="mn">${moveNo}…</span>`;
-    if (i === pz.base + 1) html += '<span class="pzmark" title="Puzzle position">◆</span>';
+    if (i === pz.base + 1 && !anOn()) html += '<span class="pzmark" title="Puzzle position">◆</span>';
     html += `<button type="button" data-i="${i}" class="mv ${i <= pz.base ? 'before' : ''} ${i === pz.view ? 'cur' : ''} ${bk && i <= bk.lastIn ? 'bk' : ''}"${bk && i <= bk.lastIn ? ' title="Book move"' : ''}>${esc(node.san)}</button>`;
     n++;
   });
-  if (pz.base === pz.line.length - 1) html += '<span class="pzmark" title="Puzzle position">◆ ?</span>';
+  if (pz.base === pz.line.length - 1 && !anOn()) html += '<span class="pzmark" title="Puzzle position">◆ ?</span>';
   box.innerHTML = html;
   box.querySelectorAll('.mv').forEach((b) => b.addEventListener('click', () => showAt(+b.dataset.i)));
   const cur = box.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('pzFirst').disabled = $('pzBack').disabled = pz.view === 0;
   $('pzFwd').disabled = $('pzLast').disabled = pz.view >= pz.line.length - 1;
-  $('pzReview').classList.toggle('hidden', pz.mode !== 'review');
+  $('pzReview').classList.toggle('hidden', pz.mode !== 'review' || anOn());
   renderPzmTools();
   const egNow = pz.list[pz.idx] && pz.list[pz.idx].endgame;
-  $('pzActions').classList.toggle('hidden', pz.mode === 'review' && !egNow);
+  $('pzActions').classList.toggle('hidden', (pz.mode === 'review' && !egNow) || anOn());
   $('pzShow').classList.toggle('hidden', !!egNow);
   const tt = $('pzTrainTitle');
-  if (tt) { tt.innerHTML = pz.train ? `<button type="button" class="linkbtn" id="pzTrainBack">← ${pz.train === 'openings' ? 'Openings' : 'Endgames'}</button><b>${pz.train === 'openings' ? 'Opening drills' : 'Endgame practice'}</b>` : ''; if ($('pzTrainBack')) $('pzTrainBack').onclick = () => openTab(pz.train); }
+  if (tt && pz.train === 'analysis') tt.innerHTML = '<b>Analysis board</b><span class="small muted">Move both sides freely. The engine and book follow along.</span>';
+  else if (tt) { tt.innerHTML = pz.train ? `<button type="button" class="linkbtn" id="pzTrainBack">← ${pz.train === 'openings' ? 'Openings' : 'Endgames'}</button><b>${pz.train === 'openings' ? 'Opening drills' : 'Endgame practice'}</b>` : ''; if ($('pzTrainBack')) $('pzTrainBack').onclick = () => openTab(pz.train); }
   $('pzOpp').querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.o === 'both') === pzBoth));
 }
 
 function updateMeta() {
   const p = pz.list[pz.idx]; if (!p) return;
   renderClock(p);
+  if (p.analysis) { $('pzMeta').innerHTML = ''; $('pzScore').textContent = ''; return; }
   const st = pzState(p);
   const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Review</span> ', later: '<span class="pill pzst due">Review (early)</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
   if (p.endgame) { $('pzMeta').innerHTML = `${badge}Endgame ${pz.idx + 1} of ${pz.list.length} · vs ${esc(p.opponent)} · move ${p.moveNo}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''} · <button type="button" class="linkbtn" id="pzToOpenings">← Endgames</button>`; $('pzToOpenings').onclick = () => openTab('endgames'); updateScore(); return; }
@@ -1936,6 +1946,7 @@ function renderClock(p) {
 }
 function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
 function updateScore() {
+  if (anOn()) { $('pzScore').textContent = ''; return; }
   if (pz.queue === 'endgames' && pz.egList) { const f = pz.egList.filter((p) => prog.stateOf(p) === 'solved').length; $('pzScore').textContent = `${f} of ${pz.egList.length} endgames converted`; return; }
   if (pz.queue === 'drills' && pz.drillList) { const f = pz.drillList.filter((p) => prog.stateOf(p) === 'solved').length; $('pzScore').textContent = `${f} of ${pz.drillList.length} opening drills fixed`; return; }
   if (!pz.all.length) { $('pzScore').textContent = ''; return; }
@@ -1951,11 +1962,11 @@ function loadPuzzle() {
   if (p) pz.lastShown = prog.puzzleKey(p);
   pzToken++;
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined }, highlight: { custom: new Map() } }); clearMateFx(); return; }
-  clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
+  clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false; egClockStop();
   if ($('pzExplain')) { $('pzExplain').classList.add('hidden'); $('pzExplain').innerHTML = ''; delete $('pzExplain').dataset.k; }
   pz.marks = new Map(); pz.baseCustom = new Map();
   pz.done = false; pz.mode = 'solve'; pz.mtab = 'info'; pz.moveBadges = new Map(); pz.egShow = false; pz.altTop = null; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
-  pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
+  pz.line = buildLine(p); pz.base = p.analysis ? 0 : pz.line.length - 1; pz.view = p.analysis ? pz.line.length - 1 : pz.base;
   pz.chess = new Chess(p.fen);
   const color = userColor(p);
   const look = cgOptions();
@@ -1968,7 +1979,7 @@ function loadPuzzle() {
     drawable: { enabled: false, visible: false },
   };
   // Start one move earlier, then play the opponent's move so you see what just happened
-  const intro = pz.base >= 1 && pz.line[pz.base].lm;
+  const intro = !p.analysis && pz.base >= 1 && pz.line[pz.base].lm;
   if (intro) {
     const prev = pz.line[pz.base - 1];
     pz.view = pz.base - 1;
@@ -1984,20 +1995,27 @@ function loadPuzzle() {
     const token = pzToken;
     setTimeout(() => { if (token === pzToken && pz.mode === 'solve' && pz.view === pz.base - 1) showAt(pz.base, { sound: true }); }, 650);
   }
+  if (p.analysis) {
+    pz.mode = 'review'; pz.analyzing = true; pz.done = true; pz.mtab = 'engine';
+    showAt(Math.min(p.view ?? pz.line.length - 1, pz.line.length - 1));
+    updateMeta();
+    return;
+  }
   if (p.endgame) {
-    pz.mode = 'review'; pz.analyzing = true; pz.done = true; pz.egDone = false; pz.egRecorded = false; pzBoth = false;
+    pz.mode = 'review'; pz.analyzing = true; pz.done = true; pz.egDone = false; pz.egOver = false; pz.egRecorded = !!pz.egKeepRecord; pz.egKeepRecord = false; pzBoth = false;
     setFeedback(p.goal === 'win'
       ? `<b>Convert the win.</b> You were winning here (${esc(p.evalText)}) but the game ended in a ${p.outcome === 'loss' ? 'loss' : 'draw'}. Win it against the engine.`
       : `<b>Hold the draw.</b> This was holdable (${esc(p.evalText)}) but you lost it. Hold it against the engine for 15 moves.`);
     showAt(pz.base);
     updateMeta(); updateScore();
+    egTools(); egClockReset(); egClockStart();
     return;
   }
   if (p.drill) setFeedback(`<b>Key moment in your ${esc(p.family)}.</b> In your games you played <b>${esc(p.played)}</b> here${p.times > 1 ? ` (${p.times} times)` : ''}. Find the stronger move.`);
   else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
   updateMeta();
   updateScore();
-  if (!p.endgame) verifyPuzzle(p).then(() => { if (pz.list[pz.idx] === p && p.verified && p.verified.ok === false && pz.mode === 'solve' && !pz.done) setFeedback(`${$('pzFeedback').innerHTML}<br><span class="small muted">On a deeper look, ${esc(p.played)} wasn't really a mistake here, so this one won't count against you.</span>`); });
+  if (!p.endgame && !p.analysis) verifyPuzzle(p).then(() => { if (pz.list[pz.idx] === p && p.verified && p.verified.ok === false && pz.mode === 'solve' && !pz.done) setFeedback(`${$('pzFeedback').innerHTML}<br><span class="small muted">On a deeper look, ${esc(p.played)} wasn't really a mistake here, so this one won't count against you.</span>`); });
   topMoves(p.fen).catch(() => {}); // get the answers ready while you think
 }
 const povOf = (p, x) => (p.color === 'w' ? winPctWhite(x) : 100 - winPctWhite(x));
@@ -2016,6 +2034,7 @@ async function onUserMove(orig, dest) {
   soundForMove(mv);
   showAt(from + 1, { live: true });
   if (p.drill) badgeMove(p, from, mv);
+  if (p.analysis) return;
   if (pz.mode === 'review') {
     if (p.endgame && !pz.egDone) return egCheck(p, from + 1, mv);
     if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
@@ -2173,14 +2192,9 @@ function gameOverText(c) {
 async function egCheck(p, at, mv) {
   const token = pzToken, c = new Chess(pz.line[at].fen);
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
-  const finish = (ok, msg) => {
-    if (!pz.egRecorded) { pz.egRecorded = true; pzRecord(p, ok ? 'clean' : 'missed'); }
-    if (ok) { pz.egDone = true; pz.egShow = true; }
-    else pz.egShow = true;
-    playSound(ok ? 'correct' : 'wrong');
-    setFeedback(msg, ok ? 'ok' : 'bad');
-    showAt(pz.view); updateScore();
-  };
+  egClockStop();
+  if (pz.egClock && pz.egClock.on && !pz.egOver) pz.egClock.left += EG_INC;
+  const finish = (ok, msg) => egFinish(p, ok, msg);
   if (c.isCheckmate()) return finish(true, `✓ <b>${esc(mv.san)}</b> is checkmate. Converted!`);
   if (c.isGameOver()) return p.goal === 'win' ? finish(false, `<b>${esc(mv.san)}</b> ends it in a draw. The win slipped away. Press ◀ to try another move.`) : finish(true, '✓ Draw. You held it!');
   setFeedback('Checking…');
@@ -2203,7 +2217,58 @@ async function egCheck(p, at, mv) {
   if (c2.isCheckmate()) return finish(false, 'Checkmate. The engine got you. Press ◀ to try again.');
   if (c2.isGameOver()) return p.goal === 'win' ? finish(false, 'Draw. The win slipped away. Press ◀ to try again.') : finish(true, '✓ Draw. You held it!');
   setFeedback(`${p.goal === 'win' ? 'Still winning' : 'Still holding'} (${evs}). Your move.${p.goal === 'draw' ? ` ${mine} of 15.` : ''}`);
+  egClockStart();
 }
+function egFinish(p, ok, msg) {
+  egClockStop();
+  const first = !pz.egOver; pz.egOver = true;
+  if (!pz.egRecorded) { pz.egRecorded = true; pzRecord(p, ok ? 'clean' : 'missed'); }
+  if (ok) { pz.egDone = true; pz.egShow = true; }
+  else pz.egShow = true;
+  playSound(ok ? 'correct' : 'wrong');
+  // a failed try: a button to start the position over (the ◀ arrows still let you try another move from where it went wrong)
+  setFeedback(ok ? msg : `${msg.replace(/ Press ◀ to try (another move|again)\./, '')}<div class="eg-retry"><button type="button" class="btn an-btn" id="egRetry">↻ Try again</button>${pz.egClock && pz.egClock.flagged ? '' : `<span class="small muted">or press ◀ to replay from the slip${first && pz.egClock && pz.egClock.on ? ' (no clock)' : ''}</span>`}</div>`, ok ? 'ok' : 'bad');
+  if (!ok) $('egRetry').onclick = () => { pz.egKeepRecord = true; loadPuzzle(); };
+  showAt(pz.view); updateScore(); egClockRender();
+}
+/* ---------- endgame clock: optional time control for the endgame trainer ---------- */
+const EG_INC = 2000; // +2 seconds a move
+const EG_TIMES = [0, 60, 180, 300];
+let egClockSec = (() => { try { const v = +localStorage.getItem('wsc-eg-clock'); return EG_TIMES.includes(v) ? v : 0; } catch (e) { return 0; } })();
+function egTools() {
+  const box = $('egTools'); if (!box) return;
+  box.innerHTML = `<div class="an-row"><span class="small muted">Clock</span><div class="seg small" id="egClockSeg" role="group" aria-label="Time control">${EG_TIMES.map((t) => `<button type="button" data-s="${t}" class="${t === egClockSec ? 'on' : ''}">${t ? t / 60 + ' min' : 'Off'}</button>`).join('')}</div><span class="eg-clock hidden" id="egClockNum" role="timer" aria-live="off"></span></div>${egClockSec ? '<span class="small muted">+2 seconds a move. Run out and the try counts as a miss.</span>' : ''}`;
+  box.querySelectorAll('#egClockSeg button').forEach((b) => b.addEventListener('click', () => {
+    egClockSec = +b.dataset.s; try { localStorage.setItem('wsc-eg-clock', String(egClockSec)); } catch (e) { /* ignore */ }
+    // a new clock starts the position over
+    if (pz.line && pz.line.length - 1 > pz.base || pz.egOver) { pz.egKeepRecord = pz.egRecorded; loadPuzzle(); }
+    else { egTools(); egClockReset(); egClockStart(); }
+  }));
+}
+function egClockReset() { egClockStop(); pz.egClock = { on: egClockSec > 0, left: egClockSec * 1000, timer: null, last: 0 }; egClockRender(); }
+function egClockRender() {
+  const el = $('egClockNum'); if (!el) return;
+  const c = pz.egClock;
+  if (!c || !c.on) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  el.textContent = fmtClock(c.left / 1000);
+  el.classList.toggle('low', c.left < 10000);
+  el.classList.toggle('run', !!c.timer);
+  el.classList.toggle('flag', !!c.flagged);
+}
+function egClockStart() {
+  const c = pz.egClock, p = pz.list[pz.idx];
+  if (!c || !c.on || c.timer || pz.egOver || !p || !p.endgame) return;
+  c.last = performance.now();
+  c.timer = setInterval(() => {
+    const now = performance.now(); c.left -= now - c.last; c.last = now;
+    if ($('t-puzzles').classList.contains('hidden') || pz.list[pz.idx] !== p) { egClockStop(); return; }
+    if (c.left <= 0) { c.left = 0; c.flagged = true; egClockStop(); pzToken++; egFinish(p, false, `<b>Out of time.</b> ${p.goal === 'win' ? 'The win slipped away on the clock.' : "The clock ran out before you held the draw."}`); return; }
+    egClockRender();
+  }, 100);
+  egClockRender();
+}
+function egClockStop() { const c = pz.egClock; if (c && c.timer) { clearInterval(c.timer); c.timer = null; } egClockRender(); }
 async function playOn() {
   const token = pzToken, at = pz.view;
   const c = new Chess(pz.line[at].fen);
@@ -2231,7 +2296,7 @@ function pzmSheet(open) {
   $('pzmScrim').classList.toggle('on', open);
   $('pzmGear').setAttribute('aria-expanded', String(open));
 }
-$('pzmBack').addEventListener('click', () => openTab(pz.train || 'overview'));
+$('pzmBack').addEventListener('click', () => openTab(pz.train && pz.train !== 'analysis' ? pz.train : 'overview'));
 $('pzmGear').addEventListener('click', () => pzmSheet(!document.querySelector('.pz-side').classList.contains('sheet-open')));
 $('pzmScrim').addEventListener('click', () => pzmSheet(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pzmScrim').classList.contains('on')) pzmSheet(false); });
@@ -2248,7 +2313,8 @@ function renderPzmTools() {
   $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
   $('pzmNext').disabled = pz.idx >= pz.list.length - 1 && pz.queue !== 'daily';
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
-  if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'drills' ? 'Drills' : pz.queue === 'endgames' ? 'Endgames' : 'Puzzles';
+  if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'analysis' ? 'Analysis' : pz.queue === 'drills' ? 'Drills' : pz.queue === 'endgames' ? 'Endgames' : 'Puzzles';
+  if (anOn()) { $('pzmHint').classList.add('hidden'); $('pzmShow').classList.add('hidden'); $('pzmCount').textContent = ''; }
 }
 $('pzmTabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.mtab = b.dataset.m; renderPzmTools(); }));
 // Mouse wheel scrolls the move list sideways (it has no visible scrollbar)
@@ -2303,6 +2369,80 @@ $('pzShow').addEventListener('click', async () => {
   showExplain(p);
   updateScore();
 });
+
+/* ---------- analysis board: a free board, both sides, engine + book following along ---------- */
+const AN_KEY = 'wsc-analysis';
+const anOn = () => { const p = pz.list && pz.list[pz.idx]; return !!(p && p.analysis); };
+function anSave() {
+  const p = pz.list[pz.idx]; if (!p || !p.analysis) return;
+  try { localStorage.setItem(AN_KEY, JSON.stringify({ start: pz.line[0].fen, ucis: pz.line.slice(1).map((n) => n.uci), view: pz.view, color: p.color })); } catch (e) { /* ignore */ }
+}
+function anLoadSaved() { try { return JSON.parse(localStorage.getItem(AN_KEY) || 'null'); } catch (e) { return null; } }
+// start: FEN to start from; ucis: moves played from there; view: which move to show
+function openAnalysis({ start, ucis = [], view, color } = {}) {
+  if (!start) { const s = anLoadSaved(); if (s && s.start) ({ start, ucis = [], view, color } = s); }
+  try { new Chess(start); } catch (e) { start = undefined; ucis = []; view = undefined; }
+  const c = new Chess(start || undefined); // undefined = the normal starting position
+  const startFen = c.fen();
+  const good = [];
+  for (const u of ucis || []) { let mv = null; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { /* stop */ } if (!mv) break; good.push(u); }
+  const p = { analysis: true, key: 'analysis', fen: c.fen(), priorFen: startFen, prior: good, color: color || (new Chess(startFen).turn()), view, played: '', best: null, pv: [], tags: [], cls: '' };
+  pz.anItem = p;
+  pz.list = [p]; pz.idx = 0; pz.queue = 'analysis'; pz.train = 'analysis';
+  openTab('puzzles', { train: 'analysis' });
+  loadPuzzle();
+  anTools();
+}
+function anFeedback() {
+  const c = new Chess(pz.line[pz.view].fen);
+  if (c.isCheckmate()) return setFeedback(`<b>Checkmate.</b> ${c.turn() === 'w' ? 'Black' : 'White'} wins.`, 'ok');
+  if (c.isStalemate()) return setFeedback('<b>Stalemate.</b> It\'s a draw.');
+  if (c.isGameOver()) return setFeedback('<b>Draw.</b> The game is over.');
+  const moves = pz.line.length - 1;
+  setFeedback(`<b>${c.turn() === 'w' ? 'White' : 'Black'} to move.</b> ${moves ? `<span class="small muted">Move ${pz.view} of ${moves}. Make a move to start a new line from here.</span>` : '<span class="small muted">Make a move for either side.</span>'}`);
+}
+function anTools() {
+  const box = $('anTools'); if (!box) return;
+  box.innerHTML = `<div class="an-row">
+      <button type="button" class="btn secondary an-btn" id="anFlip" title="Flip the board">⇅ Flip</button>
+      <button type="button" class="btn secondary an-btn" id="anLoadBtn" aria-expanded="false">Paste FEN or PGN</button>
+      <button type="button" class="btn ghost an-btn" id="anReset">Start over</button>
+    </div>
+    <div class="an-load hidden" id="anLoad">
+      <textarea id="anText" rows="3" spellcheck="false" placeholder="Paste a FEN, a PGN, or moves like 1. e4 e5 2. Nf3"></textarea>
+      <div class="an-row"><button type="button" class="btn an-btn" id="anGo">Load</button><span class="small muted" id="anErr" role="alert"></span></div>
+    </div>`;
+  $('anFlip').onclick = () => { const p = pz.list[pz.idx]; if (!p) return; p.color = p.color === 'w' ? 'b' : 'w'; state.cg.set({ orientation: userColor(p) }); anSave(); };
+  $('anReset').onclick = () => { try { localStorage.removeItem(AN_KEY); } catch (e) { /* ignore */ } openAnalysis({ start: new Chess().fen(), color: 'w' }); };
+  $('anLoadBtn').onclick = () => { const open = $('anLoad').classList.toggle('hidden') === false; $('anLoadBtn').setAttribute('aria-expanded', String(open)); if (open) $('anText').focus(); };
+  $('anGo').onclick = () => {
+    const r = anParse($('anText').value);
+    if (!r) { $('anErr').textContent = "That doesn't look like a FEN or PGN."; return; }
+    openAnalysis(r);
+  };
+}
+// FEN, full PGN (with headers / comments / a FEN tag) or bare moves
+function anParse(text) {
+  text = (text || '').trim(); if (!text) return null;
+  if (/^[1-8pnbrqkPNBRQK/]+\s+[wb]\b/.test(text)) {
+    try { const c = new Chess(text); return { start: c.fen(), ucis: [], color: c.turn() }; } catch (e) { return null; }
+  }
+  const c = new Chess();
+  try { c.loadPgn(text); } catch (e) {
+    try { c.loadPgn(text.replace(/\{[^}]*\}/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/\$\d+/g, ' ')); } catch (e2) { return null; }
+  }
+  const hist = c.history({ verbose: true });
+  if (!hist.length) { const h = c.getHeaders ? c.getHeaders() : (c.header ? c.header() : {}); if (h && h.FEN) return { start: h.FEN, ucis: [] }; return null; }
+  const start = hist[0].before;
+  return { start, ucis: hist.map((m) => m.from + m.to + (m.promotion || '')), view: hist.length, color: new Chess(start).turn() };
+}
+// From a puzzle: carry the moves on the board over to the analysis board
+function analyzeCurrent() {
+  if (!pz.line || !pz.line.length) return openAnalysis();
+  const p = pz.list[pz.idx];
+  openAnalysis({ start: pz.line[0].fen, ucis: pz.line.slice(1).map((n) => n.uci), view: pz.view, color: p ? p.color : 'w' });
+}
+$('pzAnalyze').addEventListener('click', analyzeCurrent);
 
 /* ---------- AI coach ---------- */
 async function getSample() {

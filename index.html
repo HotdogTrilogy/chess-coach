@@ -64,6 +64,19 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12
 .tabs button.tab-extra:not(.on) { display: none !important; }
 .tabs.more-open button.tab-extra.hidden { display: none !important; }
 body.pz-train #pzQueue, body.pz-train #pzThemes { display: none !important; }
+.an-tools { display: none; } body.pz-analysis #anTools, body.pz-eg #egTools { display: flex; flex-direction: column; gap: 6px; }
+.eg-clock { margin-left: auto; font: 700 20px/1 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; padding: 6px 10px; border-radius: 9px; background: var(--line); color: var(--muted); }
+.eg-clock.run { background: var(--ink); color: var(--card); }
+.eg-clock.low.run { background: #c4452f; color: #fff; }
+.eg-clock.flag { background: #c4452f; color: #fff; }
+.eg-retry { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+@media (max-width: 640px) { .pz-side .an-tools { order: 4; margin: 0 10px; } .an-tools .an-row { flex-wrap: nowrap; overflow-x: auto; } .an-tools .an-row > * { flex: none; } .eg-tools > .small { display: none; } }
+.an-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.an-load textarea { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; margin-bottom: 6px; }
+body.pz-analysis .pz-pager, body.pz-analysis #pzShare, body.pz-analysis #pzmTabs, body.pz-analysis #pzmNext, body.pz-analysis #pzClock, body.pz-analysis .pz-info { display: none !important; }
+.pz-analyze { align-self: flex-start; font-size: 13px; }
+.an-btn { padding: 6px 12px; font-size: 13px; min-height: 0; }
+@media (max-width: 640px) { .an-load textarea { font-size: 16px; } }
 .pz-train-title { display: none; } body.pz-train .pz-train-title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 15px; }
 body.pz-train .pz-train-title .linkbtn { align-self: flex-start; font-size: 13px; }
 .tabs.more-open button.tab-extra { display: inline-flex !important; }
@@ -842,6 +855,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <button data-t="endgames"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5v3M8.5 4h3M7 17h6M7.5 17l.8-6.5h3.4L12.5 17M7 10.5h6a2.2 2.2 0 0 0-2-3.2H9a2.2 2.2 0 0 0-2 3.2z"/></svg><span>Endgames</span></button>
       <button data-t="puzzles"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3H4z"/></svg><span>Your puzzles</span></button>
       <button data-t="more" class="tab-more" aria-expanded="false"><svg class="ti" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg><span>More</span></button>
+      <button data-t="analysis" class="tab-extra"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 10h14M10 3v14"/><path d="M3 3h7v7H3zM10 10h7v7h-7z" fill="currentColor" stroke="none" opacity=".35"/></svg><span>Analysis board</span></button>
       <button data-t="range" class="tab-extra"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg><span>By date</span></button>
       <button data-t="coach" class="hidden tab-extra"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l1.6 4.2L16 9l-4.4 1.8L10 15l-1.6-4.2L4 9l4.4-1.8z"/></svg><span>AI coach</span></button>
     </nav>
@@ -876,6 +890,8 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <button type="button" class="btn ghost pzm-only" id="pzmBoard">Board and pieces settings</button>
             </div>
             <div class="feedback" id="pzFeedback"></div>
+            <div class="an-tools" id="anTools"></div>
+            <div class="an-tools eg-tools" id="egTools"></div>
             <div class="pz-actions" id="pzActions">
               <button class="btn secondary" id="pzHint">Hint</button>
               <button class="btn secondary" id="pzShow">Show answer</button>
@@ -890,6 +906,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
             <div class="pzreview hidden" id="pzReview">
               <div class="seg small" id="pzCont" role="group" aria-label="Line to show"><button type="button" data-c="best" class="on">Best line</button><button type="button" data-c="game">Your game</button></div>
               <div class="pzopp"><span class="small muted">Opponent</span><div class="seg small" id="pzOpp" role="group" aria-label="Who moves the opponent"><button type="button" data-o="engine">Engine</button><button type="button" data-o="both">I move it</button></div></div>
+              <button type="button" class="linkbtn small pz-analyze" id="pzAnalyze" title="Open this position on the analysis board">Open on analysis board →</button>
             </div>
             <div class="pzclock hidden" id="pzClock" role="note"></div>
             <div class="pz-bottom">
@@ -939,6 +956,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261212143305"></script>
+<script type="module" src="js/app.js?v=20261212145816"></script>
 </body>
 </html>
