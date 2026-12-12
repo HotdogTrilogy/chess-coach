@@ -3,7 +3,7 @@
 // - knight-move arrows bend into an L
 // - Shift / Alt / Ctrl (⌘ on a Mac) pick the other colors from the board settings
 // - engine / game arrows ("auto") use the same look
-import { getPrefs, onPrefsChange } from './board.js?v=20261212145816';
+import { getPrefs, onPrefsChange } from './board.js?v=20261212150748';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const ANNOT_KEYS = ['normal', 'shift', 'alt', 'ctrl'];
@@ -75,6 +75,7 @@ export class Annotator {
     shaft[0] = { x: s0.x + (s1.x - s0.x) / sl * 0.22, y: s0.y + (s1.y - s0.y) / sl * 0.22 };
     const g = document.createElementNS(NS, 'g');
     g.setAttribute('class', 'annot-arrow');
+    if (a.opacity) g.setAttribute('opacity', String(a.opacity));
     const line = document.createElementNS(NS, 'polyline');
     line.setAttribute('points', shaft.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(' '));
     line.setAttribute('fill', 'none'); line.setAttribute('stroke', color); line.setAttribute('stroke-width', '0.15');
