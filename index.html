@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="lib/chessground.base.css">
-<link rel="stylesheet" href="lib/chessground.cburnett.css">
+<link rel="stylesheet" href="lib/chessground.cburnett.css?v=2">
 <style>
 :root {
   --board-light: #f0d9b5; --board-dark: #b58863; /* the board's colors; the logo uses them too */
@@ -282,6 +282,19 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .tilt-table th:first-child, .tilt-table td:first-child { text-align: left; }
 .tilt-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .share-backdrop { z-index: 60; }
+/* insight cards: round status icon instead of ▲ / ▼ */
+.tone-ic { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; margin-right: 8px; vertical-align: -3px; }
+.tone-ic svg { width: 11px; height: 11px; display: block; }
+.tone-ic.good { background: #2f9e5b; } .tone-ic.bad { background: #d9822b; }
+.insight h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+.h-note { font: 500 12.5px/1.2 Inter, system-ui, sans-serif; color: var(--muted); margin-left: 8px; }
+.ins-line { display: flex; align-items: flex-start; gap: 0; } .ins-line .tone-ic { margin-top: 1px; }
+/* tab strip on phones: soft fade on the right shows there's more to scroll */
+@media (max-width: 959px) { .tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; } }
+/* repertoire: White and Black clearly separated on phones */
+@media (max-width: 640px) { .rep-col + .rep-col { border-top: 1px solid var(--line); padding-top: 14px; } }
+/* desktop puzzles: truly full screen, no header or footer around the board */
+@media (min-width: 960px) { body.pz-wide .topbar .brand, body.pz-wide .topbar .install-wrap, body.pz-wide #acctStatus, body.pz-wide footer { display: none !important; } body.pz-wide .topbar { padding: 0; min-height: 0; } body.pz-wide main { padding-top: 14px; } }
 /* Repertoire */
 .rep-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
 @media (max-width: 640px) { .rep-cols { grid-template-columns: 1fr; } }
@@ -926,6 +939,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261212113523"></script>
+<script type="module" src="js/app.js?v=20261212143305"></script>
 </body>
 </html>

@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212113523';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212113523';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212113523';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212113523';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212113523';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212113523';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212113523';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212113523';
-import { openBoardSettings } from './settings.js?v=20261212113523';
-import { openFeedback, openInbox } from './feedback.js?v=20261212113523';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212113523';
-import { maybeStartTour } from './tour.js?v=20261212113523';
-import { haptic } from './haptics.js?v=20261212113523';
-import * as REP from './rep.js?v=20261212113523';
-import * as M from './motifs.js?v=20261212113523';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212143305';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212143305';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212143305';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212143305';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212143305';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212143305';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212143305';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212143305';
+import { openBoardSettings } from './settings.js?v=20261212143305';
+import { openFeedback, openInbox } from './feedback.js?v=20261212143305';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212143305';
+import { maybeStartTour } from './tour.js?v=20261212143305';
+import { haptic } from './haptics.js?v=20261212143305';
+import * as REP from './rep.js?v=20261212143305';
+import * as M from './motifs.js?v=20261212143305';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212113523';
-import * as prog from './pzprogress.js?v=20261212113523';
-import * as daily from './daily.js?v=20261212113523';
-import { initInstall, wireInstallButton } from './install.js?v=20261212113523';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212113523';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212113523';
+import { Annotator } from './annotate.js?v=20261212143305';
+import * as prog from './pzprogress.js?v=20261212143305';
+import * as daily from './daily.js?v=20261212143305';
+import { initInstall, wireInstallButton } from './install.js?v=20261212143305';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212143305';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212143305';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -729,7 +729,7 @@ function renderOverview(r) {
   </div>`;
   if (hb && hb.insights.length) {
     html += `<div class="card half"><h2>Your habits</h2><p class="small muted">Patterns in when and how you play, from ${hb.total} games.</p>
-      ${hb.insights.slice(0, 2).map((i) => `<p><b>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}.</b> ${esc(i.text.tip || '')}</p>`).join('')}
+      ${hb.insights.slice(0, 2).map((i) => `<p class="ins-line">${toneIc(i.text.tone)}<span><b>${esc(i.text.title)}.</b> ${esc(i.text.tip || '')}</span></p>`).join('')}
       <div class="actions"><button class="btn secondary" data-tab="habits">See all habits</button></div></div>`;
   }
   if (r.lowTime.of >= 4 && r.lowTime.share >= 0.3) {
@@ -792,7 +792,7 @@ function tiltCard(t) {
     tip = '';
   }
   const row = (label, a) => a.n ? `<tr><td>${label}</td><td>${a.n}</td><td>${pc(a.acc)}</td><td>${a.blunders.toFixed(1)}</td><td>${Math.round(a.score * 100)}%</td></tr>` : '';
-  return `<div class="card insight ${tone} tiltcard"><h3>${tone === 'good' ? '▲' : '▼'} Tilt check: ${esc(title)}</h3><p>${esc(body)}</p>${tip ? `<div class="tip"><b>Try this:</b> ${esc(tip)}</div>` : ''}
+  return `<div class="card insight ${tone} tiltcard"><h3>${toneIc(tone)}Tilt check: ${esc(title)}</h3><p>${esc(body)}</p>${tip ? `<div class="tip"><b>Try this:</b> ${esc(tip)}</div>` : ''}
     <details class="tilt-more"><summary>See the numbers</summary><table class="tilt-table"><thead><tr><th></th><th>Games</th><th>Accuracy</th><th>Blunders / game</th><th>Score</th></tr></thead><tbody>
     ${row('Fresh (first game, or after a win/draw)', t.fresh)}${row('Right after a loss', t.after1)}${row('After 2+ losses in a row', t.after2)}${row('Games 1–3 of a sitting', t.early)}${row('Game 4+ of a sitting', t.late)}
     </tbody></table><p class="small muted">From your engine-analyzed games. A sitting is games started less than 45 minutes apart.</p></details></div>`;
@@ -810,11 +810,17 @@ function clockCard(c) {
   const tip = (notes.find((n) => n.tip) || {}).tip;
   const label = { bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical' }[c.cls] || c.cls;
   const body = notes.length ? notes.map((n) => `<p>${n.t}</p>`).join('') : `<p>Your clock use looks healthy: you rarely get into time trouble, and your quick moves aren't where your mistakes come from.</p>`;
-  return `<div class="card insight ${bad ? 'bad' : 'good'} clockcard"><h3>${bad ? '▼' : '▲'} Clock habits <span class="small muted" style="font-weight:500">(${c.games} ${label} games)</span></h3>${body}${tip ? `<div class="tip"><b>Try this:</b> ${tip}</div>` : ''}
+  return `<div class="card insight ${bad ? 'bad' : 'good'} clockcard"><h3>${toneIc(bad ? 'bad' : 'good')}Clock habits <span class="h-note">${c.games} ${label} games</span></h3>${body}${tip ? `<div class="tip"><b>Try this:</b> ${tip}</div>` : ''}
     <details class="tilt-more"><summary>See where your time goes</summary><table class="tilt-table"><thead><tr><th></th><th>Opening</th><th>Middlegame</th><th>Endgame</th></tr></thead><tbody>
       <tr><td>Average time per move</td><td>${sec(c.secPerMove.opening)}</td><td>${sec(c.secPerMove.middlegame)}</td><td>${sec(c.secPerMove.endgame)}</td></tr></tbody></table>
       <p class="small muted">Clock used by move 15: ${c.usedBy15 !== null ? pc(c.usedBy15) : '—'} · Games with time trouble: ${pc(c.lowShare)} · Mistakes in time trouble: ${c.mistakes ? pc(c.lowMistakes / c.mistakes) : '—'}</p></details></div>`;
 }
+// Small round status icon used on insight cards (same style as the board badges)
+const TONE_ICON = {
+  good: '<span class="tone-ic good" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>',
+  bad: '<span class="tone-ic bad" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3.6v5.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="8" cy="12" r="1.4" fill="#fff"/></svg></span>',
+};
+const toneIc = (t) => TONE_ICON[t === 'good' ? 'good' : 'bad'];
 function renderHabits(H) {
   const el = $('t-habits');
   if (!H || !H.total) { el.innerHTML = `<div class="card"><h2>Habits</h2><p>No game history with dates was found, so habits can't be measured.</p></div>`; return; }
@@ -826,13 +832,13 @@ function renderHabits(H) {
   if (state.report && state.report.tilt) html += tiltCard(state.report.tilt);
   if (state.report && state.report.clock) html += clockCard(state.report.clock);
   if (H.insights.length) {
-    html += H.insights.map((i) => `<div class="card insight ${i.text.tone}"><h3>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}</h3><p>${esc(i.text.body)}</p>${i.text.tip ? `<div class="tip"><b>Try this:</b> ${esc(i.text.tip)}</div>` : ''}</div>`).join('');
+    html += H.insights.map((i) => `<div class="card insight ${i.text.tone}"><h3>${toneIc(i.text.tone)}${esc(i.text.title)}</h3><p>${esc(i.text.body)}</p>${i.text.tip ? `<div class="tip"><b>Try this:</b> ${esc(i.text.tip)}</div>` : ''}</div>`).join('');
   } else {
     html += `<div class="card"><p>No strong patterns found yet. Your results look about the same no matter when or how you play. The details are below.</p></div>`;
   }
   if (H.possible.length) {
     html += `<div class="card"><h3>Possible patterns</h3><p class="small muted">These lean one way but could still be chance. They'll firm up or disappear as you play more games.</p>
-      ${H.possible.slice(0, 4).map((i) => `<p class="small"><b>${i.text.tone === 'good' ? '▲' : '▼'} ${esc(i.text.title)}?</b> ${esc(i.text.body)}</p>`).join('')}</div>`;
+      ${H.possible.slice(0, 4).map((i) => `<p class="small ins-line">${toneIc(i.text.tone)}<span><b>${esc(i.text.title)}?</b> ${esc(i.text.body)}</span></p>`).join('')}</div>`;
   }
   for (const d of H.dimensions) {
     if (!d.rows.length) continue;
