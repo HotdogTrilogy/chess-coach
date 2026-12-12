@@ -1,8 +1,8 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261211230220';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211230220';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261211230220';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211230220';
+import * as cloud from './cloud.js?v=20261211230646';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261211230646';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261211230646';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261211230646';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -208,6 +208,7 @@ function renderCard(note = null) {
   // top bar
   H.show('acctWrap');
   $('acctInitial').textContent = (user.email || '?')[0].toUpperCase();
+  $('acctName').textContent = (user.email || '').split('@')[0];
   $('acctMenu').innerHTML = `
     <div class="who"><b>${esc(user.email)}</b>
       ${profile.chesscom ? `<span>Chess.com · ${esc(profile.chesscom)} (${by('chesscom').toLocaleString()} games)</span>` : ''}

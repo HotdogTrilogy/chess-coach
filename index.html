@@ -485,6 +485,16 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
 .chev { width: 12px; height: 12px; }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(280px, 86vw); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.acct-name { display: none; }
+/* Wide screens: the account button sits at the bottom of the left sidebar */
+@media (min-width: 960px) {
+  body:has(#report:not(.hidden)) .acct-wrap { position: fixed; left: 12px; bottom: 14px; width: 172px; z-index: 31; }
+  body:has(#report:not(.hidden)) .acct-btn { width: 100%; border-radius: 12px; padding: 6px 10px 6px 6px; }
+  body:has(#report:not(.hidden)) .acct-name { display: block; flex: 1; min-width: 0; text-align: left; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body:has(#report:not(.hidden)) .acct-btn .chev { transform: rotate(180deg); }
+  body:has(#report:not(.hidden)) .acct-wrap .menu { left: 0; right: auto; top: auto; bottom: calc(100% + 8px); width: 260px; }
+  body:has(#report:not(.hidden)) .tabs { padding-bottom: 76px; }
+}
 .menu .who { padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; font-size: 13px; }
 .menu .who b { display: block; font-size: 14px; margin-bottom: 4px; word-break: break-all; }
 .menu .who span { display: block; color: var(--muted); }
@@ -539,7 +549,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <span>Chess Coach</span>
     </a>
     <div class="acct-wrap hidden" id="acctWrap">
-      <button type="button" class="acct-btn" id="acctBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar" id="acctInitial"></span><svg viewBox="0 0 12 12" class="chev" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="acct-btn" id="acctBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar" id="acctInitial"></span><span class="acct-name" id="acctName"></span><svg viewBox="0 0 12 12" class="chev" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu hidden" id="acctMenu" role="menu"></div>
     </div>
   </header>
@@ -711,6 +721,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211230220"></script>
+<script type="module" src="js/app.js?v=20261211230646"></script>
 </body>
 </html>
