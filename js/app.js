@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211184216';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211184216';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211184216';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211184216';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211184216';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211184216';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211184216';
-import { openBoardSettings } from './settings.js?v=20261211184216';
-import * as prog from './pzprogress.js?v=20261211184216';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211184644';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211184644';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211184644';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211184644';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211184644';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211184644';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211184644';
+import { openBoardSettings } from './settings.js?v=20261211184644';
+import * as prog from './pzprogress.js?v=20261211184644';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -835,57 +835,7 @@ function mateFx(live) {
   state.cg.set({ highlight: { custom: new Map([[ksq, 'mated']]) } });
   if (!live) return;
   const youWon = pzBoth && pz.mode === 'review' ? null : loser !== p.color;
-  // wait for the last move to finish animating
-  mateTimer = setTimeout(() => {
-    playSound(youWon === false ? 'mated' : 'mate');
-    const wrap = $('board').closest('.board-wrap');
-    const banner = document.createElement('div');
-    banner.className = 'mate-banner mate-fx' + (youWon === false ? ' lost' : '');
-    banner.innerHTML = youWon === false ? '<b>Checkmated</b><span>The engine got you</span>'
-      : youWon ? '<b>Checkmate!</b><span>Beautifully done</span>'
-        : `<b>Checkmate</b><span>${loser === 'w' ? 'Black' : 'White'} wins</span>`;
-    wrap.appendChild(banner);
-    if (reducedMotion()) { banner.classList.add('still'); return; }
-    // the beaten king falls over
-    const el = [...$('board').querySelectorAll('cg-board piece.king')].find((e) => e.cgKey === ksq);
-    if (el) {
-      const base = el.style.transform || '';
-      toppled.push(el);
-      el.style.transformOrigin = '50% 88%';
-      el.style.transition = 'transform .75s cubic-bezier(.55,0,.8,1.35)';
-      requestAnimationFrame(() => { el.style.transform = `${base} rotate(${ksq.charCodeAt(0) < 101 ? -84 : 84}deg)`; });
-    }
-    if (youWon === false) { wrap.classList.add('shake'); setTimeout(() => wrap.classList.remove('shake'), 500); }
-    else confetti(wrap);
-  }, 260);
-}
-function confetti(wrap) {
-  const cv = document.createElement('canvas');
-  cv.className = 'mate-confetti mate-fx';
-  const w = wrap.clientWidth, h = $('board').clientHeight, dpr = window.devicePixelRatio || 1;
-  cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
-  wrap.appendChild(cv);
-  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
-  const colors = ['#F2C14E', '#E8E2D0', '#7E9F8F', '#E4572E', '#5B8DEF', '#FFFFFF'];
-  const parts = Array.from({ length: 140 }, () => {
-    const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, v = 5 + Math.random() * 7;
-    return { x: w / 2 + (Math.random() - 0.5) * w * 0.2, y: h * 0.62, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0], shape: Math.random() < 0.5 };
-  });
-  const start = performance.now();
-  const tick = (t) => {
-    if (!cv.isConnected) return;
-    const age = (t - start) / 1000;
-    ctx.clearRect(0, 0, w, h);
-    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.6) / 0.8);
-    for (const q of parts) {
-      q.vy += 0.22; q.vx *= 0.99; q.vy *= 0.99; q.x += q.vx; q.y += q.vy; q.rot += q.vr;
-      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.c;
-      if (q.shape) ctx.fillRect(-q.r, -q.r / 2, q.r * 2, q.r); else { ctx.beginPath(); ctx.arc(0, 0, q.r / 1.4, 0, 7); ctx.fill(); }
-      ctx.restore();
-    }
-    if (age < 2.4) requestAnimationFrame(tick); else cv.remove();
-  };
-  requestAnimationFrame(tick);
+  mateTimer = setTimeout(() => playSound(youWon === false ? 'mated' : 'mate'), 260);
 }
 function renderMoves() {
   const box = $('pzMoves'); if (!box) return;
