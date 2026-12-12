@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211190508';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211190508';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211190508';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211190508';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211190508';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211190508';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211190508';
-import { openBoardSettings } from './settings.js?v=20261211190508';
-import * as prog from './pzprogress.js?v=20261211190508';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211190846';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211190846';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211190846';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211190846';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211190846';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211190846';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211190846';
+import { openBoardSettings } from './settings.js?v=20261211190846';
+import * as prog from './pzprogress.js?v=20261211190846';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -658,13 +658,13 @@ function renderOpenings(r) {
 }
 
 /* ---------- puzzles ---------- */
-const pz = { list: [], all: [], idx: 0, filter: 'next', session: new Map(), report: null, chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
+const pz = { list: [], all: [], idx: 0, filter: 'next', themes: new Set((() => { try { return JSON.parse(localStorage.getItem('wsc-pz-themes') || '[]'); } catch (e) { return []; } })()), session: new Map(), report: null, chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.report = r; pz.session = new Map();
-  pz.queue = 'next'; pz.theme = '';
+  pz.queue = 'next';
   renderPzChips(r);
-  setPzFilter('');
+  setPzFilter();
 }
 // New puzzles arrived from background analysis: keep the current puzzle on screen
 function updatePuzzles(r) {
@@ -687,34 +687,46 @@ function renderPzChips(r) {
   const q = pz.queue || 'next';
   const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${n.toLocaleString()}</small></button>`;
   $('pzQueue').innerHTML = btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
-  $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(pz.theme || ''); }));
+  $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); }));
   const pool = q === 'solved' ? r.puzzles.filter((p) => !pzOpen(p)) : q === 'review' ? review : open;
   const tags = {};
   pool.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
   const lowN = pool.filter((p) => p.clock && p.clock.low).length;
-  const opts = [['', `All themes (${pool.length.toLocaleString()})`]];
-  if (lowN) opts.push(['lowtime', `Low on time (${lowN})`]);
-  Object.entries(tags).sort((a, b) => b[1] - a[1]).forEach(([t, n]) => opts.push([t, `${TAGS[t]?.label || t} (${n.toLocaleString()})`]));
-  if (pz.theme && !opts.some((o) => o[0] === pz.theme)) opts.push([pz.theme, `${TAGS[pz.theme]?.label || (pz.theme === 'lowtime' ? 'Low on time' : pz.theme)} (0)`]);
-  const sel = $('pzTheme');
-  sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
-  sel.value = pz.theme || '';
-  sel.onchange = () => setPzFilter(sel.value);
+  const opts = [];
+  if (lowN) opts.push(['lowtime', 'Low on time', lowN]);
+  Object.entries(tags).sort((a, b) => b[1] - a[1]).forEach(([t, n]) => opts.push([t, TAGS[t]?.label || t, n]));
+  for (const t of pz.themes) if (!opts.some((o) => o[0] === t)) opts.push([t, t === 'lowtime' ? 'Low on time' : (TAGS[t]?.label || t), 0]);
+  const box = $('pzThemes');
+  const wasOpen = box.open, scroll = box.querySelector('.pzthemes-panel')?.scrollTop || 0;
+  const label = !pz.themes.size ? 'All themes' : pz.themes.size === 1 ? (opts.find((o) => pz.themes.has(o[0])) || [0, 'Theme'])[1] : `${pz.themes.size} themes`;
+  box.innerHTML = `<summary><span>${esc(label)}</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <div class="pzthemes-panel">
+      <div class="pzthemes-head"><button type="button" class="linkbtn" data-all>Select all</button><button type="button" class="linkbtn" data-clear>Clear</button></div>
+      ${opts.map(([v, l, n]) => `<label class="pzcheck"><input type="checkbox" value="${esc(v)}" ${pz.themes.has(v) ? 'checked' : ''}><span>${esc(l)}</span><small>${n.toLocaleString()}</small></label>`).join('')}
+      <p class="small muted" style="margin:6px 2px 0">No boxes checked shows every theme.</p>
+    </div>`;
+  box.open = wasOpen; box.querySelector('.pzthemes-panel').scrollTop = scroll;
+  box.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', () => { if (c.checked) pz.themes.add(c.value); else pz.themes.delete(c.value); saveThemes(); setPzFilter(); }));
+  box.querySelector('[data-all]').addEventListener('click', () => { opts.forEach((o) => pz.themes.add(o[0])); saveThemes(); setPzFilter(); });
+  box.querySelector('[data-clear]').addEventListener('click', () => { pz.themes.clear(); saveThemes(); setPzFilter(); });
 }
+function saveThemes() { try { localStorage.setItem('wsc-pz-themes', JSON.stringify([...pz.themes])); } catch (e) { /* ignore */ } }
 function pzFiltered() {
-  const q = pz.queue || 'next', t = pz.theme || '';
+  const q = pz.queue || 'next';
   let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : q === 'review' ? pz.all.filter((p) => ['due', 'later'].includes(pzState(p))) : pz.all.filter(pzOpen);
-  if (t === 'lowtime') list = list.filter((p) => p.clock && p.clock.low);
-  else if (t) list = list.filter((p) => (p.tags || []).includes(t));
+  // any checked theme matches
+  if (pz.themes.size) list = list.filter((p) => (pz.themes.has('lowtime') && p.clock && p.clock.low) || (p.tags || []).some((t) => pz.themes.has(t)));
   return q === 'solved' ? list : prog.order(list, pzState);
 }
-function setPzFilter(theme) {
-  pz.theme = theme || '';
-  pz.filter = (pz.queue || 'next') + ':' + pz.theme;
+function setPzFilter() {
+  pz.filter = (pz.queue || 'next') + ':' + [...pz.themes].sort().join(',');
   if (pz.report) renderPzChips(pz.report);
   pz.list = pzFiltered();
   pz.idx = 0; loadPuzzle();
 }
+document.addEventListener('click', (e) => { const b = $('pzThemes'); if (b && b.open && e.target.isConnected && !b.contains(e.target)) b.open = false; });
+document.addEventListener('keydown', (e) => { const b = $('pzThemes'); if (e.key === 'Escape' && b && b.open) { b.open = false; b.querySelector('summary').focus(); } });
+
 // Remember the result once per puzzle per visit
 function pzRecord(p, result) {
   const k = prog.puzzleKey(p);
@@ -726,7 +738,7 @@ function pzRecord(p, result) {
 prog.onProgressChange(() => {
   if (!pz.report) return;
   // Progress arrived from the account before you started: put the queue in the right order
-  if (!pz.session.size && pz.mode === 'solve' && !pz.recorded && pz.view === pz.base) { setPzFilter(pz.theme); return; }
+  if (!pz.session.size && pz.mode === 'solve' && !pz.recorded && pz.view === pz.base) { setPzFilter(); return; }
   renderPzChips(pz.report); updateScore();
 });
 function dests(chess) {

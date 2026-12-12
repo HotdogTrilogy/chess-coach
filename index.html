@@ -175,6 +175,17 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .pzqueue { display: flex; width: 100%; }
 .pzqueue button { flex: 1; white-space: nowrap; }
 .pzqueue button small { opacity: .7; font-size: 11px; margin-left: 3px; }
+.pzthemes { position: relative; }
+.pzthemes summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; font-size: 14px; }
+.pzthemes summary::-webkit-details-marker { display: none; }
+.pzthemes[open] summary svg { transform: rotate(180deg); }
+.pzthemes-panel { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 15; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 8px; max-height: 360px; overflow-y: auto; }
+.pzthemes-head { display: flex; justify-content: space-between; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.pzcheck { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.pzcheck:hover { background: var(--bg); }
+.pzcheck input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; margin: 0; }
+.pzcheck span { flex: 1; }
+.pzcheck small { color: var(--muted); }
 .pzselect { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
 .pz-actions, .pz-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pz-actions .btn, .pz-pager .btn { width: 100%; justify-content: center; }
@@ -452,7 +463,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
           <aside class="pz-side">
             <div class="pz-top">
               <div class="seg small pzqueue" id="pzQueue" role="group" aria-label="Which puzzles"></div>
-              <select id="pzTheme" class="pzselect" aria-label="Theme"></select>
+              <details class="pzthemes" id="pzThemes"></details>
             </div>
             <div class="feedback" id="pzFeedback"></div>
             <div class="pzclock hidden" id="pzClock" role="note"></div>
@@ -485,6 +496,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211190508"></script>
+<script type="module" src="js/app.js?v=20261211190846"></script>
 </body>
 </html>
