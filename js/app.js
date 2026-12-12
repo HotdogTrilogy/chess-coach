@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211214527';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211214527';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211214527';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211214527';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211214527';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211214527';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211214527';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211214527';
-import { openBoardSettings } from './settings.js?v=20261211214527';
-import { openFeedback } from './feedback.js?v=20261211214527';
-import * as prog from './pzprogress.js?v=20261211214527';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211214715';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211214715';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211214715';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211214715';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211214715';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211214715';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211214715';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211214715';
+import { openBoardSettings } from './settings.js?v=20261211214715';
+import { openFeedback } from './feedback.js?v=20261211214715';
+import * as prog from './pzprogress.js?v=20261211214715';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1276,9 +1276,20 @@ function loadPuzzle() {
     highlight: { ...look.highlight, custom: new Map() },
     drawable: { autoShapes: [] },
   };
+  // Start one move earlier, then play the opponent's move so you see what just happened
+  const intro = pz.base >= 1 && pz.line[pz.base].lm;
+  if (intro) {
+    const prev = pz.line[pz.base - 1];
+    pz.view = pz.base - 1;
+    Object.assign(cfg, { fen: prev.fen, lastMove: prev.lm || undefined, check: new Chess(prev.fen).inCheck(), turnColor: color === 'white' ? 'black' : 'white', movable: { ...cfg.movable, color: undefined, dests: new Map() } });
+  }
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
   renderMoves();
   scheduleEval();
+  if (intro) {
+    const token = pzToken;
+    setTimeout(() => { if (token === pzToken && pz.mode === 'solve' && pz.view === pz.base - 1) showAt(pz.base, { sound: true }); }, 650);
+  }
   setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
   updateMeta();
   updateScore();
