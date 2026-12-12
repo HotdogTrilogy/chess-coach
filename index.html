@@ -75,6 +75,9 @@ body.pz-train #pzQueue, body.pz-train #pzThemes { display: none !important; }
 .an-load textarea { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; margin-bottom: 6px; }
 body.pz-analysis .pz-pager, body.pz-analysis #pzShare, body.pz-analysis #pzmTabs, body.pz-analysis #pzmNext, body.pz-analysis #pzClock, body.pz-analysis .pz-info { display: none !important; }
 .pz-analyze { align-self: flex-start; font-size: 13px; }
+.an-live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: 1px; animation: anPulse 1s ease-in-out infinite; }
+@keyframes anPulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .an-live { animation: none; } }
 .an-btn { padding: 6px 12px; font-size: 13px; min-height: 0; }
 .an-btn[aria-pressed="false"] { opacity: .55; }
 .an-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -958,6 +961,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261212151104"></script>
+<script type="module" src="js/app.js?v=20261212152338"></script>
 </body>
 </html>

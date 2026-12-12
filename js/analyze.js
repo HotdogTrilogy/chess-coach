@@ -100,6 +100,35 @@ export class Engine {
       this.send('go movetime ' + movetime);
     });
   }
+  // Live search: calls onInfo(list, depth) as the engine goes deeper; resolves { list, depth } at bestmove (call stop() to end early)
+  analyseLive(fen, n, onInfo, { depth = 24, movetime = 10000 } = {}) {
+    return new Promise((resolve) => {
+      const lines = new Map();
+      const sign = fen.split(' ')[1] === 'w' ? 1 : -1;
+      let top = 0;
+      const snap = () => [...lines.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      const h = (line) => {
+        if (line === '__error__') { this.handlers = this.handlers.filter((x) => x !== h); resolve({ list: snap(), depth: top }); return; }
+        if (line.startsWith('info') && line.includes(' pv ')) {
+          const k = parseInt((line.match(/multipv (\d+)/) || [0, 1])[1], 10);
+          const m = line.match(/score (cp|mate) (-?\d+)/), d = parseInt((line.match(/ depth (\d+)/) || [0, 0])[1], 10);
+          if (!m || / (upper|lower)bound/.test(line)) return;
+          const pv = line.split(' pv ')[1].trim().split(/\s+/);
+          lines.set(k, m[1] === 'cp' ? { move: pv[0], cp: parseInt(m[2], 10) * sign, pv, depth: d } : { move: pv[0], mate: parseInt(m[2], 10) * sign, pv, depth: d });
+          if (k === 1) top = Math.max(top, d);
+          onInfo(snap(), top);
+        } else if (line.startsWith('bestmove')) {
+          this.handlers = this.handlers.filter((x) => x !== h);
+          this.send('setoption name MultiPV value 1');
+          resolve({ list: snap(), depth: top });
+        }
+      };
+      this.handlers.push(h);
+      this.send('setoption name MultiPV value ' + n);
+      this.send('position fen ' + fen);
+      this.send(`go depth ${depth} movetime ${movetime}`);
+    });
+  }
   stop() { this.send('stop'); }
   terminate() { try { this.worker.terminate(); } catch (e) { /* ignore */ } }
 }
