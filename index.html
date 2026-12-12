@@ -205,8 +205,7 @@ cg-board square.mk-ctrl { background: color-mix(in srgb, var(--mk-ctrl, #e5a42b)
 .annot { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; opacity: .86; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
 .annot-color { width: 44px; height: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--bg); cursor: pointer; flex: none; }
 /* Hint: light up the whole square of the piece to move */
-cg-board square.hint { background: rgba(64, 140, 255, 0.55); box-shadow: inset 0 0 0 4px #2563eb; animation: hintpulse 1.1s ease-in-out 3; }
-@keyframes hintpulse { 0%, 100% { box-shadow: inset 0 0 0 4px #2563eb; } 50% { box-shadow: inset 0 0 0 4px #2563eb, inset 0 0 0 9px rgba(37, 99, 235, .35); } }
+cg-board square.hint { background: rgba(64, 140, 255, 0.55); }
 /* Puzzles layout: big board, tidy side panel */
 body.pz-wide main, body.report-wide main { max-width: 1160px; }
 /* Wide screens: report cards pair up in two columns ("half" cards), everything else spans the full width */
@@ -445,7 +444,8 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pzm-tabs button { flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; border-radius: 7px; cursor: pointer; }
   .pzm-tabs button.on { background: var(--accent); color: var(--accent-ink); }
   /* panel items share the space left; each one scrolls inside itself */
-  .pz-side > .pzexplain, .pz-side > .pzlines { order: 6; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  body.pz-wide .pz-layout .pz-side > .pzexplain, body.pz-wide .pz-layout .pz-side > .pzlines { order: 6; flex: 1 1 0 !important; min-height: 0 !important; max-height: none; overflow-y: auto !important; overscroll-behavior: contain; }
+  body.pz-wide .pz-layout .pzreview { order: 8; flex: none; }
   .pz-side .pz-info { order: 5; margin: 0 14px; flex: none; }
   .pz-layout[data-mtab="why"] .pz-side > .pzlines, .pz-layout[data-mtab="why"] .pzreview, .pz-layout[data-mtab="why"] .pzclock, .pz-layout[data-mtab="why"] .pz-info { display: none !important; }
   .pz-layout[data-mtab="engine"] .pz-side > .pzexplain, .pz-layout[data-mtab="engine"] .pzclock, .pz-layout[data-mtab="engine"] .pz-info { display: none !important; }
@@ -828,7 +828,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <button class="btn ghost" id="pzPrev">◀ Previous</button>
               <button class="btn" id="pzNext">Next puzzle ▶</button>
             </div>
-            <div class="pzm-tabs hidden" id="pzmTabs" role="tablist" aria-label="What to show under the board"><button type="button" role="tab" data-m="why" class="on">Why</button><button type="button" role="tab" data-m="engine">Engine</button><button type="button" role="tab" data-m="info">Details</button></div>
+            <div class="pzm-tabs hidden" id="pzmTabs" role="tablist" aria-label="What to show under the board"><button type="button" role="tab" data-m="info" class="on">Details</button><button type="button" role="tab" data-m="why">Why</button><button type="button" role="tab" data-m="engine">Engine</button></div>
             <div class="pzexplain hidden" id="pzExplain" aria-live="polite"></div>
             <div class="pzlines hidden" id="pzLines" aria-live="polite"></div>
             <div class="pzreview hidden" id="pzReview">
@@ -870,6 +870,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261212070917"></script>
+<script type="module" src="js/app.js?v=20261212072023"></script>
 </body>
 </html>
