@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211222924';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211222924';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211222924';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211222924';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211222924';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211222924';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211222924';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211222924';
-import { openBoardSettings } from './settings.js?v=20261211222924';
-import { openFeedback } from './feedback.js?v=20261211222924';
-import * as prog from './pzprogress.js?v=20261211222924';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211223540';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211223540';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211223540';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211223540';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211223540';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211223540';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211223540';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211223540';
+import { openBoardSettings } from './settings.js?v=20261211223540';
+import { openFeedback } from './feedback.js?v=20261211223540';
+import * as prog from './pzprogress.js?v=20261211223540';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -995,6 +995,9 @@ function showAt(i, { sound = false, live = false } = {}) {
     const shapes = [{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }];
     if (p.playedUci && p.playedUci.slice(0, 4) !== p.best.slice(0, 4)) shapes.push({ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' });
     state.cg.setAutoShapes(shapes);
+  } else if (pz.mode === 'review' && pz.view === pz.base + 1 && p.playedUci && pz.line[pz.base + 1] && pz.line[pz.base + 1].uci && pz.line[pz.base + 1].uci.slice(0, 4) !== p.playedUci.slice(0, 4)) {
+    // right after the solution: the red arrow is the move you played in the game
+    state.cg.setAutoShapes([{ orig: p.playedUci.slice(0, 2), dest: p.playedUci.slice(2, 4), brush: 'red' }]);
   } else if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
   clearMateFx();
@@ -1371,14 +1374,17 @@ function solved(p, msg, line) {
   if (pz.view === pz.base + 1 && pz.chess.isCheckmate()) { renderMoves(); scheduleEval(); } // keep the checkmate glow
   else showAt(pz.base + 1);
   const dest = pz.line[pz.base + 1] && pz.line[pz.base + 1].lm ? pz.line[pz.base + 1].lm[1] : null;
-  if (dest) markSquare(dest, 'good');
-  pz.solvedMsg = `${msg} In the game you played ${esc(p.played)}.`;
+  const check = () => { if (dest && pz.view === pz.base + 1) markSquare(dest, 'good'); };
+  check();
+  pz.solvedMsg = `${msg} In the game you played <b>${esc(p.played)}</b>${p.playedUci && line && line[0] && line[0].slice(0, 4) !== p.playedUci.slice(0, 4) ? ' <span class="redarrow">(red arrow)</span>' : ''}.`;
   updateScore();
   const hasNext = pz.idx < pz.list.length - 1;
   if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">That was the last puzzle in this set. Step through the line or keep playing.</span>`, 'ok'); showExplain(p); return; }
-  // Stay on the puzzle: show why the move works and let you keep playing; "Next puzzle" moves on
+  // Stay on the puzzle: your game move shows as a red arrow; Forward (or your next move) continues the line
   pz.analyzing = false;
-  enterAnalysis();
+  enterAnalysis({ reply: false });
+  showAt(pz.view);
+  check();
 }
 // Stop the automatic move to the next puzzle and look at this one
 function enterAnalysis({ reply = true } = {}) {
