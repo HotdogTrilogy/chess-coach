@@ -1,29 +1,29 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212102325';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212102325';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212102325';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212102325';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212102325';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212102325';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212102325';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212102325';
-import { openBoardSettings } from './settings.js?v=20261212102325';
-import { openFeedback, openInbox } from './feedback.js?v=20261212102325';
-import { openEndgames } from './endgames.js?v=20261212102325';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212102325';
-import { maybeStartTour } from './tour.js?v=20261212102325';
-import { haptic } from './haptics.js?v=20261212102325';
-import * as REP from './rep.js?v=20261212102325';
-import * as M from './motifs.js?v=20261212102325';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212102804';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212102804';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212102804';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212102804';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212102804';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212102804';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212102804';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212102804';
+import { openBoardSettings } from './settings.js?v=20261212102804';
+import { openFeedback, openInbox } from './feedback.js?v=20261212102804';
+import { openEndgames } from './endgames.js?v=20261212102804';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212102804';
+import { maybeStartTour } from './tour.js?v=20261212102804';
+import { haptic } from './haptics.js?v=20261212102804';
+import * as REP from './rep.js?v=20261212102804';
+import * as M from './motifs.js?v=20261212102804';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212102325';
-import * as prog from './pzprogress.js?v=20261212102325';
-import * as daily from './daily.js?v=20261212102325';
-import { initInstall, wireInstallButton } from './install.js?v=20261212102325';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212102325';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212102325';
+import { Annotator } from './annotate.js?v=20261212102804';
+import * as prog from './pzprogress.js?v=20261212102804';
+import * as daily from './daily.js?v=20261212102804';
+import { initInstall, wireInstallButton } from './install.js?v=20261212102804';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212102804';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212102804';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1535,6 +1535,10 @@ function clearAnnotations() { if (state.annot) { state.annot.arrows = []; state.
 
 /* ---------- opening book (named openings) ---------- */
 const moveLabel = (i) => { const n = pz.line[i]; if (!n || !n.san) return ''; const no = new Chess(pz.line[i - 1].fen).moveNumber(); return `${no}${n.color === 'w' ? '.' : '…'} ${n.san}`; };
+const MINI = {
+  book: '<span class="mini-badge book" title="Book move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3.2 4.6 2.9 2.5 3.2v8.6c2.1-.3 4.1 0 5.5 1 1.4-1 3.4-1.3 5.5-1V3.2c-2.1-.3-4.1 0-5.5 1zM8 4.2v8.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></span>',
+  engine: '<span class="mini-badge engine" title="Engine move"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.8 3.8 9h3.6L6.8 14.2 12.2 7H8.6z" fill="#fff"/></svg></span>',
+};
 function bookHtml() {
   const info = pz.line ? bookInfo(pz.line.map((n) => n.fen), pz.view) : null;
   if (!info) return '';
@@ -1544,7 +1548,7 @@ function bookHtml() {
   if (info.inBook && info.moves.length) inner = `${info.moves.slice(0, 6).map((m) => `<button type="button" class="bkmv" data-san="${esc(m)}" title="Play ${esc(m)}">${esc(m)}</button>`).join('')}<span class="bkname">${esc(name)}</span>`;
   else if (info.inBook) inner = `<span class="bkname">${esc(name)} · end of the book line</span>`;
   else inner = `<span class="bkname">${esc(name)} · left book at <b>${esc(moveLabel(info.lastIn + 1))}</b></span>`;
-  return `<div class="pzline book" title="${esc(full)}"><span class="tag bk">Book</span><span class="mv">${inner}</span></div>`;
+  return `<div class="pzline book" title="${esc(full)}"><span class="tag bk">${MINI.book}Book</span><span class="mv">${inner}</span></div>`;
 }
 function wireBook(box) {
   box.querySelectorAll('.bkmv').forEach((b) => b.addEventListener('click', () => playSanAt(b.dataset.san)));
@@ -1653,12 +1657,14 @@ async function updateEval() {
   setEvalBar(winPctWhite(list[0]), fmtEval(list[0]));
   if (linesView === 'explorer' && explorerFits(fen)) { renderExplorer(lines, fen, seq); explainFade(); return; }
   const moveNo = c.moveNumber(), white = c.turn() === 'w';
+  const bkHere = (() => { const bi = pz.line ? bookInfo(pz.line.map((n) => n.fen), pz.view) : null; return bi && bi.inBook ? bi.moves : []; })();
   lines.innerHTML = linesHead(fen, 'Stockfish') + bookHtml() + list.slice(0, 2).map((ln, k) => {
     const sans = uciLineSan(fen, ln.pv.slice(0, 10));
     let n = moveNo, w = white, txt = '';
     sans.forEach((san, i) => { if (w) txt += `${n}. `; else if (i === 0) txt += `${n}… `; txt += (i === 0 ? `<b>${esc(san)}</b>` : esc(san)) + ' '; if (!w) n++; w = !w; });
     const ahead = ln.mate !== undefined ? ln.mate < 0 : (ln.cp || 0) < 0;
-    return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span><span class="mv">${txt.trim()}</span></button>`;
+    const icon = sans[0] && bkHere.includes(sans[0]) ? MINI.book : MINI.engine;
+    return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span>${icon}<span class="mv">${txt.trim()}</span></button>`;
   }).join('');
   addGameRow(lines, seq);
   wireBook(lines); wireHead(lines);
