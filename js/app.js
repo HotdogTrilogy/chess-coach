@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211190846';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211190846';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211190846';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211190846';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211190846';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211190846';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211190846';
-import { openBoardSettings } from './settings.js?v=20261211190846';
-import * as prog from './pzprogress.js?v=20261211190846';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211191044';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211191044';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211191044';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211191044';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211191044';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211191044';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211191044';
+import { openBoardSettings } from './settings.js?v=20261211191044';
+import * as prog from './pzprogress.js?v=20261211191044';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -399,15 +399,23 @@ function fmtTime(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor
 $('stop').addEventListener('click', () => { state.stop = true; $('stop').disabled = true; $('progText').textContent = 'Finishing the current game…'; setTimeout(() => { $('stop').disabled = false; }, 3000); });
 $('again').addEventListener('click', () => { show('report', false); show('setup'); renderSaved(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
+/* ---------- logo: back to the home page ---------- */
+$('homeLink').addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let "open in new tab" work
+  e.preventDefault();
+  if (!$('report').classList.contains('hidden')) openTab('overview', { scroll: false });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
 /* ---------- tabs ---------- */
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
-function openTab(t) {
+function openTab(t, { scroll = true } = {}) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   ['overview', 'habits', 'weak', 'openings', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
   if (t === 'range') renderRange();
   document.body.classList.toggle('pz-wide', t === 'puzzles');
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
-  $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 let resizeTimer = null;

@@ -285,6 +285,9 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .bs-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; flex-wrap: wrap; }
 /* Top bar (logo + account menu) */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 10px; }
+.brand { color: inherit; text-decoration: none; border-radius: 8px; }
+.brand:hover span { opacity: .8; }
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: Fraunces, Georgia, serif; font-weight: 700; font-size: 24px; line-height: 1; }
 .brand-board { width: 26px; height: 26px; border-radius: 5px; flex: none; }
 .sq-l { fill: var(--board-light); } .sq-d { fill: var(--board-dark); }
@@ -343,10 +346,10 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
 </div>
 <main>
   <header class="topbar">
-    <div class="brand">
+    <a class="brand" href="./" id="homeLink" aria-label="Chess Coach home">
       <svg class="brand-board" viewBox="0 0 20 20" aria-hidden="true"><rect width="10" height="10" class="sq-d"/><rect x="10" y="10" width="10" height="10" class="sq-d"/><rect x="10" width="10" height="10" class="sq-l"/><rect y="10" width="10" height="10" class="sq-l"/></svg>
       <span>Chess Coach</span>
-    </div>
+    </a>
     <div class="acct-wrap hidden" id="acctWrap">
       <button type="button" class="acct-btn" id="acctBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="avatar" id="acctInitial"></span><svg viewBox="0 0 12 12" class="chev" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu hidden" id="acctMenu" role="menu"></div>
@@ -496,6 +499,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211190846"></script>
+<script type="module" src="js/app.js?v=20261211191044"></script>
 </body>
 </html>
