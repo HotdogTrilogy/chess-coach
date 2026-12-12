@@ -1,20 +1,20 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212000914';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212000914';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212000914';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212000914';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212000914';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212000914';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212000914';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212000914';
-import { openBoardSettings } from './settings.js?v=20261212000914';
-import { openFeedback, openInbox } from './feedback.js?v=20261212000914';
-import { Annotator } from './annotate.js?v=20261212000914';
-import { openDrills } from './drills.js?v=20261212000914';
-import * as prog from './pzprogress.js?v=20261212000914';
-import * as daily from './daily.js?v=20261212000914';
-import { initInstall, wireInstallButton } from './install.js?v=20261212000914';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212003527';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212003527';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212003527';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212003527';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212003527';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212003527';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261212003527';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212003527';
+import { openBoardSettings } from './settings.js?v=20261212003527';
+import { openFeedback, openInbox } from './feedback.js?v=20261212003527';
+import { Annotator } from './annotate.js?v=20261212003527';
+import * as prog from './pzprogress.js?v=20261212003527';
+import * as daily from './daily.js?v=20261212003527';
+import { initInstall, wireInstallButton } from './install.js?v=20261212003527';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212003527';
 initInstall();
 wireInstallButton();
 
@@ -445,6 +445,7 @@ function openTab(t, { scroll = true } = {}) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   ['overview', 'habits', 'weak', 'openings', 'puzzles', 'range', 'coach'].forEach((x) => show('t-' + x, x === t));
   if (t === 'range') renderRange();
+  if (t === 'openings' && state.report) renderOpenings(state.report);
   if (t === 'overview' && $('progressCard')) renderProgress($('progressCard'));
   document.body.classList.toggle('pz-wide', t === 'puzzles');
   document.body.classList.add('report-wide');
@@ -837,6 +838,29 @@ function openingDrills(r) {
   for (const d of out) d.solved = prog.stateOf(drillRef(d)) === 'solved';
   return out.sort((a, b) => a.solved - b.solved || b.times - a.times || b.loss - a.loss);
 }
+// An opening drill as a puzzle: the whole line from move 1, then your usual slip as the key moment
+function drillPuzzle(d) {
+  const c = new Chess(), start = c.fen(), prior = [];
+  const uci = (m) => m.from + m.to + (m.promotion || '');
+  try { for (const san of d.line) prior.push(uci(c.move(san))); } catch (e) { return null; }
+  let b, pl;
+  try { b = new Chess(d.fen).move(d.best); pl = new Chess(d.fen).move(d.played); } catch (e) { return null; }
+  if (!b || !pl) return null;
+  return { drill: true, family: d.family, times: d.times, key: d.key, fen: d.fen, priorFen: start, prior,
+    best: uci(b), bestSan: b.san, pv: [uci(b)], played: d.played, playedUci: uci(pl), replyPv: [],
+    color: d.color, moveNo: d.moveNo, loss: d.loss, cls: d.loss >= 15 ? 'blunder' : d.loss >= 10 ? 'mistake' : 'inaccuracy', tags: [], opponent: '' };
+}
+function openDrillBoard(drills, start) {
+  pz.drillList = drills.map(drillPuzzle).filter(Boolean);
+  if (!pz.drillList.length) return;
+  const want = drills[start] && drills[start].key;
+  pz.queue = 'drills'; pz.filter = 'drills';
+  if (pz.report) renderPzChips(pz.report);
+  pz.list = pz.drillList;
+  pz.idx = Math.max(0, pz.list.findIndex((p) => p.key === want));
+  openTab('puzzles');
+  loadPuzzle();
+}
 function renderOpenings(r) {
   const drills = openingDrills(r);
   let html = `<div class="card"><div class="op-head"><div><h2>Your openings</h2><p class="muted small">"Leaves the opening" is your average engine standing after move 10. Tap an opening to see where you go wrong.</p></div>${drills.length ? (() => { const left = drills.filter((d) => !d.solved).length; return `<button type="button" class="btn ${left ? '' : 'secondary'}" id="drillAll">${left ? `Drill your opening mistakes (${left === drills.length ? left : `${left} left of ${drills.length}`})` : `All ${drills.length} opening drills fixed ✓`}</button>`; })() : ''}</div></div>`;
@@ -860,15 +884,12 @@ function renderOpenings(r) {
     html += `</div>`;
   }
   $('t-openings').innerHTML = html;
-  const opts = {
-    onResult: (d, res) => prog.record(drillRef(d), res === 'fixed' ? 'clean' : 'missed'),
-    onClose: () => { if (state.report) renderOpenings(state.report); },
-  };
-  if ($('drillAll')) $('drillAll').addEventListener('click', () => openDrills(drills, 0, opts)); // unfixed ones come first
+
+  if ($('drillAll')) $('drillAll').addEventListener('click', () => openDrillBoard(drills, 0)); // unfixed ones come first
   $('t-openings').querySelectorAll('[data-drill]').forEach((b) => b.addEventListener('click', (e) => {
     e.preventDefault();
     const i = drills.findIndex((d) => d.key === b.dataset.drill);
-    openDrills(drills, Math.max(0, i), opts);
+    openDrillBoard(drills, Math.max(0, i));
   }));
 }
 
@@ -903,8 +924,9 @@ function renderPzChips(r) {
   const q = pz.queue || 'next';
   const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${typeof n === 'number' ? n.toLocaleString() : n}</small></button>`;
   const dl = ensureDaily(r);
-  $('pzQueue').innerHTML = (dl.keys.length ? btn('daily', 'Daily 5', `${dl.done.length}/${dl.keys.length}`) : '') + btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
-  $('pzThemes').classList.toggle('hidden', q === 'daily');
+  const drillBtn = q === 'drills' && pz.drillList ? btn('drills', 'Drills', `${pz.drillList.filter((p) => prog.stateOf(p) === 'solved').length}/${pz.drillList.length}`) : '';
+  $('pzQueue').innerHTML = drillBtn + (dl.keys.length ? btn('daily', 'Daily 5', `${dl.done.length}/${dl.keys.length}`) : '') + btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
+  $('pzThemes').classList.toggle('hidden', q === 'daily' || q === 'drills');
   $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); pzmSheet(false); }));
   const pool = q === 'solved' ? r.puzzles.filter((p) => !pzOpen(p)) : q === 'review' ? review : open;
   const tags = {};
@@ -931,6 +953,7 @@ function renderPzChips(r) {
 function saveThemes() { try { localStorage.setItem('wsc-pz-themes', JSON.stringify([...pz.themes])); } catch (e) { /* ignore */ } }
 function pzFiltered() {
   const q = pz.queue || 'next';
+  if (q === 'drills') return pz.drillList || [];
   if (q === 'daily') {
     const byKey = new Map(pz.all.map((p) => [prog.puzzleKey(p), p]));
     return daily.getDaily().keys.map((k) => byKey.get(k)).filter(Boolean);
@@ -1138,7 +1161,7 @@ async function explainHtml(p) {
   // 2. the game move
   const g0 = gameLine.sans[0];
   if (g0) {
-    let bad = `In the game, <b>${esc(g0.san)}</b>`;
+    let bad = `${p.drill ? 'In your games' : 'In the game'}, <b>${esc(g0.san)}</b>`;
     const reply = gameLine.sans[1];
     if (gameLine.mate === me) bad += ` lets ${oppName} force checkmate with best play: ${esc(lineText(p.fen, gameLine.sans))}.`;
     else {
@@ -1250,6 +1273,33 @@ function paintMarks() {
 const setAuto = (shapes) => { if (state.annot) state.annot.setAuto(shapes); };
 function clearAnnotations() { if (state.annot) { state.annot.arrows = []; state.annot.marks = new Map(); state.annot.render(); } }
 
+
+/* ---------- opening book (named openings) ---------- */
+const moveLabel = (i) => { const n = pz.line[i]; if (!n || !n.san) return ''; const no = new Chess(pz.line[i - 1].fen).moveNumber(); return `${no}${n.color === 'w' ? '.' : '…'} ${n.san}`; };
+function bookHtml() {
+  const info = pz.line ? bookInfo(pz.line.map((n) => n.fen), pz.view) : null;
+  if (!info) return '';
+  const name = info.opening ? info.opening.name : 'Starting position';
+  const full = info.opening ? `${info.opening.eco} ${info.opening.name}` : name;
+  let inner;
+  if (info.inBook && info.moves.length) inner = `${info.moves.slice(0, 6).map((m) => `<button type="button" class="bkmv" data-san="${esc(m)}" title="Play ${esc(m)}">${esc(m)}</button>`).join('')}<span class="bkname">${esc(name)}</span>`;
+  else if (info.inBook) inner = `<span class="bkname">${esc(name)} · end of the book line</span>`;
+  else inner = `<span class="bkname">${esc(name)} · left book at <b>${esc(moveLabel(info.lastIn + 1))}</b></span>`;
+  return `<div class="pzline book" title="${esc(full)}"><span class="tag bk">Book</span><span class="mv">${inner}</span></div>`;
+}
+function wireBook(box) {
+  box.querySelectorAll('.bkmv').forEach((b) => b.addEventListener('click', () => {
+    const at = pz.view, c = new Chess(pz.line[at].fen);
+    let mv = null; try { mv = c.move(b.dataset.san); } catch (e) { /* not legal */ }
+    if (!mv) return;
+    enterAnalysis({ reply: false });
+    pzToken++;
+    appendUcis(at, [mv.from + mv.to + (mv.promotion || '')]);
+    showAt(at + 1, { sound: true });
+  }));
+}
+onBookReady(() => { if (!pz.line) return; renderMoves(); if (pz.mode === 'review') scheduleEval(); });
+
 /* ---------- eval bar + engine lines (live once the puzzle is done) ---------- */
 let evalTimer = null, evalSeq = 0;
 function fmtEval(e) {
@@ -1287,14 +1337,14 @@ async function updateEval() {
     addGameRow(lines, seq);
     return;
   }
-  if (!lines.innerHTML) lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>thinking…</span></div>';
+  if (!lines.innerHTML) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>thinking…</span></div>' + bookHtml(); wireBook(lines); }
   let list;
   try { list = await topMoves(fen); } catch (e) { list = null; }
   if (seq !== evalSeq || !pz.line || !pz.line[pz.view] || pz.line[pz.view].fen !== fen || pz.mode !== 'review') return;
   if (!list || !list.length) { lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>unavailable</span></div>'; return; }
   setEvalBar(winPctWhite(list[0]), fmtEval(list[0]));
   const moveNo = c.moveNumber(), white = c.turn() === 'w';
-  lines.innerHTML = `<div class="pzlines-head"><span>Best moves here</span><span>Stockfish</span></div>` + list.slice(0, 2).map((ln, k) => {
+  lines.innerHTML = `<div class="pzlines-head"><span>Best moves here</span><span>Stockfish</span></div>` + bookHtml() + list.slice(0, 2).map((ln, k) => {
     const sans = uciLineSan(fen, ln.pv.slice(0, 10));
     let n = moveNo, w = white, txt = '';
     sans.forEach((san, i) => { if (w) txt += `${n}. `; else if (i === 0) txt += `${n}… `; txt += (i === 0 ? `<b>${esc(san)}</b>` : esc(san)) + ' '; if (!w) n++; w = !w; });
@@ -1302,6 +1352,7 @@ async function updateEval() {
     return `<button type="button" class="pzline" data-k="${k}" title="Play this line"><span class="ev ${ahead ? 'b' : ''}">${fmtEval(ln)}</span><span class="mv">${txt.trim()}</span></button>`;
   }).join('');
   addGameRow(lines, seq);
+  wireBook(lines);
   explainFade();
   lines.querySelectorAll('.pzline[data-k]').forEach((b) => b.addEventListener('click', () => {
     const ln = list[+b.dataset.k]; if (!ln) return;
@@ -1343,6 +1394,7 @@ function mateFx(live) {
 function renderMoves() {
   const box = $('pzMoves'); if (!box) return;
   let html = '', n = 0;
+  const bk = bookInfo(pz.line.map((x) => x.fen));
   pz.line.forEach((node, i) => {
     if (!node.san) return;
     const white = node.color === 'w';
@@ -1350,7 +1402,7 @@ function renderMoves() {
     if (white) html += `<span class="mn">${moveNo}.</span>`;
     else if (n === 0 || i === pz.base + 1) html += `<span class="mn">${moveNo}…</span>`;
     if (i === pz.base + 1) html += '<span class="pzmark" title="Puzzle position">◆</span>';
-    html += `<button type="button" data-i="${i}" class="mv ${i <= pz.base ? 'before' : ''} ${i === pz.view ? 'cur' : ''}">${esc(node.san)}</button>`;
+    html += `<button type="button" data-i="${i}" class="mv ${i <= pz.base ? 'before' : ''} ${i === pz.view ? 'cur' : ''} ${bk && i <= bk.lastIn ? 'bk' : ''}"${bk && i <= bk.lastIn ? ' title="Book move"' : ''}>${esc(node.san)}</button>`;
     n++;
   });
   if (pz.base === pz.line.length - 1) html += '<span class="pzmark" title="Puzzle position">◆ ?</span>';
@@ -1370,6 +1422,7 @@ function updateMeta() {
   renderClock(p);
   const st = pzState(p);
   const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Review</span> ', later: '<span class="pill pzst due">Review (early)</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
+  if (p.drill) { $('pzMeta').innerHTML = `${badge}Opening drill ${pz.idx + 1} of ${pz.list.length} · <b>${esc(p.family)}</b> · move ${p.moveNo} · <button type="button" class="linkbtn" id="pzToOpenings">← Openings</button>`; $('pzToOpenings').onclick = () => openTab('openings'); updateScore(); return; }
   $('pzMeta').innerHTML = `${badge}Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
   updateScore();
 }
@@ -1388,12 +1441,14 @@ function renderClock(p) {
 }
 function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
 function updateScore() {
+  if (pz.queue === 'drills' && pz.drillList) { const f = pz.drillList.filter((p) => prog.stateOf(p) === 'solved').length; $('pzScore').textContent = `${f} of ${pz.drillList.length} opening drills fixed`; return; }
   if (!pz.all.length) { $('pzScore').textContent = ''; return; }
   const c = prog.counts(pz.all);
   $('pzScore').textContent = `${c.solved} solved · ${c.due} due for review${c.later ? ` (${c.later} later)` : ''} · ${c.new} new`;
 }
 
 function loadPuzzle() {
+  loadBook();
   const p = pz.list[pz.idx];
   pzToken++;
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined }, highlight: { custom: new Map() } }); clearMateFx(); return; }
@@ -1430,7 +1485,8 @@ function loadPuzzle() {
     const token = pzToken;
     setTimeout(() => { if (token === pzToken && pz.mode === 'solve' && pz.view === pz.base - 1) showAt(pz.base, { sound: true }); }, 650);
   }
-  setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
+  if (p.drill) setFeedback(`<b>Key moment in your ${esc(p.family)}.</b> In your games you played <b>${esc(p.played)}</b> here${p.times > 1 ? ` (${p.times} times)` : ''}. Find the stronger move.`);
+  else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
   updateMeta();
   updateScore();
   topMoves(p.fen).catch(() => {}); // get the answers ready while you think
@@ -1481,7 +1537,7 @@ async function onUserMove(orig, dest) {
 function wrong(p, mv, token) {
   pzRecord(p, 'missed');
   playSound('wrong');
-  setFeedback(`✗ <b>${esc(mv.san)}</b> isn't it${mv.san === p.played ? ' — that is what you played in the game' : ''}. Try again.`, 'bad');
+  setFeedback(`✗ <b>${esc(mv.san)}</b> isn't it${mv.san === p.played ? (p.drill ? ' — that is what you usually play here' : ' — that is what you played in the game') : ''}. Try again.`, 'bad');
   setTimeout(() => { if (token === pzToken && pz.mode === 'solve') { pz.line = pz.line.slice(0, pz.base + 1); showAt(pz.base); } }, 700);
   updateScore();
 }
@@ -1496,7 +1552,7 @@ function solved(p, msg, line) {
   const dest = pz.line[pz.base + 1] && pz.line[pz.base + 1].lm ? pz.line[pz.base + 1].lm[1] : null;
   const check = () => { if (dest && pz.view === pz.base + 1) markSquare(dest, 'good'); };
   check();
-  pz.solvedMsg = `${msg} In the game you played <b>${esc(p.played)}</b>${p.playedUci && line && line[0] && line[0].slice(0, 4) !== p.playedUci.slice(0, 4) ? ' <span class="redarrow">(red arrow)</span>' : ''}.`;
+  pz.solvedMsg = `${msg} ${p.drill ? 'In your games' : 'In the game'} you played <b>${esc(p.played)}</b>${p.playedUci && line && line[0] && line[0].slice(0, 4) !== p.playedUci.slice(0, 4) ? ' <span class="redarrow">(red arrow)</span>' : ''}.`;
   updateScore();
   const hasNext = pz.idx < pz.list.length - 1;
   if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">${pz.queue === 'daily' ? "That's today's five. Next puzzle continues with Up next." : 'That was the last puzzle in this set. Step through the line or keep playing.'}</span>`, 'ok'); showExplain(p); return; }
@@ -1606,6 +1662,7 @@ function renderPzmTools() {
   $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
   $('pzmNext').disabled = pz.idx >= pz.list.length - 1 && pz.queue !== 'daily';
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
+  if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'drills' ? 'Drills' : 'Puzzles';
 }
 // Mouse wheel scrolls the move list sideways (it has no visible scrollbar)
 $('pzMoves').addEventListener('wheel', (e) => { const el = $('pzMoves'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });

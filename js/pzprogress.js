@@ -10,7 +10,7 @@ const dirty = new Set();
 let pushTimer = null;
 const listeners = new Set();
 
-export const puzzleKey = (p) => p.fen.split(' ').slice(0, 4).join(' ') + '|' + (p.playedUci || p.played || '');
+export const puzzleKey = (p) => p.fen.split(' ').slice(0, 4).join(' ') + '|' + (p.drill ? 'drill:' + p.played : (p.playedUci || p.played || ''));
 export function onProgressChange(fn) { listeners.add(fn); }
 const emit = () => listeners.forEach((fn) => { try { fn(); } catch (e) { console.warn(e); } });
 
