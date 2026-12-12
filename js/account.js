@@ -1,10 +1,10 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261212004223';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212004223';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261212004223';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212004223';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212004223';
-import { canInstall, installApp } from './install.js?v=20261212004223';
+import * as cloud from './cloud.js?v=20261212004325';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212004325';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261212004325';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212004325';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212004325';
+import { canInstall, installApp } from './install.js?v=20261212004325';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -65,6 +65,7 @@ function renderSignedOut(msg = '') {
       </div>` : `
       <p class="small" style="margin:8px 0 0"><button type="button" class="linkbtn" id="aForgot">Forgot your password?</button></p>`}
       <button class="btn wide" type="submit" id="aGo">${create ? 'Create account' : 'Sign in'}</button>
+      ${create ? '<p class="small muted" style="margin:8px 0 0;text-align:center">What gets saved and how to delete it: <a href="privacy.html">Privacy</a></p>' : ''}
     </form>
     <p class="err ${msg ? '' : 'hidden'}" id="aErr">${esc(msg)}</p>
     <div class="or">or</div>

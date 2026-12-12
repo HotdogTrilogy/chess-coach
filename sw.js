@@ -2,7 +2,7 @@
 // Pages: network first (so every deploy shows up right away), cached copy when offline.
 // Scripts, pieces, engine, icons, CDN libraries and fonts: served from cache, refreshed in the background.
 // Game sites and Supabase are never cached.
-const SHELL = 'cc-shell-v1';
+const SHELL = 'cc-shell-v2';
 const ASSETS = 'cc-assets-v1';
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -33,10 +33,10 @@ async function page(req) {
   const c = await caches.open(SHELL);
   try {
     const res = await fetch(req);
-    if (res.ok) c.put('./', res.clone());
+    if (res.ok) c.put(req, res.clone());
     return res;
   } catch {
-    return (await c.match('./')) || (await c.match(req)) || Response.error();
+    return (await c.match(req, { ignoreSearch: true })) || (await c.match('./')) || Response.error();
   }
 }
 
