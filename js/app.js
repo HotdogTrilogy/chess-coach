@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211212006';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211212006';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211212006';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211212006';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211212006';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211212006';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211212006';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211212006';
-import { openBoardSettings } from './settings.js?v=20261211212006';
-import { openFeedback } from './feedback.js?v=20261211212006';
-import * as prog from './pzprogress.js?v=20261211212006';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211213620';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211213620';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211213620';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211213620';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211213620';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211213620';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211213620';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211213620';
+import { openBoardSettings } from './settings.js?v=20261211213620';
+import { openFeedback } from './feedback.js?v=20261211213620';
+import * as prog from './pzprogress.js?v=20261211213620';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1062,6 +1062,7 @@ async function updateEval() {
     const mated = c.isCheckmate();
     setEvalBar(mated ? (c.turn() === 'w' ? 0 : 100) : 50, mated ? (c.turn() === 'w' ? '0-1' : '1-0') : '½');
     lines.innerHTML = `<div class="pzlines-head"><span>Engine</span></div><div class="pzline" style="cursor:default">${mated ? 'Checkmate.' : 'Draw.'} The game is over.</div>`;
+    addGameRow(lines, seq);
     return;
   }
   if (!lines.innerHTML) lines.innerHTML = '<div class="pzlines-head"><span>Engine</span><span>thinking…</span></div>';
@@ -1248,7 +1249,7 @@ function solved(p, msg, line) {
   pzRecord(p, pz.hinted ? 'missed' : 'clean'); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
   playSound('correct');
   appendUcis(pz.base, line);
-  if (pz.view === pz.base + 1 && pz.chess.isCheckmate()) renderMoves(); // keep the checkmate glow
+  if (pz.view === pz.base + 1 && pz.chess.isCheckmate()) { renderMoves(); scheduleEval(); } // keep the checkmate glow
   else showAt(pz.base + 1);
   const dest = pz.line[pz.base + 1] && pz.line[pz.base + 1].lm ? pz.line[pz.base + 1].lm[1] : null;
   if (dest) markSquare(dest, 'good');
