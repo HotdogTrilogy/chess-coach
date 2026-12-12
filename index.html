@@ -177,6 +177,16 @@ cg-board square.hint { background: rgba(255, 196, 64, 0.55); box-shadow: inset 0
 .pill.pzst.new { background: #e3efe8; color: #2f5d47; }
 .pill.pzst.due { background: #fdf0d8; color: #7a5410; }
 .pill.pzst.solved { background: var(--line); color: var(--muted); }
+/* Correct-move badge and the automatic next puzzle */
+.sq-badge { position: absolute; width: 12.5%; height: 12.5%; z-index: 4; pointer-events: none; }
+.sq-badge span { position: absolute; right: -6%; top: -6%; width: 42%; height: 42%; min-width: 18px; min-height: 18px; border-radius: 50%; background: #2f9e5b; box-shadow: 0 1px 4px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; animation: badgeIn .28s cubic-bezier(.2,1.6,.4,1); }
+.sq-badge svg { width: 70%; height: 70%; }
+@keyframes badgeIn { from { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .sq-badge span { animation: none; } }
+.autonext { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.autonext-bar { flex: 1; height: 4px; border-radius: 4px; background: rgba(47, 158, 91, .2); overflow: hidden; }
+.autonext-bar i { display: block; height: 100%; background: #2f9e5b; animation: autonext linear forwards; transform-origin: left; }
+@keyframes autonext { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* Checkmate effects */
 cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .95) 0%, rgba(225, 40, 40, .6) 42%, rgba(225, 40, 40, 0) 74%); }
 @keyframes matedPulse { 50% { opacity: .45; } }
@@ -434,6 +444,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211184644"></script>
+<script type="module" src="js/app.js?v=20261211184901"></script>
 </body>
 </html>

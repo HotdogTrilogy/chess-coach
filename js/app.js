@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211184644';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211184644';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211184644';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211184644';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211184644';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211184644';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211184644';
-import { openBoardSettings } from './settings.js?v=20261211184644';
-import * as prog from './pzprogress.js?v=20261211184644';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211184901';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211184901';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211184901';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211184901';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211184901';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211184901';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211184901';
+import { openBoardSettings } from './settings.js?v=20261211184901';
+import * as prog from './pzprogress.js?v=20261211184901';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -820,6 +820,7 @@ function clearMateFx() {
   clearTimeout(mateTimer);
   toppled.forEach((el) => { el.style.transition = ''; el.style.transform = (el.style.transform || '').replace(/\s*rotate\([^)]*\)/g, ''); el.style.transformOrigin = ''; });
   toppled = [];
+  document.querySelectorAll('.sq-badge').forEach((e) => e.remove());
   document.querySelectorAll('.mate-fx').forEach((e) => e.remove());
   $('board').closest('.board-wrap').classList.remove('shake');
 }
@@ -892,7 +893,7 @@ function loadPuzzle() {
   const p = pz.list[pz.idx];
   pzToken++;
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
-  clearMateFx();
+  clearMateFx(); clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = false;
   pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
@@ -902,6 +903,7 @@ function loadPuzzle() {
     ...look,
     fen: p.fen, orientation: color, turnColor: color, lastMove: pz.line[pz.base].lm || undefined, check: pz.chess.inCheck(),
     movable: { ...look.movable, free: false, color, dests: dests(pz.chess), events: { after: onUserMove } },
+    events: { select: () => { if (pz.mode === 'review' && !pz.analyzing) enterAnalysis(); } },
     drawable: { autoShapes: [] },
   };
   if (!state.cg) state.cg = Chessground($('board'), cfg); else state.cg.set(cfg);
@@ -961,25 +963,57 @@ function wrong(p, mv, token) {
   setTimeout(() => { if (token === pzToken && pz.mode === 'solve') { pz.line = pz.line.slice(0, pz.base + 1); showAt(pz.base); } }, 700);
   updateScore();
 }
+const AUTO_NEXT_MS = 1800;
 function solved(p, msg, line) {
   pzRecord(p, pz.hinted ? 'missed' : 'clean'); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
   playSound('correct');
   appendUcis(pz.base, line);
-  if (pz.view === pz.base + 1 && pz.chess.isCheckmate()) renderMoves(); // keep the checkmate effects running
+  if (pz.view === pz.base + 1 && pz.chess.isCheckmate()) renderMoves(); // keep the checkmate glow
   else showAt(pz.base + 1);
-  setFeedback(`${msg} In the game you played ${esc(p.played)}.<br><span class="small">${pzBoth ? 'Keep moving either side, or step through the line with the arrows.' : 'Keep playing from here, or step through the line with the arrows.'}</span>`, 'ok');
+  const dest = pz.line[pz.base + 1] && pz.line[pz.base + 1].lm ? pz.line[pz.base + 1].lm[1] : null;
+  if (dest) markSquare(dest, 'good');
+  pz.solvedMsg = `${msg} In the game you played ${esc(p.played)}.`;
   updateScore();
+  const hasNext = pz.idx < pz.list.length - 1;
+  if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">That was the last puzzle in this set. Step through the line or keep playing.</span>`, 'ok'); return; }
+  // Go to the next puzzle on its own, unless you choose to look at this one
+  pz.analyzing = false;
+  setFeedback(`${pz.solvedMsg}<div class="autonext"><span class="autonext-bar"><i style="animation-duration:${AUTO_NEXT_MS}ms"></i></span><button type="button" class="linkbtn" id="pzAnalyze">Analyze this puzzle</button></div>`, 'ok');
+  $('pzAnalyze').addEventListener('click', () => enterAnalysis());
+  const token = pzToken;
+  clearTimeout(pz.autoTimer);
+  pz.autoTimer = setTimeout(() => { pz.autoTimer = null; if (token === pzToken && !pz.analyzing && pz.mode === 'review') { pz.idx++; loadPuzzle(); } }, AUTO_NEXT_MS);
+}
+// Stop the automatic move to the next puzzle and look at this one
+function enterAnalysis({ reply = true } = {}) {
+  if (pz.analyzing || pz.mode !== 'review') return false;
+  clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = true;
+  setFeedback(`${pz.solvedMsg || ''}<br><span class="small">${pzBoth ? 'Analyzing: move either side, or step through the line with the arrows.' : 'Analyzing: keep playing from here, or step through the line with the arrows.'}</span>`, 'ok');
   // Play the opponent's reply so it's straight back to you
-  if (!pzBoth) {
+  if (reply && !pzBoth && pz.view === pz.base + 1) {
     const token = pzToken;
     setTimeout(() => {
       if (token !== pzToken || pz.view !== pz.base + 1) return;
       if (pz.line.length > pz.base + 2) showAt(pz.base + 2, { sound: true });
       else playOn();
-    }, 550);
+    }, 350);
   }
+  return true;
+}
+// Small badge in the corner of a square (green check for a correct move)
+function markSquare(sq, kind) {
+  document.querySelectorAll('.sq-badge').forEach((e) => e.remove());
+  const white = state.cg.state.orientation === 'white';
+  const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
+  const col = white ? f : 7 - f, row = white ? 7 - r : r;
+  const el = document.createElement('div');
+  el.className = 'sq-badge ' + kind;
+  el.style.left = (col * 12.5) + '%'; el.style.top = (row * 12.5) + '%';
+  el.innerHTML = '<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  $('board').closest('.board-wrap').appendChild(el);
 }
 function setOpponent(both) {
+  enterAnalysis({ reply: false });
   pzBoth = both;
   try { localStorage.setItem('wsc-pz-both', both ? '1' : '0'); } catch (e) { /* ignore */ }
   pzToken++; // cancel any pending engine reply
@@ -990,6 +1024,7 @@ function setOpponent(both) {
 }
 function setCont(kind) {
   const p = pz.list[pz.idx]; if (!p || pz.mode !== 'review') return;
+  enterAnalysis({ reply: false });
   pz.cont = kind; pzToken++;
   appendUcis(pz.base, kind === 'game' ? (p.gameNext || []) : (pz.solveLine || p.pv || []));
   showAt(pz.base + 1, { sound: true });
@@ -1028,17 +1063,17 @@ function lineFrom(p) {
 }
 $('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
-$('pzFirst').addEventListener('click', () => showAt(0));
-$('pzBack').addEventListener('click', () => showAt(pz.view - 1));
-$('pzFwd').addEventListener('click', () => showAt(pz.view + 1, { sound: true }));
-$('pzLast').addEventListener('click', () => showAt(pz.line.length - 1));
+$('pzFirst').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(0); });
+$('pzBack').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(pz.view - 1); });
+$('pzFwd').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(pz.view + 1, { sound: true }); });
+$('pzLast').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(pz.line.length - 1); });
 $('pzCont').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setCont(b.dataset.c)));
 $('pzOpp').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setOpponent(b.dataset.o === 'both')));
 document.addEventListener('keydown', (e) => {
   if ($('t-puzzles').classList.contains('hidden') || $('report').classList.contains('hidden') || !pz.line) return;
   if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('.bs-backdrop:not(.hidden)')) return;
   const k = { ArrowLeft: () => showAt(pz.view - 1), ArrowRight: () => showAt(pz.view + 1, { sound: true }), Home: () => showAt(0), End: () => showAt(pz.line.length - 1) }[e.key];
-  if (k) { e.preventDefault(); k(); }
+  if (k) { e.preventDefault(); enterAnalysis({ reply: false }); k(); }
 });
 // Hint for the position on the board right now: light up the square of the piece to move
 $('pzHint').addEventListener('click', async () => {
@@ -1048,6 +1083,7 @@ $('pzHint').addEventListener('click', async () => {
     if (pz.view !== pz.base) showAt(pz.base);
     pz.hinted = true; fen = p.fen; best = p.best;
   } else {
+    enterAnalysis({ reply: false });
     if (!canMoveAt(pz.view)) { setFeedback('Hints work on positions where you have a move to make. Step to one with the arrows.'); return; }
     fen = pz.line[pz.view].fen;
     const token = pzToken, at = pz.view;
@@ -1067,7 +1103,7 @@ $('pzHint').addEventListener('click', async () => {
 $('pzShow').addEventListener('click', () => {
   const p = pz.list[pz.idx]; if (!p) return;
   pzToken++;
-  pzRecord(p, 'missed'); pz.done = true; pz.mode = 'review'; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
+  pzRecord(p, 'missed'); pz.done = true; pz.mode = 'review'; pz.analyzing = true; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
   appendUcis(pz.base, pz.solveLine);
   showAt(pz.base);
   state.cg.setAutoShapes([{ orig: p.best.slice(0, 2), dest: p.best.slice(2, 4), brush: 'green' }]);
