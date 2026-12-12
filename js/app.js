@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211214302';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211214302';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211214302';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211214302';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211214302';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211214302';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211214302';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211214302';
-import { openBoardSettings } from './settings.js?v=20261211214302';
-import { openFeedback } from './feedback.js?v=20261211214302';
-import * as prog from './pzprogress.js?v=20261211214302';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211214527';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211214527';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211214527';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211214527';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211214527';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211214527';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211214527';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211214527';
+import { openBoardSettings } from './settings.js?v=20261211214527';
+import { openFeedback } from './feedback.js?v=20261211214527';
+import * as prog from './pzprogress.js?v=20261211214527';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1348,20 +1348,15 @@ function solved(p, msg, line) {
   updateScore();
   const hasNext = pz.idx < pz.list.length - 1;
   if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">That was the last puzzle in this set. Step through the line or keep playing.</span>`, 'ok'); showExplain(p); return; }
-  // Go to the next puzzle on its own, unless you choose to look at this one
+  // Stay on the puzzle: show why the move works and let you keep playing; "Next puzzle" moves on
   pz.analyzing = false;
-  setFeedback(`${pz.solvedMsg}<div class="autonext"><span class="autonext-bar"><i style="animation-duration:${AUTO_NEXT_MS}ms"></i></span><button type="button" class="linkbtn" id="pzWhy">Why is ${esc(pz.solvedSan || p.bestSan)} better?</button><button type="button" class="linkbtn" id="pzAnalyze">Analyze</button></div>`, 'ok');
-  $('pzAnalyze').addEventListener('click', () => enterAnalysis());
-  $('pzWhy').addEventListener('click', () => enterAnalysis());
-  const token = pzToken;
-  clearTimeout(pz.autoTimer);
-  pz.autoTimer = setTimeout(() => { pz.autoTimer = null; if (token === pzToken && !pz.analyzing && pz.mode === 'review') { pz.idx++; loadPuzzle(); } }, AUTO_NEXT_MS);
+  enterAnalysis();
 }
 // Stop the automatic move to the next puzzle and look at this one
 function enterAnalysis({ reply = true } = {}) {
   if (pz.analyzing || pz.mode !== 'review') return false;
   clearTimeout(pz.autoTimer); pz.autoTimer = null; pz.analyzing = true;
-  setFeedback(`${pz.solvedMsg || ''}<br><span class="small">${pzBoth ? 'Analyzing: move either side, or step through the line with the arrows.' : 'Analyzing: keep playing from here, or step through the line with the arrows.'}</span>`, 'ok');
+  setFeedback(`${pz.solvedMsg || ''}<br><span class="small">${pzBoth ? 'Move either side, step through the line with the arrows, or go to the next puzzle.' : 'Keep playing from here, step through the line with the arrows, or go to the next puzzle.'}</span>`, 'ok');
   showExplain(pz.list[pz.idx]);
   // Play the opponent's reply so it's straight back to you
   if (reply && !pzBoth && pz.view === pz.base + 1) {
