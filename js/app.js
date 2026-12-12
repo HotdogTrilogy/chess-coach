@@ -1,24 +1,27 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212073140';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212073140';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212073140';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212073140';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212073140';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212073140';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212073140';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212073140';
-import { openBoardSettings } from './settings.js?v=20261212073140';
-import { openFeedback, openInbox } from './feedback.js?v=20261212073140';
-import { openEndgames } from './endgames.js?v=20261212073140';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212073140';
-import { maybeStartTour } from './tour.js?v=20261212073140';
-import { Annotator } from './annotate.js?v=20261212073140';
-import * as prog from './pzprogress.js?v=20261212073140';
-import * as daily from './daily.js?v=20261212073140';
-import { initInstall, wireInstallButton } from './install.js?v=20261212073140';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212073140';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212073140';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212093730';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212093730';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212093730';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212093730';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212093730';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212093730';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212093730';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212093730';
+import { openBoardSettings } from './settings.js?v=20261212093730';
+import { openFeedback, openInbox } from './feedback.js?v=20261212093730';
+import { openEndgames } from './endgames.js?v=20261212093730';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212093730';
+import { maybeStartTour } from './tour.js?v=20261212093730';
+import * as M from './motifs.js?v=20261212093730';
+const VER_KEY = 'wsc-pz-verified';
+let verCache = null;
+import { Annotator } from './annotate.js?v=20261212093730';
+import * as prog from './pzprogress.js?v=20261212093730';
+import * as daily from './daily.js?v=20261212093730';
+import { initInstall, wireInstallButton } from './install.js?v=20261212093730';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212093730';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212093730';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1086,8 +1089,11 @@ function pzFiltered() {
     const byKey = new Map(pz.all.map((p) => [prog.puzzleKey(p), p]));
     return daily.getDaily().keys.map((k) => byKey.get(k)).filter(Boolean);
   }
+  const vs = verStore();
+  const real = (p) => { const v = vs[prog.puzzleKey(p)]; return !v || v.ok !== false; };
   let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : q === 'review' ? pz.all.filter((p) => ['due', 'later'].includes(pzState(p))) : pz.all.filter(pzOpen);
   // any checked theme matches
+  if (q !== 'solved') list = list.filter(real);
   if (pz.themes.size) list = list.filter((p) => (pz.themes.has('lowtime') && p.clock && p.clock.low) || (p.tags || []).some((t) => pz.themes.has(t)));
   return q === 'solved' ? list : prog.order(list, pzState);
 }
@@ -1261,43 +1267,59 @@ function firstMoveNote(m) {
 }
 async function explainHtml(p) {
   const me = p.color, opp = me === 'w' ? 'b' : 'w', oppName = me === 'w' ? 'Black' : 'White';
+  try { await verifyPuzzle(p); } catch (e) { /* use what we have */ }
   const bestUci = pz.solvedUci || p.best, bestSan = pz.solvedSan || p.bestSan;
   let list = null, played = null;
   try { list = await topMoves(p.fen); } catch (e) { /* engine busy */ }
   try { played = await playedEval(p); } catch (e) { /* engine busy */ }
-  const bestScore = list && (list.find((x) => x.move === bestUci) || list[0]);
+  const ver = p.verified;
+  const bestScore = (ver && ver.list && ver.list.find((x) => x.move === bestUci)) || (list && (list.find((x) => x.move === bestUci) || list[0]));
   const pct = (e) => (e ? Math.round(povOf(p, e)) : null);
-  const bestLine = runLine(p.fen, bestScore && bestScore.move === bestUci ? bestScore.pv : (p.pv && p.pv[0] === bestUci ? p.pv : [bestUci]));
+  const bestLine = runLine(p.fen, bestScore && bestScore.move === bestUci && bestScore.pv ? bestScore.pv : (p.pv && p.pv[0] === bestUci ? p.pv : [bestUci]));
   const gameLine = runLine(p.fen, [p.playedUci, ...(p.replyPv || [])]);
-  const m0 = materialFor(p.fen, me);
   const out = [];
-  // 1. the solution
+  const line = (l) => esc(lineText(p.fen, l.sans));
   const first = bestLine.sans[0];
-  const note = first ? firstMoveNote(first) : '';
-  const line = esc(lineText(p.fen, bestLine.sans));
-  let why;
-  if (bestLine.mate === opp) why = `<b>${esc(bestSan)}</b> ${note && note !== 'is checkmate' ? note + ' and ' : ''}${bestLine.sans.length > 1 ? `leads to checkmate: ${line}.` : 'is checkmate.'}`;
-  else {
-    const gain = materialFor(bestLine.end, me) - m0;
-    const lead = `<b>${esc(bestSan)}</b>${note ? ' ' + note + ',' : ''}`;
-    why = gain >= 1 ? `${lead} ${note ? 'and' : ''} wins material. After ${line} you're ahead by ${matWord(gain)}.`.replace(', and wins', ' and wins')
-      : gain <= -1 ? `${lead} ${note ? 'and' : ''} gives up ${matWord(gain)} for a winning attack: ${line}.`.replace(', and gives', ' and gives')
-        : `${lead} ${note ? 'and' : ''} keeps your position strong: ${line}.`.replace(', and keeps', ' and keeps');
-    why = why.replace(/\s+/g, ' ');
+  // 1. the idea behind the solution
+  let why = '';
+  if (first) {
+    const B = `<b>${esc(first.san)}</b>`;
+    const after = new Chess(p.fen); after.move(first.san);
+    const fork = first.san.includes('#') ? [] : M.forkTargets(after.fen(), first.to, me);
+    const disc = M.discovered(p.fen, after.fen(), first.from, first.to, me);
+    const threatsBefore = M.threatened(p.fen, me);
+    const cap = M.captures(bestLine.sans, me);
+    const gainText = cap.won.length ? `you win ${M.listPieces(cap.won)}${cap.lost.length ? ` for ${M.listPieces(cap.lost)}` : ''}` : '';
+    if (bestLine.mate === opp) why = bestLine.sans.length > 1 ? `${B} starts a forced checkmate: ${line(bestLine)}. Every ${oppName} reply loses.` : `${B} is checkmate.`;
+    else if (first.captured && !new Chess(p.fen).attackers(first.to, opp).length) why = `${B} simply takes the undefended ${M.NAME[first.captured]} on ${first.to}.${cap.net > M.VAL[first.captured] ? ` And it gets better: after ${line(bestLine)}, ${gainText}.` : ''}`;
+    else if (first.captured && M.VAL[first.captured] >= 3 && cap.net >= M.VAL[first.captured] - 1) why = `${B} wins the ${M.NAME[first.captured]} on ${first.to}, and ${oppName} can't win the material back: ${line(bestLine)}.`;
+    else if (fork.length >= 2) why = `${B} is a fork: your ${M.NAME[first.piece]} attacks ${fork.map((t) => (t.type === 'k' ? 'the king' : `the ${M.pieceAt(t)}`)).join(' and ')} at once, and ${oppName} can't save everything.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`;
+    else if (disc.length) { const d = disc[0]; why = `${B} is a discovered ${d.target.type === 'k' ? 'check' : 'attack'}: moving it opens a line for your ${M.NAME[d.by.type]} on ${d.by.sq} to hit ${d.target.type === 'k' ? 'the king' : `the ${M.pieceAt(d.target)}`}.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`; }
+    else if (threatsBefore.length && threatsBefore.some((t) => t.sq === first.from) && cap.net >= 0) why = `Your ${M.pieceAt(threatsBefore.find((t) => t.sq === first.from))} was under attack, and ${B} gets it to safety${first.san.includes('+') ? ' with check' : ''}${cap.won.length ? `, and then ${gainText}` : ''}: ${line(bestLine)}.`;
+    else if (cap.net >= 1) why = `${B}${first.san.includes('+') ? ' (with check)' : ''} wins material: after ${line(bestLine)}, ${gainText}.`;
+    else if (cap.net <= -1) why = `${B} gives up ${M.listPieces(cap.lost)} on purpose for a winning attack: ${line(bestLine)}.`;
+    else why = `${B} keeps the pressure on: ${line(bestLine)}.`;
+    if (ver && ver.gap >= 12 && bestLine.mate !== opp) why += ' It\'s the only move that keeps your advantage here.';
   }
-  out.push(why);
-  // 2. the game move
+  if (why) out.push(why);
+  // 2. what went wrong in the game
   const g0 = gameLine.sans[0];
   if (g0) {
-    let bad = `${p.drill ? 'In your games' : 'In the game'}, <b>${esc(g0.san)}</b>`;
-    const reply = gameLine.sans[1];
-    if (gameLine.mate === me) bad += ` lets ${oppName} force checkmate with best play: ${esc(lineText(p.fen, gameLine.sans))}.`;
-    else {
-      const loss = materialFor(gameLine.end, me) - m0;
-      if (loss <= -1 && reply) bad += ` allows <b>${esc(reply.san)}</b>${reply.captured ? ` (taking your ${PNAME[reply.captured]})` : ''}, and you end up down ${matWord(loss)}: ${esc(lineText(p.fen, gameLine.sans))}.`;
-      else if (reply) bad += ` lets ${oppName} answer <b>${esc(reply.san)}</b>, and the chance is gone: ${esc(lineText(p.fen, gameLine.sans))}.`;
-      else bad += ' misses the chance.';
-    }
+    const who = p.drill ? 'In your games' : 'In the game';
+    const G = `<b>${esc(g0.san)}</b>`, reply = gameLine.sans[1];
+    const afterG = new Chess(p.fen); afterG.move(g0.san);
+    const cap = M.captures(gameLine.sans, me);
+    const threatsBefore = M.threatened(p.fen, me);
+    const replyFork = reply && !reply.captured ? (() => { const a = new Chess(afterG.fen()); a.move(reply.san); return M.forkTargets(a.fen(), reply.to, opp); })() : [];
+    let bad;
+    if (gameLine.mate === me) bad = `${who}, ${G} lets ${oppName} force checkmate: ${line(gameLine)}.`;
+    else if (reply && reply.captured && reply.to === g0.to && M.enPrise(afterG, g0.to, me)) bad = `${who}, ${G} puts your ${M.NAME[g0.piece]} on a square where it can simply be taken: ${line(gameLine)}.`;
+    else if (reply && reply.captured && threatsBefore.some((t) => t.sq === reply.to)) bad = `${who}, ${oppName} was already attacking your ${M.pieceAt(threatsBefore.find((t) => t.sq === reply.to))}, and ${G} doesn't deal with it: ${line(gameLine)}.`;
+    else if (reply && reply.captured && M.enPrise(afterG, reply.to, me)) bad = `${who}, ${G} leaves your ${M.NAME[reply.captured]} on ${reply.to} undefended, and ${oppName} takes it: ${line(gameLine)}.`;
+    else if (replyFork.length >= 2) bad = `${who}, ${G} allows <b>${esc(reply.san)}</b>, a fork of ${replyFork.map((t) => (t.type === 'k' ? 'your king' : `your ${M.pieceAt(t)}`)).join(' and ')}: ${line(gameLine)}.`;
+    else if (cap.net <= -1) bad = `${who}, ${G} lets ${oppName} win ${M.listPieces(cap.lost)}: ${line(gameLine)}.`;
+    else if (reply) bad = `${who}, ${G} lets ${oppName} answer <b>${esc(reply.san)}</b>, and your advantage slips away: ${line(gameLine)}.`;
+    else bad = `${who}, ${G} misses the chance.`;
     out.push(bad);
   }
   // 3. the numbers
@@ -1307,6 +1329,44 @@ async function explainHtml(p) {
   if (tip) out.push(`<span class="small muted">Tip: ${esc(tip)}</span>`);
   return out.map((x) => `<p>${x}</p>`).join('');
 }
+
+/* ---------- deeper check of each puzzle's answer ---------- */
+// The puzzle's answer comes from a quick scan of the whole game. When a puzzle comes up, the engine looks again,
+// longer and at the top few moves, and corrects the answer if it finds something better. Results are kept on this device.
+function verStore() { if (!verCache) { try { verCache = JSON.parse(localStorage.getItem(VER_KEY) || '{}'); } catch (e) { verCache = {}; } } return verCache; }
+function verSave() { try { const k = Object.keys(verCache); if (k.length > 4000) k.slice(0, k.length - 4000).forEach((x) => delete verCache[x]); localStorage.setItem(VER_KEY, JSON.stringify(verCache)); } catch (e) { /* storage full */ } }
+function applyVerified(p, v) {
+  if (v.b && v.b !== p.best) {
+    p.best = v.b; p.bestSan = v.bs; p.pv = v.pv;
+    p.mateIn = v.m || undefined;
+  }
+  p.verified = { gap: v.g, ok: v.ok, list: v.list || null };
+}
+function verifyPuzzle(p) {
+  if (!p) return Promise.resolve();
+  if (p._verify) return p._verify;
+  const key = prog.puzzleKey(p), saved = verStore()[key];
+  if (saved) { applyVerified(p, saved); return (p._verify = Promise.resolve()); }
+  p._verify = pzRun((e) => e.analyseMulti(p.fen, 1500, 3)).then((list) => {
+    if (!list || !list.length) return;
+    const top = list[0], w0 = povOf(p, top);
+    const mine = list.find((x) => x.move === p.best);
+    // keep the original answer unless the deeper look finds something clearly better
+    const keep = mine && w0 - povOf(p, mine) <= 2;
+    const best = keep ? mine : top;
+    const second = list.find((x) => x.move !== best.move);
+    const gap = second ? Math.round(povOf(p, best) - povOf(p, second)) : 50;
+    const playedHit = list.find((x) => x.move === p.playedUci);
+    const ok = !(playedHit && povOf(p, best) - povOf(p, playedHit) < 4); // the game move turned out fine: not a real mistake
+    let bs = p.bestSan;
+    try { bs = new Chess(p.fen).move({ from: best.move.slice(0, 2), to: best.move.slice(2, 4), promotion: best.move[4] || 'q' }).san; } catch (e) { /* keep */ }
+    const v = { b: best.move, bs, pv: (best.pv || [best.move]).slice(0, 10), g: gap, ok, m: best.mate !== undefined && ((p.color === 'w') === (best.mate > 0)) ? Math.abs(best.mate) : 0 };
+    verStore()[key] = v; verSave();
+    applyVerified(p, { ...v, list });
+  }).catch(() => {});
+  return p._verify;
+}
+
 function explainFade() {
   const b = $('pzExplain'); if (!b) return;
   b.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 4);
@@ -1669,6 +1729,7 @@ function loadPuzzle() {
   else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
   updateMeta();
   updateScore();
+  verifyPuzzle(p).then(() => { if (pz.list[pz.idx] === p && p.verified && p.verified.ok === false && pz.mode === 'solve' && !pz.done) setFeedback(`${$('pzFeedback').innerHTML}<br><span class="small muted">On a deeper look, ${esc(p.played)} wasn't really a mistake here, so this one won't count against you.</span>`); });
   topMoves(p.fen).catch(() => {}); // get the answers ready while you think
 }
 const povOf = (p, x) => (p.color === 'w' ? winPctWhite(x) : 100 - winPctWhite(x));
@@ -1692,6 +1753,12 @@ async function onUserMove(orig, dest) {
   }
 
   const token = pzToken;
+  if (p._verify && !p.verified) {
+    state.cg.set({ movable: { color: undefined, dests: new Map() } });
+    setFeedback('Checking your move…');
+    await p._verify;
+    if (token !== pzToken) return;
+  }
   if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. That's it!`, p.pv && p.pv.length ? p.pv : [uci]);
   if (c.isCheckmate()) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. Checkmate!`, [uci]);
   if (p.playedUci && uci === p.playedUci) return wrong(p, mv, token); // the game move is already known to be a mistake
@@ -1869,6 +1936,7 @@ $('pzHint').addEventListener('click', async () => {
   let fen, best;
   if (pz.mode === 'solve') {
     if (pz.view !== pz.base) showAt(pz.base);
+    if (!p.verified) { const t = pzToken; setFeedback('Finding a hint…'); await verifyPuzzle(p); if (t !== pzToken) return; }
     pz.hinted = true; fen = p.fen; best = p.best;
   } else {
     enterAnalysis({ reply: false });
@@ -1888,8 +1956,9 @@ $('pzHint').addEventListener('click', async () => {
   const theme = pz.mode === 'solve' ? ({ missedMate: 'There is a forced mate.', missedFork: 'Look for a fork.', missedWin: 'Something is free to take.', missedTactic: 'Look at checks and captures.' }[p.primary] || '') : '';
   setFeedback(`Hint: move your <b>${names[piece?.type] || 'piece'}</b> on ${from}. ${theme}`);
 });
-$('pzShow').addEventListener('click', () => {
+$('pzShow').addEventListener('click', async () => {
   const p = pz.list[pz.idx]; if (!p) return;
+  if (!p.verified) { const t = pzToken; setFeedback('Checking the answer…'); await verifyPuzzle(p); if (t !== pzToken) return; }
   pzToken++;
   pzRecord(p, 'missed'); pz.done = true; pz.mode = 'review'; pz.analyzing = true; pz.cont = 'best'; pz.solveLine = p.pv && p.pv.length ? p.pv : [p.best];
   appendUcis(pz.base, pz.solveLine);
