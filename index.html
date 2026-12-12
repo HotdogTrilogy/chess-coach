@@ -262,10 +262,10 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .pz-top { display: flex; flex-direction: column; gap: 8px; }
 .pz-toprow { display: flex; gap: 8px; align-items: center; }
 .pzqueue { display: flex; flex: 1; min-width: 0; }
-.pzmute { flex: none; width: 38px; height: 38px; }
+.pzmute { flex: none; width: 40px; height: 44px; }
 .pzmute.on { color: #c0392b; }
-.pzqueue button { flex: 1; white-space: nowrap; }
-.pzqueue button small { opacity: .7; font-size: 11px; margin-left: 3px; }
+.pzqueue button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.15; padding: 5px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pzqueue button small { opacity: .7; font-size: 11px; margin: 1px 0 0; }
 .pzthemes { position: relative; }
 .pzthemes summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; font-size: 14px; }
 .pzthemes summary::-webkit-details-marker { display: none; }
@@ -414,6 +414,15 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .pzclock.low { background: #fbe9e4; color: #7a2d1c; }
 .pzclock.rushed { background: #fdf3dc; color: #6b4d0f; }
 .pzc-opp { font-size: 12px; opacity: .8; white-space: nowrap; margin-left: auto; }
+/* Opening drills */
+.op-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+.drill-backdrop { align-items: center; }
+.drill-panel { width: min(960px, 100%); }
+.drill-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.drill-board { width: min(100%, calc(100vh - 170px)); aspect-ratio: 1; margin: 0 auto; }
+.drill-side { display: flex; flex-direction: column; gap: 10px; }
+.drill-side .feedback { margin: 0; }
+@media (max-width: 760px) { .drill-grid { grid-template-columns: 1fr; } .drill-backdrop { padding: 0; } .drill-panel { border-radius: 0; min-height: 100vh; } .drill-board { width: 100%; } }
 /* Daily 5 */
 .daily-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .daily-main { flex: 1; min-width: 220px; }
@@ -737,6 +746,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211232804"></script>
+<script type="module" src="js/app.js?v=20261211234050"></script>
 </body>
 </html>
