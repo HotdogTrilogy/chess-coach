@@ -1,19 +1,19 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211234050';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211234050';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211234050';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211234050';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211234050';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211234050';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211234050';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211234050';
-import { openBoardSettings } from './settings.js?v=20261211234050';
-import { openFeedback, openInbox } from './feedback.js?v=20261211234050';
-import { Annotator } from './annotate.js?v=20261211234050';
-import { openDrills } from './drills.js?v=20261211234050';
-import * as prog from './pzprogress.js?v=20261211234050';
-import * as daily from './daily.js?v=20261211234050';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211235853';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211235853';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211235853';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211235853';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211235853';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211235853';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211235853';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211235853';
+import { openBoardSettings } from './settings.js?v=20261211235853';
+import { openFeedback, openInbox } from './feedback.js?v=20261211235853';
+import { Annotator } from './annotate.js?v=20261211235853';
+import { openDrills } from './drills.js?v=20261211235853';
+import * as prog from './pzprogress.js?v=20261211235853';
+import * as daily from './daily.js?v=20261211235853';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -826,14 +826,17 @@ function renderWeak(r) {
   bindPzButtons($('t-weak'));
 }
 
+const drillRef = (d) => ({ fen: d.fen, played: 'drill:' + d.played });
 function openingDrills(r) {
   const out = [];
-  for (const o of r.openings) for (const g of o.slipGroups) if (g.best && g.best !== '?') out.push({ family: o.family, color: o.color, line: g.line, played: g.played, best: g.best, times: g.times, moveNo: g.moveNo, loss: g.loss, key: o.family + o.color + g.fen + g.played });
-  return out.sort((a, b) => b.times - a.times || b.loss - a.loss);
+  for (const o of r.openings) for (const g of o.slipGroups) if (g.best && g.best !== '?') out.push({ family: o.family, color: o.color, line: g.line, played: g.played, best: g.best, times: g.times, moveNo: g.moveNo, loss: g.loss, fen: g.fen, key: o.family + o.color + g.fen + g.played });
+  // progress is kept with puzzle progress (and synced to the account): fixed ones go last
+  for (const d of out) d.solved = prog.stateOf(drillRef(d)) === 'solved';
+  return out.sort((a, b) => a.solved - b.solved || b.times - a.times || b.loss - a.loss);
 }
 function renderOpenings(r) {
   const drills = openingDrills(r);
-  let html = `<div class="card"><div class="op-head"><div><h2>Your openings</h2><p class="muted small">"Leaves the opening" is your average engine standing after move 10. Tap an opening to see where you go wrong.</p></div>${drills.length ? `<button type="button" class="btn" id="drillAll">Drill your opening mistakes (${drills.length})</button>` : ''}</div></div>`;
+  let html = `<div class="card"><div class="op-head"><div><h2>Your openings</h2><p class="muted small">"Leaves the opening" is your average engine standing after move 10. Tap an opening to see where you go wrong.</p></div>${drills.length ? (() => { const left = drills.filter((d) => !d.solved).length; return `<button type="button" class="btn ${left ? '' : 'secondary'}" id="drillAll">${left ? `Drill your opening mistakes (${left === drills.length ? left : `${left} left of ${drills.length}`})` : `All ${drills.length} opening drills fixed ✓`}</button>`; })() : ''}</div></div>`;
   for (const col of ['w', 'b']) {
     const ops = r.openings.filter((o) => o.color === col);
     if (!ops.length) continue;
@@ -846,7 +849,7 @@ function renderOpenings(r) {
         ${o.slipGroups.length ? o.slipGroups.slice(0, 4).map((s) => `<div class="slip">
             <span class="pill ${s.loss >= 15 ? 'blunder' : s.loss >= 10 ? 'mistake' : 'inaccuracy'}">${s.times > 1 ? s.times + '× ' : ''}move ${s.moveNo}</span>
             After <span class="small">${esc(lineToText(s.line).slice(-80))}</span>: you played <b>${esc(s.played)}</b>, stronger is <b>${esc(s.best)}</b>.
-            <button type="button" class="linkbtn" data-drill="${esc(o.family + o.color + s.fen + s.played)}">Drill</button> · <a href="https://lichess.org/analysis/${esc(s.fen.replace(/ /g, '_'))}" target="_blank" rel="noopener">Explore ↗</a>
+            <button type="button" class="linkbtn" data-drill="${esc(o.family + o.color + s.fen + s.played)}">${prog.stateOf(drillRef({ fen: s.fen, played: s.played })) === 'solved' ? 'Fixed ✓' : 'Drill'}</button> · <a href="https://lichess.org/analysis/${esc(s.fen.replace(/ /g, '_'))}" target="_blank" rel="noopener">Explore ↗</a>
           </div>`).join('') : '<p class="small muted">No early slips — your opening play here is solid.</p>'}
         <div class="actions"><a class="btn secondary" href="https://lichess.org/opening/${encodeURIComponent(lichessName)}" target="_blank" rel="noopener">Opening theory ↗</a></div>
         </div></details>`;
@@ -854,11 +857,15 @@ function renderOpenings(r) {
     html += `</div>`;
   }
   $('t-openings').innerHTML = html;
-  if ($('drillAll')) $('drillAll').addEventListener('click', () => openDrills(drills, 0));
+  const opts = {
+    onResult: (d, res) => prog.record(drillRef(d), res === 'fixed' ? 'clean' : 'missed'),
+    onClose: () => { if (state.report) renderOpenings(state.report); },
+  };
+  if ($('drillAll')) $('drillAll').addEventListener('click', () => openDrills(drills, 0, opts)); // unfixed ones come first
   $('t-openings').querySelectorAll('[data-drill]').forEach((b) => b.addEventListener('click', (e) => {
     e.preventDefault();
     const i = drills.findIndex((d) => d.key === b.dataset.drill);
-    openDrills(drills, Math.max(0, i));
+    openDrills(drills, Math.max(0, i), opts);
   }));
 }
 

@@ -2,9 +2,9 @@
 // then find the stronger move at the spot where you usually go wrong.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261211234050';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261211235853';
 
-let el = null, cg = null, list = [], idx = 0, chess = null, ply = 0, state = 'line', tries = 0, token = 0, lastFocus = null;
+let el = null, cg = null, list = [], idx = 0, hooks = {}, chess = null, ply = 0, state = 'line', tries = 0, token = 0, lastFocus = null;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -55,8 +55,9 @@ function onMove(orig, dest) {
   if (state === 'key') {
     if (mv.san === d.best || mv.san.replace(/[+#]/, '') === d.best.replace(/[+#]/, '')) {
       soundForMove(mv); state = 'done'; sync([mv.from, mv.to]); playSound('correct');
-      say(`✓ <b>${esc(mv.san)}</b>. That's the fix! In your games you played ${esc(d.played)}.`, 'ok');
-      d.solved = true; renderCount();
+      say(`✓ <b>${esc(mv.san)}</b>. That's the fix! In your games you played ${esc(d.played)}.${tries ? ' It will come back so you can get it first try.' : ''}`, 'ok');
+      if (!d.reported) { d.reported = true; d.solved = tries === 0; if (hooks.onResult) hooks.onResult(d, tries === 0 ? 'fixed' : 'retry'); }
+      renderCount();
     } else {
       chess.undo(); tries++; playSound('wrong');
       say(`✗ <b>${esc(mv.san)}</b> isn't it. ${tries >= 2 ? 'Tap Show answer if you\'re stuck.' : 'Try again.'}`, 'bad');
@@ -90,12 +91,16 @@ function showAnswer() {
   const d = list[idx]; state = 'done';
   let mv = null; try { mv = chess.move(d.best); } catch (e) { /* bad data */ }
   sync(mv ? [mv.from, mv.to] : undefined); if (mv) soundForMove(mv);
-  say(`The stronger move is <b>${esc(d.best)}</b> (you played ${esc(d.played)}).`);
+  say(`The stronger move is <b>${esc(d.best)}</b> (you played ${esc(d.played)}). This one will come back.`);
+  if (!d.reported) { d.reported = true; d.solved = false; if (hooks.onResult) hooks.onResult(d, 'retry'); }
+  renderCount();
 }
 
-export function openDrills(items, start = 0) {
+// items: [{ ..., solved }]; opts.onResult(drill, 'fixed'|'retry'), opts.onClose()
+export function openDrills(items, start = 0, opts = {}) {
   if (!items.length) return;
-  list = items.map((d) => ({ ...d })); lastFocus = document.activeElement;
+  hooks = opts;
+  list = items.map((d) => ({ ...d, reported: false })); lastFocus = document.activeElement;
   if (!el) {
     el = document.createElement('div');
     el.className = 'bs-backdrop drill-backdrop';
@@ -132,6 +137,7 @@ export function openDrills(items, start = 0) {
 }
 function close() {
   token++;
+  if (hooks.onClose) setTimeout(hooks.onClose, 0);
   el.classList.add('hidden'); document.body.style.overflow = '';
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
