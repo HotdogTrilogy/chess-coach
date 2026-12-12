@@ -1,28 +1,28 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212110359';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212110359';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212110359';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212110359';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212110359';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212110359';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212110359';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212110359';
-import { openBoardSettings } from './settings.js?v=20261212110359';
-import { openFeedback, openInbox } from './feedback.js?v=20261212110359';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212110359';
-import { maybeStartTour } from './tour.js?v=20261212110359';
-import { haptic } from './haptics.js?v=20261212110359';
-import * as REP from './rep.js?v=20261212110359';
-import * as M from './motifs.js?v=20261212110359';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212111109';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212111109';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212111109';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212111109';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212111109';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212111109';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212111109';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212111109';
+import { openBoardSettings } from './settings.js?v=20261212111109';
+import { openFeedback, openInbox } from './feedback.js?v=20261212111109';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212111109';
+import { maybeStartTour } from './tour.js?v=20261212111109';
+import { haptic } from './haptics.js?v=20261212111109';
+import * as REP from './rep.js?v=20261212111109';
+import * as M from './motifs.js?v=20261212111109';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212110359';
-import * as prog from './pzprogress.js?v=20261212110359';
-import * as daily from './daily.js?v=20261212110359';
-import { initInstall, wireInstallButton } from './install.js?v=20261212110359';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212110359';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212110359';
+import { Annotator } from './annotate.js?v=20261212111109';
+import * as prog from './pzprogress.js?v=20261212111109';
+import * as daily from './daily.js?v=20261212111109';
+import { initInstall, wireInstallButton } from './install.js?v=20261212111109';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212111109';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212111109';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1349,6 +1349,36 @@ function firstMoveNote(m) {
   if (m.san.includes('+')) bits.push('comes with check');
   return bits.join(' and ');
 }
+
+// Tell the story of a line: a sacrifice, the move that pays it off (fork, discovered attack, recapture), and what's left at the end
+function lineStory(p, bestLine, me, oppName) {
+  const mv = bestLine.sans; if (mv.length < 3) return null;
+  const opp = me === 'w' ? 'b' : 'w';
+  const c = new Chess(p.fen);
+  let net = 0, sac = null, payoff = null, kingMoved = false;
+  for (let i = 0; i < mv.length; i++) {
+    const m = mv[i], before = c.fen(); c.move(m.san);
+    if (m.captured) net += (m.color === me ? 1 : -1) * M.VAL[m.captured];
+    if (m.color === opp && m.piece === 'k' && !m.san.startsWith('O-O')) kingMoved = true;
+    if (i === 1 && net <= -2) sac = { type: mv[0].piece, by: m };
+    if (i >= 2 && m.color === me && !payoff) {
+      const fork = M.forkTargets(c.fen(), m.to, me);
+      const disc = M.discovered(before, c.fen(), m.from, m.to, me);
+      if (fork.length >= 2) payoff = { m, text: `<b>${esc(m.san)}</b> is a fork: it ${m.san.includes('+') ? 'checks the king and ' : ''}attacks ${fork.filter((t) => t.type !== 'k').map((t) => `the ${M.pieceAt(t)}`).join(' and ') || 'two pieces'} at the same time` };
+      else if (disc.length) payoff = { m, text: `<b>${esc(m.san)}</b> uncovers an attack on ${disc[0].target.type === 'k' ? 'the king' : `the ${M.pieceAt(disc[0].target)}`}` };
+      else if (sac && m.captured && net > -2) payoff = { m, text: `<b>${esc(m.san)}</b> wins the material back` };
+    }
+  }
+  if (!sac && !payoff) return null;
+  const B = `<b>${esc(mv[0].san)}</b>`;
+  const end = net >= 1 ? `you come out ${net >= 3 ? 'a piece' : net === 2 ? 'two pawns' : 'a pawn'} up` : net >= 0 ? 'material is level again' : '';
+  let t;
+  if (sac && payoff) t = `${B} is a ${M.NAME[sac.type]} sacrifice to ${kingMoved || mv[1].piece === 'k' ? `drag ${oppName}'s king forward` : 'break open the position'}. The point comes a few moves later: ${payoff.text}${end ? `, and ${end}` : ''}.`;
+  else if (sac) t = `${B} gives up the ${M.NAME[sac.type]} for an attack: ${oppName}'s position falls apart${end ? ` and ${end}` : ''}.`;
+  else t = `${B} sets something up: a few moves later, ${payoff.text}${end ? `, and ${end}` : ''}.`;
+  if (kingMoved) t += ` ${oppName}'s king has also lost the right to castle.`;
+  return t;
+}
 async function explainHtml(p) {
   const me = p.color, opp = me === 'w' ? 'b' : 'w', oppName = me === 'w' ? 'Black' : 'White';
   try { await verifyPuzzle(p); } catch (e) { /* use what we have */ }
@@ -1375,6 +1405,7 @@ async function explainHtml(p) {
     const disc = M.discovered(p.fen, after.fen(), first.from, first.to, me);
     const threatsBefore = M.threatened(p.fen, me);
     const cap = M.captures(bestLine.sans, me);
+    let story = null;
     const gainText = cap.won.length ? `you win ${M.listPieces(cap.won)}${cap.lost.length ? ` for ${M.listPieces(cap.lost)}` : ''}` : '';
     const mt = M.mateThreat(p.fen, me);
     const mtStill = mt && (() => { const t = M.mateThreat(after.fen(), me); return t && t.to === mt.to && t.piece === mt.piece; })();
@@ -1386,6 +1417,7 @@ async function explainHtml(p) {
     else if (fork.length >= 2) why = `${B} is a fork: your ${M.NAME[first.piece]} attacks ${fork.map((t) => (t.type === 'k' ? 'the king' : `the ${M.pieceAt(t)}`)).join(' and ')} at once, and ${oppName} can't save everything.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`;
     else if (disc.length) { const d = disc[0]; why = `${B} is a discovered ${d.target.type === 'k' ? 'check' : 'attack'}: moving it opens a line for your ${M.NAME[d.by.type]} on ${d.by.sq} to hit ${d.target.type === 'k' ? 'the king' : `the ${M.pieceAt(d.target)}`}.${gainText ? ` After ${line(bestLine)}, ${gainText}.` : ''}`; }
     else if (threatsBefore.length && threatsBefore.some((t) => t.sq === first.from) && cap.net >= 0) why = `Your ${M.pieceAt(threatsBefore.find((t) => t.sq === first.from))} was under attack, and ${B} gets it to safety${first.san.includes('+') ? ' with check' : ''}${cap.won.length ? `, and then ${gainText}` : ''}: ${line(bestLine)}.`;
+    else if ((story = lineStory(p, bestLine, me, oppName))) why = `${story}<br><span class="small muted">Full line: ${line(bestLine)}</span>`;
     else if (cap.net >= 1) why = `${B}${first.san.includes('+') ? ' (with check)' : ''} wins material: after ${line(bestLine)}, ${gainText}.`;
     else if (cap.net <= -2 && povOf(p, bestScore || {}) >= 60) why = `${B} gives up ${M.listPieces(cap.lost)} on purpose for a strong attack: ${line(bestLine)}.`;
     else {
