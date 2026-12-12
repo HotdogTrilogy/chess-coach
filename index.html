@@ -913,6 +913,19 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261212112844"></script>
+<script>
+// Safety net: if the app's code fails to start (for example a half-finished update), offer a fresh reload instead of "Loading…" forever
+setTimeout(function () {
+  if (window.__appBooted) return;
+  var st = document.getElementById('loaderStuck'), txt = document.getElementById('loaderText');
+  if (txt) txt.textContent = "Chess Coach didn't finish loading.";
+  if (st) {
+    st.classList.remove('hidden');
+    var retry = document.getElementById('loaderRetry');
+    if (retry) retry.onclick = function () { try { caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }).finally(function () { location.reload(); }); } catch (e) { location.reload(); } };
+  }
+}, 12000);
+</script>
+<script type="module" src="js/app.js?v=20261212113523"></script>
 </body>
 </html>
