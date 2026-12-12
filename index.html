@@ -69,7 +69,7 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; }
 .chips button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .chips button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.board-wrap { width: 100%; max-width: 440px; margin: 0 auto; }
+.board-wrap { width: 100%; max-width: 440px; margin: 0 auto; position: relative; }
 .board { width: 100%; aspect-ratio: 1 / 1; }
 .feedback { min-height: 48px; margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--bg); }
 .feedback.ok { background: var(--accent-soft); }
@@ -177,6 +177,19 @@ cg-board square.hint { background: rgba(255, 196, 64, 0.55); box-shadow: inset 0
 .pill.pzst.new { background: #e3efe8; color: #2f5d47; }
 .pill.pzst.due { background: #fdf0d8; color: #7a5410; }
 .pill.pzst.solved { background: var(--line); color: var(--muted); }
+/* Checkmate effects */
+cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .95) 0%, rgba(225, 40, 40, .6) 42%, rgba(225, 40, 40, 0) 74%); animation: matedPulse 1.1s ease-in-out 3; }
+@keyframes matedPulse { 50% { opacity: .45; } }
+.mate-banner { position: absolute; left: 50%; top: 42%; z-index: 6; pointer-events: none; text-align: center; color: #fff; background: rgba(24, 22, 19, .86); padding: 14px 26px 12px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.3); transform: translate(-50%, -50%) scale(.5); opacity: 0; animation: mateIn .55s cubic-bezier(.2, 1.5, .4, 1) forwards, mateOut .6s ease 2.6s forwards; }
+.mate-banner b { display: block; font-size: 30px; line-height: 1.1; letter-spacing: .3px; }
+.mate-banner span { display: block; font-size: 14px; opacity: .85; margin-top: 4px; }
+.mate-banner.lost { background: rgba(130, 24, 24, .9); }
+.mate-banner.still { animation: none; opacity: 1; transform: translate(-50%, -50%); }
+@keyframes mateIn { to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@keyframes mateOut { to { transform: translate(-50%, -50%) scale(1.04); opacity: 0; } }
+.mate-confetti { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; }
+.board-wrap.shake { animation: boardShake .45s ease; }
+@keyframes boardShake { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
 /* Puzzle clock note */
 .pzclock { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 14px; line-height: 1.4; }
 .pzclock svg { flex: none; margin-top: 1px; }
@@ -421,6 +434,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211182623"></script>
+<script type="module" src="js/app.js?v=20261211184216"></script>
 </body>
 </html>

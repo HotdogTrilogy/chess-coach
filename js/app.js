@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211182623';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211182623';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211182623';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211182623';
-import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211182623';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211182623';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211182623';
-import { openBoardSettings } from './settings.js?v=20261211182623';
-import * as prog from './pzprogress.js?v=20261211182623';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211184216';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211184216';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211184216';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211184216';
+import { initAccounts, accountActive, analyzeAccount } from './account.js?v=20261211184216';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211184216';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove } from './board.js?v=20261211184216';
+import { openBoardSettings } from './settings.js?v=20261211184216';
+import * as prog from './pzprogress.js?v=20261211184216';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -793,7 +793,7 @@ function canMoveAt(i) {
   if (!pzBoth && turn !== p.color) return false;
   return !new Chess(pz.line[i].fen).isGameOver();
 }
-function showAt(i, { sound = false } = {}) {
+function showAt(i, { sound = false, live = false } = {}) {
   const p = pz.list[pz.idx]; if (!p) return;
   pz.view = Math.max(0, Math.min(i, pz.line.length - 1));
   const node = pz.line[pz.view];
@@ -807,7 +807,85 @@ function showAt(i, { sound = false } = {}) {
   });
   if (pz.view !== pz.base || pz.mode === 'review') state.cg.setAutoShapes([]);
   if (sound && node.san) soundForMove({ san: node.san, captured: node.captured });
+  clearMateFx();
+  if (pz.chess.isCheckmate()) mateFx(live || sound);
   renderMoves();
+}
+
+/* ---------- checkmate effects ---------- */
+let mateTimer = null;
+const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let toppled = [];
+function clearMateFx() {
+  clearTimeout(mateTimer);
+  toppled.forEach((el) => { el.style.transition = ''; el.style.transform = (el.style.transform || '').replace(/\s*rotate\([^)]*\)/g, ''); el.style.transformOrigin = ''; });
+  toppled = [];
+  document.querySelectorAll('.mate-fx').forEach((e) => e.remove());
+  $('board').closest('.board-wrap').classList.remove('shake');
+}
+function kingSquare(c, color) {
+  const b = c.board();
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const x = b[r][f]; if (x && x.type === 'k' && x.color === color) return 'abcdefgh'[f] + (8 - r); }
+  return null;
+}
+function mateFx(live) {
+  const c = pz.chess, p = pz.list[pz.idx];
+  const loser = c.turn(), ksq = kingSquare(c, loser);
+  if (!ksq) return;
+  state.cg.set({ highlight: { custom: new Map([[ksq, 'mated']]) } });
+  if (!live) return;
+  const youWon = pzBoth && pz.mode === 'review' ? null : loser !== p.color;
+  // wait for the last move to finish animating
+  mateTimer = setTimeout(() => {
+    playSound(youWon === false ? 'mated' : 'mate');
+    const wrap = $('board').closest('.board-wrap');
+    const banner = document.createElement('div');
+    banner.className = 'mate-banner mate-fx' + (youWon === false ? ' lost' : '');
+    banner.innerHTML = youWon === false ? '<b>Checkmated</b><span>The engine got you</span>'
+      : youWon ? '<b>Checkmate!</b><span>Beautifully done</span>'
+        : `<b>Checkmate</b><span>${loser === 'w' ? 'Black' : 'White'} wins</span>`;
+    wrap.appendChild(banner);
+    if (reducedMotion()) { banner.classList.add('still'); return; }
+    // the beaten king falls over
+    const el = [...$('board').querySelectorAll('cg-board piece.king')].find((e) => e.cgKey === ksq);
+    if (el) {
+      const base = el.style.transform || '';
+      toppled.push(el);
+      el.style.transformOrigin = '50% 88%';
+      el.style.transition = 'transform .75s cubic-bezier(.55,0,.8,1.35)';
+      requestAnimationFrame(() => { el.style.transform = `${base} rotate(${ksq.charCodeAt(0) < 101 ? -84 : 84}deg)`; });
+    }
+    if (youWon === false) { wrap.classList.add('shake'); setTimeout(() => wrap.classList.remove('shake'), 500); }
+    else confetti(wrap);
+  }, 260);
+}
+function confetti(wrap) {
+  const cv = document.createElement('canvas');
+  cv.className = 'mate-confetti mate-fx';
+  const w = wrap.clientWidth, h = $('board').clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  wrap.appendChild(cv);
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const colors = ['#F2C14E', '#E8E2D0', '#7E9F8F', '#E4572E', '#5B8DEF', '#FFFFFF'];
+  const parts = Array.from({ length: 140 }, () => {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, v = 5 + Math.random() * 7;
+    return { x: w / 2 + (Math.random() - 0.5) * w * 0.2, y: h * 0.62, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0], shape: Math.random() < 0.5 };
+  });
+  const start = performance.now();
+  const tick = (t) => {
+    if (!cv.isConnected) return;
+    const age = (t - start) / 1000;
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1.6) / 0.8);
+    for (const q of parts) {
+      q.vy += 0.22; q.vx *= 0.99; q.vy *= 0.99; q.x += q.vx; q.y += q.vy; q.rot += q.vr;
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.c;
+      if (q.shape) ctx.fillRect(-q.r, -q.r / 2, q.r * 2, q.r); else { ctx.beginPath(); ctx.arc(0, 0, q.r / 1.4, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+    if (age < 2.4) requestAnimationFrame(tick); else cv.remove();
+  };
+  requestAnimationFrame(tick);
 }
 function renderMoves() {
   const box = $('pzMoves'); if (!box) return;
@@ -864,6 +942,7 @@ function loadPuzzle() {
   const p = pz.list[pz.idx];
   pzToken++;
   if (!p) { $('pzFeedback').textContent = 'No puzzles in this group.'; $('pzMeta').textContent = ''; $('pzMoves').innerHTML = ''; if (state.cg) state.cg.set({ fen: '8/8/8/8/8/8/8/8', movable: { color: undefined } }); return; }
+  clearMateFx();
   pz.done = false; pz.mode = 'solve'; pz.cont = 'best'; pz.alt = null; pz.recorded = false; pz.hinted = false;
   pz.line = buildLine(p); pz.base = pz.line.length - 1; pz.view = pz.base;
   pz.chess = new Chess(p.fen);
@@ -895,8 +974,8 @@ async function onUserMove(orig, dest) {
   if (!mv) { showAt(from); return; }
   const uci = mv.from + mv.to + (mv.promotion || '');
   appendUcis(from, [uci]);
-  showAt(from + 1);
   soundForMove(mv);
+  showAt(from + 1, { live: true });
   if (pz.mode === 'review') {
     if (pzBoth) { const c2 = new Chess(pz.line[pz.view].fen); setFeedback(c2.isGameOver() ? gameOverText(c2) : `You're moving both sides. ${c2.turn() === 'w' ? 'White' : 'Black'} to move.`); return; }
     return playOn();
@@ -936,7 +1015,8 @@ function solved(p, msg, line) {
   pzRecord(p, pz.hinted ? 'missed' : 'clean'); pz.done = true; pz.mode = 'review'; pz.solveLine = line; pz.cont = 'best';
   playSound('correct');
   appendUcis(pz.base, line);
-  showAt(pz.base + 1);
+  if (pz.view === pz.base + 1 && pz.chess.isCheckmate()) renderMoves(); // keep the checkmate effects running
+  else showAt(pz.base + 1);
   setFeedback(`${msg} In the game you played ${esc(p.played)}.<br><span class="small">${pzBoth ? 'Keep moving either side, or step through the line with the arrows.' : 'Keep playing from here, or step through the line with the arrows.'}</span>`, 'ok');
   updateScore();
   // Play the opponent's reply so it's straight back to you

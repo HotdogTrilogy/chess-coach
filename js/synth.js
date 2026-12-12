@@ -49,6 +49,8 @@ const BLOCK = (f) => ({ partials: [[f, 0.4, 0.05], [f * 2.3, 0.22, 0.03], [f * 4
 
 const RECIPES = {
   tap: {
+    mate: [[0, MARIMBA(523), 0.7, 1], [0.09, MARIMBA(659), 0.7, 1], [0.18, MARIMBA(784), 0.75, 1], [0.3, MARIMBA(1047), 0.85, 1]],
+    mated: [[0, MARIMBA(392), 0.7, 1], [0.16, MARIMBA(311), 0.7, 1], [0.34, MARIMBA(262), 0.8, 1]],
     move: [[0, TAP, 1, 1]],
     capture: [[0, KNOCK, 1, 1], [0.011, KNOCK, 0.55, 1.18]],
     check: [[0, TAP, 1, 1.12], [0.05, TAP, 0.45, 1.5]],
@@ -56,6 +58,8 @@ const RECIPES = {
     wrong: [[0, MARIMBA(330), 0.8, 1], [0.13, MARIMBA(262), 0.8, 1]],
   },
   wood: {
+    mate: [[0, MARIMBA(523), 0.7, 1], [0.09, MARIMBA(659), 0.7, 1], [0.18, MARIMBA(784), 0.75, 1], [0.3, MARIMBA(1047), 0.85, 1]],
+    mated: [[0, MARIMBA(392), 0.7, 1], [0.16, MARIMBA(311), 0.7, 1], [0.34, MARIMBA(262), 0.8, 1]],
     move: [[0, WOOD, 1, 1]],
     capture: [[0, WOOD, 1.05, 0.88], [0.045, WOOD, 0.6, 1.25]],
     check: [[0, WOOD, 1, 1], [0.07, BLOCK(880), 0.7, 1]],
@@ -63,6 +67,8 @@ const RECIPES = {
     wrong: [[0, MARIMBA(330), 0.8, 1], [0.13, MARIMBA(262), 0.8, 1]],
   },
   click: {
+    mate: [[0, BLOCK(523), 0.7, 1], [0.09, BLOCK(659), 0.7, 1], [0.18, BLOCK(784), 0.75, 1], [0.3, BLOCK(1047), 0.85, 1]],
+    mated: [[0, BLOCK(392), 0.7, 1], [0.16, BLOCK(311), 0.7, 1], [0.34, BLOCK(262), 0.8, 1]],
     move: [[0, CLICK, 1, 1]],
     capture: [[0, CLICK, 1, 0.85], [0.04, CLICK, 0.7, 1.15]],
     check: [[0, CLICK, 1, 1], [0.06, BLOCK(1320), 0.5, 1]],
@@ -70,6 +76,8 @@ const RECIPES = {
     wrong: [[0, BLOCK(392), 0.7, 1], [0.1, BLOCK(330), 0.7, 1]],
   },
   chime: {
+    mate: [[0, BELL(523), 0.7, 1], [0.09, BELL(659), 0.7, 1], [0.18, BELL(784), 0.75, 1], [0.3, BELL(1047), 0.85, 1]],
+    mated: [[0, BELL(392), 0.7, 1], [0.16, BELL(311), 0.7, 1], [0.34, BELL(262), 0.8, 1]],
     move: [[0, BELL(660), 0.7, 1]],
     capture: [[0, BELL(587), 0.7, 1], [0.06, BELL(880), 0.5, 1]],
     check: [[0, BELL(880), 0.7, 1], [0.1, BELL(1175), 0.6, 1]],
