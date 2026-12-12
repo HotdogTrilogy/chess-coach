@@ -1,16 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211220344';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211220344';
-import { loadSaved, saveGames, forget } from './store.js?v=20261211220344';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211220344';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211220344';
-import { coachStatus, coachAsk } from './cloud.js?v=20261211220344';
-import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211220344';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211220344';
-import { openBoardSettings } from './settings.js?v=20261211220344';
-import { openFeedback } from './feedback.js?v=20261211220344';
-import * as prog from './pzprogress.js?v=20261211220344';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261211221034';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261211221034';
+import { loadSaved, saveGames, forget } from './store.js?v=20261211221034';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261211221034';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261211221034';
+import { coachStatus, coachAsk } from './cloud.js?v=20261211221034';
+import { getEvals, putEvals, gameKey } from './evalcache.js?v=20261211221034';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261211221034';
+import { openBoardSettings } from './settings.js?v=20261211221034';
+import { openFeedback } from './feedback.js?v=20261211221034';
+import * as prog from './pzprogress.js?v=20261211221034';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -442,7 +442,13 @@ function openTab(t, { scroll = true } = {}) {
   document.body.classList.toggle('pz-wide', t === 'puzzles');
   document.body.classList.add('report-wide');
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
-  if (scroll) $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll) {
+    if (getComputedStyle($('tabs')).position === 'fixed') {
+      // sidebar layout: puzzles line up with the top of the screen, other tabs start at the top of the page
+      if (t === 'puzzles') { const y = $('t-puzzles').getBoundingClientRect().top + window.scrollY - 14; window.scrollTo({ top: y, behavior: 'smooth' }); }
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 let resizeTimer = null;
@@ -1454,6 +1460,8 @@ function lineFrom(p) {
 }
 $('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
+// Mouse wheel scrolls the move list sideways (it has no visible scrollbar)
+$('pzMoves').addEventListener('wheel', (e) => { const el = $('pzMoves'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 $('pzFirst').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(0); });
 $('pzBack').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(pz.view - 1); });
 $('pzFwd').addEventListener('click', () => { enterAnalysis({ reply: false }); showAt(pz.view + 1, { sound: true }); });

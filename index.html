@@ -51,6 +51,19 @@ textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12
 .tabs { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 5; }
 .tabs button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 99px; font: inherit; font-weight: 600; cursor: pointer; }
 .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.tabs .ti { width: 17px; height: 17px; flex: none; }
+/* Wide screens: the tabs become a sidebar on the left while the report is showing */
+@media (min-width: 960px) {
+  body:has(#report:not(.hidden)) { padding-left: 196px; }
+  body:has(#report:not(.hidden)) .tabs { position: fixed; left: 0; top: 0; bottom: 0; width: 196px; flex-direction: column; gap: 4px; padding: 18px 12px; overflow-y: auto; background: var(--card); border-right: 1px solid var(--line); z-index: 30; }
+  body:has(#report:not(.hidden)) .tabs button { width: 100%; justify-content: flex-start; border: 0; border-radius: 10px; padding: 11px 12px; background: none; font-size: 15px; text-align: left; }
+  body:has(#report:not(.hidden)) .tabs button:hover { background: var(--bg); }
+  body:has(#report:not(.hidden)) .tabs button.on { background: var(--accent); color: var(--accent-ink); }
+  body:has(#report:not(.hidden)) .tabs .ti { width: 20px; height: 20px; }
+  body:has(#report:not(.hidden)) #pills { right: 14px; }
+  body:has(#report:not(.hidden)) .pz-layout { --bsize: min(calc(100vh - 28px), calc(100vw - 196px - 480px), 920px); }
+}
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
@@ -278,7 +291,7 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
 .pz-layout .pz-side { flex: none; width: 380px; height: var(--bsize); max-height: none; position: static; }
 .pz-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .pz-side .pzbar { max-width: none; min-width: 0; margin: 0; padding: 0; }
-.pzmoves { scrollbar-width: none; } .pzmoves::-webkit-scrollbar { display: none; }
+.pzbar .pzmoves, .pzmoves { scrollbar-width: none; -ms-overflow-style: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent); } .pzbar .pzmoves::-webkit-scrollbar, .pzmoves::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .pz-layout .pz-side > .pzexplain { flex: 0 1000 auto; min-height: 64px; }
 .pz-layout .pz-side > .pzlines { flex: 0 1 auto; min-height: 76px; overflow: hidden; }
 .pz-layout .pz-side > .pz-bottom { flex: none; }
@@ -295,7 +308,7 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side .pz-info { order: 99; }
 }
 /* Puzzle moves + navigation */
-.pzmoves { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; margin-top: 10px; padding: 6px 8px; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; scrollbar-width: thin; white-space: nowrap; }
+.pzmoves { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; margin-top: 10px; padding: 6px 8px; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; scrollbar-width: none; white-space: nowrap; }
 .pzmoves .mn { color: var(--muted); font-size: 12px; margin: 0 1px 0 6px; }
 .pzmoves .mv { border: 0; background: none; font: inherit; color: var(--ink); padding: 3px 6px; border-radius: 6px; cursor: pointer; font-weight: 600; }
 .pzmoves .mv.before { color: var(--muted); font-weight: 400; }
@@ -557,13 +570,13 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   <!-- Report -->
   <section id="report" class="hidden">
     <nav class="tabs" id="tabs">
-      <button data-t="overview" class="on">Overview</button>
-      <button data-t="habits">Habits</button>
-      <button data-t="weak">Weak spots</button>
-      <button data-t="openings">Openings</button>
-      <button data-t="puzzles">Your puzzles</button>
-      <button data-t="range">By date</button>
-      <button data-t="coach" class="hidden">AI coach</button>
+      <button data-t="overview" class="on"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg><span>Overview</span></button>
+      <button data-t="habits"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2"/></svg><span>Habits</span></button>
+      <button data-t="weak"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="10" r=".8" fill="currentColor"/></svg><span>Weak spots</span></button>
+      <button data-t="openings"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5c2.5-1 5-1 7 .5v11c-2-1.5-4.5-1.5-7-.5zM17 4.5c-2.5-1-5-1-7 .5v11c2-1.5 4.5-1.5 7-.5z"/></svg><span>Openings</span></button>
+      <button data-t="puzzles"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3H4z"/></svg><span>Your puzzles</span></button>
+      <button data-t="range"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg><span>By date</span></button>
+      <button data-t="coach" class="hidden"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l1.6 4.2L16 9l-4.4 1.8L10 15l-1.6-4.2L4 9l4.4-1.8z"/></svg><span>AI coach</span></button>
     </nav>
     <div id="t-overview"></div>
     <div id="t-habits" class="hidden"></div>
@@ -628,6 +641,6 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
   </footer>
 </main>
 <div id="pills"><div id="toast" class="syncpill newpill hidden"></div><div id="bgPill" class="syncpill hidden"></div><div id="syncPill" class="syncpill hidden"></div></div>
-<script type="module" src="js/app.js?v=20261211220344"></script>
+<script type="module" src="js/app.js?v=20261211221034"></script>
 </body>
 </html>
