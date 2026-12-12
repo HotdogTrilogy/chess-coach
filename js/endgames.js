@@ -2,8 +2,8 @@
 // You play it out against the engine; stay on track until it's won (or held) to count it as converted.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261212095744';
-import { winPctWhite } from './analyze.js?v=20261212095744';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261212101225';
+import { winPctWhite } from './analyze.js?v=20261212101225';
 
 const WIN_KEEP = 70, WIN_DONE = 97, DRAW_KEEP = 30, DRAW_MOVES = 15;
 let lastBest = null, el = null, cg = null, list = [], idx = 0, hooks = {}, chess = null, busy = false, token = 0, lastFocus = null, myMoves = 0, over = false, history = [];

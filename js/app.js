@@ -1,28 +1,29 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212095744';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212095744';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212095744';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212095744';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212095744';
-import { coachStatus, coachAsk } from './cloud.js?v=20261212095744';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212095744';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212095744';
-import { openBoardSettings } from './settings.js?v=20261212095744';
-import { openFeedback, openInbox } from './feedback.js?v=20261212095744';
-import { openEndgames } from './endgames.js?v=20261212095744';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212095744';
-import { maybeStartTour } from './tour.js?v=20261212095744';
-import { haptic } from './haptics.js?v=20261212095744';
-import * as M from './motifs.js?v=20261212095744';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212101225';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212101225';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212101225';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212101225';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212101225';
+import { coachStatus, coachAsk } from './cloud.js?v=20261212101225';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212101225';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212101225';
+import { openBoardSettings } from './settings.js?v=20261212101225';
+import { openFeedback, openInbox } from './feedback.js?v=20261212101225';
+import { openEndgames } from './endgames.js?v=20261212101225';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212101225';
+import { maybeStartTour } from './tour.js?v=20261212101225';
+import { haptic } from './haptics.js?v=20261212101225';
+import * as REP from './rep.js?v=20261212101225';
+import * as M from './motifs.js?v=20261212101225';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212095744';
-import * as prog from './pzprogress.js?v=20261212095744';
-import * as daily from './daily.js?v=20261212095744';
-import { initInstall, wireInstallButton } from './install.js?v=20261212095744';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212095744';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212095744';
+import { Annotator } from './annotate.js?v=20261212101225';
+import * as prog from './pzprogress.js?v=20261212101225';
+import * as daily from './daily.js?v=20261212101225';
+import { initInstall, wireInstallButton } from './install.js?v=20261212101225';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212101225';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212101225';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -993,6 +994,42 @@ function openDrillBoard(drills, start) {
   openTab('puzzles');
   loadPuzzle();
 }
+// Your repertoire (first 12 moves), built from your own games
+function repertoireCard() {
+  const games = state.games || [];
+  if (!games.length) return '';
+  const reps = ['w', 'b'].map((c) => REP.buildRepertoire(games, c)).filter((x) => x.cards.size);
+  state.reps = reps;
+  if (!reps.length) return '';
+  const col = (rep) => {
+    const s = REP.repSummary(rep), pct = s.cards ? Math.round((s.learned / s.cards) * 100) : 0, side = rep.color === 'w' ? 'White' : 'Black';
+    const lines = rep.lines.slice(0, 40).map((l) => {
+      const fixAt = new Set(l.cards.filter((k) => rep.cards.get(k).reason === 'fix').map((k) => rep.cards.get(k).san + '@' + rep.cards.get(k).ply));
+      let n = 1, txt = '';
+      l.moves.forEach((m, i) => { if (i % 2 === 0) txt += `<span class="mn">${n}.</span>`; const fix = fixAt.has(m + '@' + i); txt += `<span class="${fix ? 'rp-fix' : ''}"${fix ? ' title="Swapped in for your usual mistake"' : ''}>${esc(m)}</span> `; if (i % 2 === 1) n++; });
+      return `<li>${l.name ? `<b>${esc(l.name)}</b><br>` : ''}<span class="rp-line">${txt}</span></li>`;
+    }).join('');
+    return `<div class="rep-col"><h3>As ${side}</h3>
+      <p class="small muted">${s.cards} move${s.cards === 1 ? '' : 's'} to know in ${s.lines} line${s.lines === 1 ? '' : 's'}${s.fixes ? ` · ${s.fixes} fixed from your mistakes` : ''}</p>
+      <div class="rep-bar" title="${s.learned} of ${s.cards} learned"><i style="width:${pct}%"></i></div>
+      <p class="small muted" style="margin:4px 0 10px">${s.learned} learned · ${s.due} due · ${s.newN} new</p>
+      <div class="actions">${s.newN ? `<button type="button" class="btn ${s.due ? 'secondary' : ''}" data-rep-learn="${rep.color}">Learn new moves</button>` : ''}${s.due ? `<button type="button" class="btn" data-rep-train="${rep.color}">Train ${s.due} due</button>` : ''}${!s.newN && !s.due ? `<span class="small">✓ All caught up. Come back later for reviews.</span>` : ''}</div>
+      <details class="rep-lines"><summary>See your lines</summary><ol>${lines}</ol>${rep.lines.length > 40 ? `<p class="small muted">and ${rep.lines.length - 40} more</p>` : ''}${REP.editCount(rep.color) ? `<button type="button" class="linkbtn" data-rep-reset="${rep.color}">Undo my changes (${REP.editCount(rep.color)})</button>` : ''}</details></div>`;
+  };
+  return `<div class="card repcard"><h2>Your repertoire</h2><p class="muted small">Built from the moves you play in your first 12 moves, with your usual mistakes swapped for the better move (<span class="rp-fix">underlined</span>). Your opponent's moves are the replies they actually play against you. Learn new moves, then train the ones that are due.</p>
+    <div class="rep-cols">${reps.map(col).join('')}</div></div>`;
+}
+function wireRepertoire() {
+  const t = $('t-openings');
+  const open = (color, mode) => {
+    const rep = (state.reps || []).find((x) => x.color === color); if (!rep) return;
+    const lines = REP.sessionLines(rep, mode === 'learn' ? 'new' : 'due', mode === 'learn' ? 5 : 10);
+    REP.openTrainer(rep, lines, { mode, onClose: () => { if (state.report) renderOpenings(state.report); } });
+  };
+  t.querySelectorAll('[data-rep-learn]').forEach((b) => b.addEventListener('click', () => open(b.dataset.repLearn, 'learn')));
+  t.querySelectorAll('[data-rep-train]').forEach((b) => b.addEventListener('click', () => open(b.dataset.repTrain, 'train')));
+  t.querySelectorAll('[data-rep-reset]').forEach((b) => b.addEventListener('click', () => { REP.resetEdits(b.dataset.repReset); renderOpenings(state.report); }));
+}
 function renderOpenings(r) {
   const drills = openingDrills(r);
   let html = `<div class="card"><div class="op-head"><div><h2>Your openings</h2><p class="muted small">"Leaves the opening" is your average engine standing after move 10. Tap an opening to see where you go wrong.</p></div>${drills.length ? (() => { const left = drills.filter((d) => !d.solved).length; return `<button type="button" class="btn ${left ? '' : 'secondary'}" id="drillAll">${left ? `Drill your opening mistakes (${left === drills.length ? left : `${left} left of ${drills.length}`})` : `All ${drills.length} opening drills fixed ✓`}</button>`; })() : ''}</div></div>`;
@@ -1015,7 +1052,8 @@ function renderOpenings(r) {
     }
     html += `</div>`;
   }
-  $('t-openings').innerHTML = html;
+  $('t-openings').innerHTML = repertoireCard() + html;
+  wireRepertoire();
 
   if ($('drillAll')) $('drillAll').addEventListener('click', () => openDrillBoard(drills, 0)); // unfixed ones come first
   $('t-openings').querySelectorAll('[data-drill]').forEach((b) => b.addEventListener('click', (e) => {

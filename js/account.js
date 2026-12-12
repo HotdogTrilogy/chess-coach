@@ -1,10 +1,11 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261212095744';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212095744';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261212095744';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212095744';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212095744';
-import { canInstall, installApp } from './install.js?v=20261212095744';
+import * as cloud from './cloud.js?v=20261212101225';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212101225';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261212101225';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212101225';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212101225';
+import { setRepRemote } from './rep.js?v=20261212101225';
+import { canInstall, installApp } from './install.js?v=20261212101225';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -148,6 +149,7 @@ async function enter(u, fresh) {
   try { const fu = await Promise.race([cloud.refreshedUser(), new Promise((r) => setTimeout(() => r(null), 2500))]); if (fu && fu.id === u.id) user = u = fu; } catch (e) { /* keep the saved copy */ }
   // Board look follows the account across devices
   if (u.user_metadata && u.user_metadata.board) adoptRemote(u.user_metadata.board);
+  setRepRemote((e) => cloud.saveRepEdits(e), u.user_metadata && u.user_metadata.rep);
   setRemoteSave((p) => cloud.saveBoardPrefs(p));
   useDailyAccount(u.id, u.user_metadata && u.user_metadata.daily, (st) => cloud.saveDaily(st));
   usePzAccount(u.id, { push: (rows) => cloud.pushPuzzleProgress(u.id, rows), pull: () => cloud.pullPuzzleProgress(u.id) });
@@ -274,7 +276,7 @@ function startInboxBadge() {
 function stopInboxBadge() { clearInterval(inboxTimer); inboxTimer = null; setInboxBadge(0); }
 function hideTopbarAccount() { H.show('acctWrap', false); H.show('acctStatus', false); closeMenu(); clearInterval(agoTimer); }
 async function signOutFlow() {
-  stopInboxBadge();
+  stopInboxBadge(); setRepRemote(null);
   if (lib) lib.stop(); lib = null; pill(''); setRemote(null); setRemoteSave(null); usePzGuest(); useDailyGuest(); H.signedOut();
   await cloud.signOut(); user = profile = null; mode = 'signin';
   hideTopbarAccount(); renderSignedOut();

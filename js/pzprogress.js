@@ -51,6 +51,25 @@ export function record(p, result) {
   emit();
 }
 
+// Repertoire moves: spaced repetition that keeps coming back at longer and longer gaps.
+// ok=true: you knew it; ok=false: missed (back in 10 minutes); ok='seen': just learned (quiz it right away)
+const REP_DAYS = [1, 3, 7, 14, 30, 60, 120];
+export function recordRep(p, ok) {
+  const k = puzzleKey(p), now = Date.now();
+  const r = store.get(k) || { s: 'missed', n: 0, st: -1, due: now, t: 0 };
+  r.n++; r.s = 'missed';
+  if (ok === 'seen') { r.st = -1; r.due = now; }
+  else if (ok) { r.st = Math.min(r.st + 1, REP_DAYS.length - 1); r.due = now + REP_DAYS[r.st] * DAY; }
+  else { r.st = -1; r.due = now + 10 * 60000; }
+  r.t = now;
+  store.set(k, r); saveLocal();
+  if (remote) { dirty.add(k); clearTimeout(pushTimer); pushTimer = setTimeout(flush, 1500); }
+  emit();
+}
+// 'new' (never seen) | 'due' | 'later' (learned, not due yet); st = how many reviews in a row you got right
+export function repState(p, now = Date.now()) { const r = get(p); if (!r) return 'new'; return !r.due || r.due <= now ? 'due' : 'later'; }
+export function repStreak(p) { const r = get(p); return r ? r.st : -1; }
+
 async function flush() {
   if (!remote || !dirty.size) return;
   const keys = [...dirty]; dirty.clear();
