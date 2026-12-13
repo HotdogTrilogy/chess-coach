@@ -529,7 +529,10 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side .pz-info { order: 5; margin: 0 14px; flex: none; }
   .pz-layout[data-mtab="why"] .pz-side > .pzlines, .pz-layout[data-mtab="why"] .pzreview, .pz-layout[data-mtab="why"] .pzclock, .pz-layout[data-mtab="why"] .pz-info { display: none !important; }
   .pz-layout[data-mtab="engine"] .pz-side > .pzexplain, .pz-layout[data-mtab="engine"] .pzclock, .pz-layout[data-mtab="engine"] .pz-info { display: none !important; }
-  .pz-layout[data-mtab="info"] .pz-side > .pzexplain, .pz-layout[data-mtab="info"] .pz-side > .pzlines, .pz-layout[data-mtab="info"] .pzreview { display: none !important; }
+  .pz-layout[data-mtab="info"] .pz-side > .pzexplain, .pz-layout[data-mtab="info"] .pz-side > .pzlines { display: none !important; }
+  /* not enough room for engine lines under the board on a phone: Details holds the opponent switch and the analysis-board link instead */
+  #pzmTabs button[data-m="engine"] { display: none; }
+  .pz-layout[data-mtab="info"] .pzreview { flex: none; }
   .pz-layout[data-mtab="engine"] .pzreview { flex: none; }
   .pz-layout[data-mtab="solve"] .pz-side > .pzexplain, .pz-layout[data-mtab="solve"] .pz-side > .pzlines, .pz-layout[data-mtab="solve"] .pzreview { display: none !important; }
   body.pz-wide #pills { bottom: calc(84px + env(safe-area-inset-bottom)); }
@@ -1014,6 +1017,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261212203044"></script>
+<script type="module" src="js/app.js?v=20261212204113"></script>
 </body>
 </html>
