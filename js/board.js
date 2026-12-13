@@ -1,5 +1,5 @@
-import { renderSound } from './synth.js?v=20261212192834';
-import { haptic, setHaptics } from './haptics.js?v=20261212192834';
+import { renderSound } from './synth.js?v=20261212192928';
+import { haptic, setHaptics } from './haptics.js?v=20261212192928';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
@@ -103,7 +103,7 @@ function apply() {
   if (prefs.pieces === 'classic') { if (link) link.remove(); }
   else {
     if (!link) { link = document.createElement('link'); link.id = 'pieceCss'; link.rel = 'stylesheet'; document.head.appendChild(link); }
-    const href = `pieces/${prefs.pieces}.css${prefs.pieces === "coach" ? "?v=1" : ""}`;
+    const href = `pieces/${prefs.pieces}.css${prefs.pieces === "coach" ? "?v=2" : ""}`;
     if (link.getAttribute('href') !== href) link.setAttribute('href', href);
   }
   listeners.forEach((fn) => { try { fn(getPrefs()); } catch (e) { console.warn(e); } });
