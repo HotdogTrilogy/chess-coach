@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261213133426';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261213133426';
-import { loadSaved, saveGames, forget } from './store.js?v=20261213133426';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261213133426';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261213133426';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261213133426';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261213133426';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261213133426';
-import { openBoardSettings } from './settings.js?v=20261213133426';
-import { openFeedback, openInbox } from './feedback.js?v=20261213133426';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261213133426';
-import { maybeStartTour } from './tour.js?v=20261213133426';
-import { haptic } from './haptics.js?v=20261213133426';
-import * as REP from './rep.js?v=20261213133426';
-import * as M from './motifs.js?v=20261213133426';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261213153122';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261213153122';
+import { loadSaved, saveGames, forget } from './store.js?v=20261213153122';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261213153122';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261213153122';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261213153122';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261213153122';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261213153122';
+import { openBoardSettings } from './settings.js?v=20261213153122';
+import { openFeedback, openInbox } from './feedback.js?v=20261213153122';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261213153122';
+import { maybeStartTour } from './tour.js?v=20261213153122';
+import { haptic } from './haptics.js?v=20261213153122';
+import * as REP from './rep.js?v=20261213153122';
+import * as M from './motifs.js?v=20261213153122';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261213133426';
-import * as prog from './pzprogress.js?v=20261213133426';
-import * as daily from './daily.js?v=20261213133426';
-import { initInstall, wireInstallButton } from './install.js?v=20261213133426';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261213133426';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261213133426';
+import { Annotator } from './annotate.js?v=20261213153122';
+import * as prog from './pzprogress.js?v=20261213153122';
+import * as daily from './daily.js?v=20261213153122';
+import { initInstall, wireInstallButton } from './install.js?v=20261213153122';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261213153122';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261213153122';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -978,7 +978,6 @@ const egRef = (e) => ({ fen: e.fen, played: 'endgame' });
 function endgameCard(r) {
   const list = (r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' }));
   if (!list.length) return '';
-  list.sort((a, b) => a.solved - b.solved);
   const left = list.filter((e) => !e.solved).length, wins = list.filter((e) => e.goal === 'win').length;
   return `<div class="card egcard"><div class="op-head"><div><h2>Endgame practice</h2><p class="muted small">${wins ? `${wins} winning endgame${wins === 1 ? '' : 's'} you didn't convert` : ''}${wins && list.length - wins ? ' and ' : ''}${list.length - wins ? `${list.length - wins} holdable endgame${list.length - wins === 1 ? '' : 's'} you lost` : ''}. Play them out against the engine until you get them right.</p></div>
     <button type="button" class="btn ${left ? '' : 'secondary'}" id="egAll">${left ? `Practice endgames (${left === list.length ? left : `${left} left of ${list.length}`})` : `All ${list.length} converted ✓`}</button></div></div>`;
@@ -986,7 +985,7 @@ function endgameCard(r) {
 function wireEndgames(r) {
   const b = $('egAll'); if (!b) return;
   b.addEventListener('click', () => {
-    const list = (r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' })).sort((a, b) => a.solved - b.solved);
+    const list = prog.order((r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' })), (e) => prog.stateOf(egRef(e)));
     openEndgameBoard(list, 0);
   });
 }
@@ -1989,7 +1988,7 @@ function updateMeta() {
   const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Review</span> ', later: '<span class="pill pzst due">Review (early)</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
   if (p.endgame) { $('pzMeta').innerHTML = `${badge}Endgame ${pz.idx + 1} of ${pz.list.length} · vs ${esc(p.opponent)} · move ${p.moveNo}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''} · <button type="button" class="linkbtn" id="pzToOpenings">← Endgames</button>`; $('pzToOpenings').onclick = () => openTab('endgames'); updateScore(); return; }
   if (p.drill) { $('pzMeta').innerHTML = `${badge}Opening drill ${pz.idx + 1} of ${pz.list.length} · <b>${esc(p.family)}</b> · move ${p.moveNo} · <button type="button" class="linkbtn" id="pzToOpenings">← Openings</button>`; $('pzToOpenings').onclick = () => openTab('openings'); updateScore(); return; }
-  $('pzMeta').innerHTML = `${badge}Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
+  $('pzMeta').innerHTML = `${badge}Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''}${p.times > 1 ? ` · <b>${p.times}× in your games</b>` : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
   updateScore();
 }
 const fmtClock = (s) => { s = Math.max(0, s); if (s < 10) return s.toFixed(1) + 's'; s = Math.round(s); const h = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return h ? `${h}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; };

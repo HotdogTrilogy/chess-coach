@@ -23,7 +23,12 @@ function saveLocal() {
 }
 loadLocal();
 
-export function get(p) { return store.get(puzzleKey(p)) || null; }
+// A merged puzzle (same position from several games) also reads the progress of its other versions; newest wins
+export function get(p) {
+  let r = store.get(puzzleKey(p)) || null;
+  if (p.alt) for (const k of p.alt) { const x = store.get(k); if (x && (!r || x.t > r.t)) r = x; }
+  return r;
+}
 // 'new' | 'due' (missed, ready for review) | 'later' (missed, not due yet) | 'solved'
 export function stateOf(p, now = Date.now()) {
   const r = get(p);
@@ -35,7 +40,7 @@ export function stateOf(p, now = Date.now()) {
 // result: 'clean' (solved first try, no hint) | 'missed' (wrong move, hint or shown answer)
 export function record(p, result) {
   const k = puzzleKey(p), now = Date.now();
-  const r = store.get(k) || { s: null, n: 0, st: 0, due: null, t: 0 };
+  const r = { ...(get(p) || { s: null, n: 0, st: 0, due: null, t: 0 }) };
   r.n++;
   if (result === 'clean') {
     if (r.s === 'missed') {

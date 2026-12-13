@@ -601,6 +601,26 @@ export function tiltStats(games) {
   };
 }
 
+// One puzzle per idea: the same position from several games (a repeat opening slip) becomes one puzzle,
+// and missing the same move again a turn later in the same game folds into the bigger miss.
+// alt keeps every merged version's progress key, so anything you already solved stays solved.
+const posOf = (fen) => fen.split(' ').slice(0, 4).join(' ');
+const altKey = (p) => posOf(p.fen) + '|' + (p.playedUci || p.played || '');
+function dedupePuzzles(list) {
+  const merge = (keep, drop) => ({ ...keep, times: (keep.times || 1) + (drop.times || 1), alt: [...new Set([...(keep.alt || [altKey(keep)]), ...(drop.alt || [altKey(drop)])])] });
+  const pick = (a, b) => (b.loss > a.loss ? merge(b, a) : merge(a, b));
+  // same game, same side, same best move, within two moves
+  const byGame = [], last = new Map();
+  for (const p of list) {
+    const g = (p.link || p.date + p.opponent) + p.color + p.best, prev = last.get(g);
+    if (prev !== undefined && Math.abs(byGame[prev].moveNo - p.moveNo) <= 2) { byGame[prev] = pick(byGame[prev], p); continue; }
+    last.set(g, byGame.length); byGame.push({ ...p, times: 1, alt: [altKey(p)] });
+  }
+  // same position anywhere
+  const byPos = new Map();
+  for (const p of byGame) { const k = posOf(p.fen), have = byPos.get(k); byPos.set(k, have ? pick(have, p) : p); }
+  return [...byPos.values()];
+}
 export function buildReport(games) {
   const done = games.filter((g) => g.moves);
   const rep = { games: done.length, record: { win: 0, draw: 0, loss: 0 }, accuracy: 0, counts: { blunder: 0, mistake: 0, inaccuracy: 0 } };
@@ -657,6 +677,7 @@ export function buildReport(games) {
     if (!m && g.outcome === 'loss') { m = g.userMoves.find((x) => x.phase === 'endgame' && x.wpBefore >= 35 && x.wpBefore < 80 && x.loss >= 20); goal = 'draw'; }
     if (!m) continue;
     const fen = g.plies[m.i].before;
+    if (rep.endgames.some((e) => e.key === fen.split(' ').slice(0, 4).join(' ') + '|endgame')) continue; // same position from another game
     rep.endgames.push({ fen, color: m.color, goal, evalText: fmtEv(m), wp: m.wpBefore, opponent: g.opponent, moveNo: Math.floor(m.i / 2) + 1, date: g.date, link: g.link, outcome: g.outcome, tc: g.tc && g.tc.base ? { base: g.tc.base, inc: g.tc.inc || 0 } : null, left: m.clockBefore ?? null, key: fen.split(' ').slice(0, 4).join(' ') + '|endgame' });
   }
   rep.endgames.sort((a, b) => (a.goal === b.goal ? 0 : a.goal === 'win' ? -1 : 1) || b.wp - a.wp);
@@ -665,7 +686,7 @@ export function buildReport(games) {
   const list = Object.values(tagStats).map((s) => ({ ...s, games: s.games.size, avgLoss: s.loss / s.count, info: TAGS[s.tag] }));
   list.sort((a, b) => b.loss - a.loss);
   rep.weaknesses = list;
-  rep.puzzles = puzzles.sort((a, b) => b.loss - a.loss).map((p, i) => ({ ...p, id: i }));
+  rep.puzzles = dedupePuzzles(puzzles).sort((a, b) => b.loss - a.loss).map((p, i) => ({ ...p, id: i }));
 
   // Openings
   const ops = {};
