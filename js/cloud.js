@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261212194425';
-import { makeSync } from './synccore.js?v=20261212194425';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261212200658';
+import { makeSync } from './synccore.js?v=20261212200658';
 
 let db = null;
 export async function client() {
@@ -314,7 +314,27 @@ export function logPuzzle() {
   clearTimeout(puzzleTimer);
   puzzleTimer = setTimeout(flushPuzzles, 20000);
 }
-function flushPuzzles() { clearTimeout(puzzleTimer); if (!puzzleQueue) return; const n = puzzleQueue; puzzleQueue = 0; logActivity('puzzle', n); }
+function flushPuzzles() { clearTimeout(puzzleTimer); if (!puzzleQueue) return; const n = puzzleQueue; puzzleQueue = 0; logActivity('puzzle', n); logGuest('puzzle', n); }
+// Without an account: a random ID for this browser (no name, email or IP) plus the public usernames being analyzed
+function deviceId() {
+  try {
+    let id = localStorage.getItem('wsc-device');
+    if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)); localStorage.setItem('wsc-device', id); }
+    return id;
+  } catch (e) { return null; }
+}
+function guestNames() {
+  try { const p = JSON.parse(localStorage.getItem('wsc-prefs') || '{}'); return p.user ? { [p.platform === 'lichess' ? 'lichess' : 'chesscom']: p.user } : {}; } catch (e) { return {}; }
+}
+export async function logGuest(kind, n = 1) {
+  try {
+    const c = await client(); if (!c) return;
+    const { data } = await c.auth.getSession(); if (data && data.session) return; // signed in: counted with the account instead
+    const device = deviceId(); if (!device) return;
+    const names = guestNames();
+    await c.rpc('log_guest', { device, kind, chesscom: names.chesscom || null, lichess: names.lichess || null, n });
+  } catch (e) { /* activity is best-effort */ }
+}
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) flushPuzzles(); });
 export async function adminActivity() {
   const c = await client(); if (!c) throw new Error('no_accounts');

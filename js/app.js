@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212194425';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212194425';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212194425';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212194425';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212194425';
-import { coachStatus, coachAsk, logPuzzle } from './cloud.js?v=20261212194425';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212194425';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212194425';
-import { openBoardSettings } from './settings.js?v=20261212194425';
-import { openFeedback, openInbox } from './feedback.js?v=20261212194425';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212194425';
-import { maybeStartTour } from './tour.js?v=20261212194425';
-import { haptic } from './haptics.js?v=20261212194425';
-import * as REP from './rep.js?v=20261212194425';
-import * as M from './motifs.js?v=20261212194425';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212200658';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212200658';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212200658';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212200658';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212200658';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261212200658';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212200658';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212200658';
+import { openBoardSettings } from './settings.js?v=20261212200658';
+import { openFeedback, openInbox } from './feedback.js?v=20261212200658';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212200658';
+import { maybeStartTour } from './tour.js?v=20261212200658';
+import { haptic } from './haptics.js?v=20261212200658';
+import * as REP from './rep.js?v=20261212200658';
+import * as M from './motifs.js?v=20261212200658';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212194425';
-import * as prog from './pzprogress.js?v=20261212194425';
-import * as daily from './daily.js?v=20261212194425';
-import { initInstall, wireInstallButton } from './install.js?v=20261212194425';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212194425';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212194425';
+import { Annotator } from './annotate.js?v=20261212200658';
+import * as prog from './pzprogress.js?v=20261212200658';
+import * as daily from './daily.js?v=20261212200658';
+import { initInstall, wireInstallButton } from './install.js?v=20261212200658';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212200658';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212200658';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -166,6 +166,7 @@ $('go').addEventListener('click', async () => {
       : await fetchChessCom(user, max, cls, (s) => { $('go').textContent = s; }, hist);
     const rec = await saveGames(user, state.platform, got.history + '\n\n' + got.pgn);
     await runAnalysis(rec ? rec.pgn : got.pgn, user, max, cls, false, rec ? rec.pgn : got.history);
+    logGuest('open');
   } catch (e) {
     const site = state.platform === 'lichess' ? 'Lichess' : 'Chess.com';
     const saved = await loadSaved(user);
@@ -2724,4 +2725,5 @@ loadPrefs();
 renderSaved();
 $('boardSettingsLink').addEventListener('click', (e) => { e.preventDefault(); openBoardSettings(); });
 $('feedbackLink').addEventListener('click', (e) => { e.preventDefault(); openFeedback({ signedIn: accountActive() }); });
+setTimeout(() => logGuest('open'), 6000); // a guest visit (does nothing when signed in)
 initAccounts({ analyze: analyzeRows, rowsChanged, show, esc, loader, hideLoader, openBoardSettings, openFeedback: () => openFeedback({ signedIn: true }), openInbox, signedOut: () => { coachReset(); stopBackground(); bg.ctx = ''; bg.analysed = new Map(); state.report = null; show('report', false); show('progress', false); show('setup'); } });
