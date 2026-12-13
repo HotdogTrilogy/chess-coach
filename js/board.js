@@ -1,5 +1,5 @@
-import { renderSound } from './synth.js?v=20261212171826';
-import { haptic, setHaptics } from './haptics.js?v=20261212171826';
+import { renderSound } from './synth.js?v=20261212192834';
+import { haptic, setHaptics } from './haptics.js?v=20261212192834';
 
 // Board look and feel: colors, piece style, details (coordinates, highlights, legal-move dots,
 // animation) and sounds. Settings live in this browser and, when signed in, in the account.
@@ -19,21 +19,23 @@ export const THEMES = [
   { id: 'honey', name: 'Honey', light: '#F5E8C7', dark: '#D4A949' },
 ];
 export const PIECE_SETS = [
-  { id: 'classic', name: 'Classic' }, { id: 'riga', name: 'Riga' }, { id: 'staunton', name: 'Staunton' }, { id: 'merida', name: 'Merida' }, { id: 'chessnut', name: 'Chessnut' },
+  { id: 'coach', name: 'Coach' }, { id: 'tournament', name: 'Tournament' }, { id: 'classic', name: 'Classic' }, { id: 'riga', name: 'Riga' }, { id: 'staunton', name: 'Staunton' }, { id: 'merida', name: 'Merida' }, { id: 'chessnut', name: 'Chessnut' },
   { id: 'pirouetti', name: 'Pirouetti' }, { id: 'spatial', name: 'Spatial' }, { id: 'celtic', name: 'Celtic' },
   { id: 'fantasy', name: 'Fantasy' }, { id: 'papercut', name: 'Papercut' }, { id: 'warm', name: 'Warm' },
   { id: 'firi', name: 'Firi' }, { id: 'pixel', name: 'Pixel' }, { id: 'letters', name: 'Letters' },
 ];
 export const ANIMATION = { off: 0, fast: 120, normal: 200, slow: 320 };
-export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'classic', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, muted: false, haptics: true, annot: { normal: '#3f9b4a', shift: '#d24b3e', alt: '#3b78d1', ctrl: '#e5a42b' }, v: 3 };
+export const DEFAULTS = { theme: 'sage', light: '#E8E2D0', dark: '#7E9F8F', pieces: 'coach', coords: true, lastMove: true, dests: true, anim: 'normal', sound: 'tap', volume: 0.7, muted: false, haptics: true, annot: { normal: '#3f9b4a', shift: '#d24b3e', alt: '#3b78d1', ctrl: '#e5a42b' }, v: 4 };
 
 const KEY = 'wsc-board';
 // Settings saved before the new sounds had sound off by default: switch those to the new Wood sound once
 // (v3: the new Tap sound replaces the automatic Wood default)
+// (v4: the new Coach pieces replace Classic as the default, once)
 const migrate = (p) => {
   if (!p) return p;
   if (!p.v) p = { ...p, sound: p.sound === 'off' ? 'tap' : p.sound, v: 3 };
   else if (p.v === 2) p = { ...p, sound: p.sound === 'wood' ? 'tap' : p.sound, v: 3 };
+  if (p.v === 3) p = { ...p, pieces: !p.pieces || p.pieces === 'classic' ? 'coach' : p.pieces, v: 4 };
   return p;
 };
 let prefs = { ...DEFAULTS };
@@ -101,7 +103,7 @@ function apply() {
   if (prefs.pieces === 'classic') { if (link) link.remove(); }
   else {
     if (!link) { link = document.createElement('link'); link.id = 'pieceCss'; link.rel = 'stylesheet'; document.head.appendChild(link); }
-    const href = `pieces/${prefs.pieces}.css`;
+    const href = `pieces/${prefs.pieces}.css${prefs.pieces === "coach" ? "?v=1" : ""}`;
     if (link.getAttribute('href') !== href) link.setAttribute('href', href);
   }
   listeners.forEach((fn) => { try { fn(getPrefs()); } catch (e) { console.warn(e); } });

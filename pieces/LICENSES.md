@@ -21,4 +21,5 @@ The app's source code, including these files, is public at https://github.com/Ho
 
 ## Original sets
 
+- **Coach** (the default set) and **Tournament** were drawn from scratch for Chess Coach and are released under CC BY 4.0.
 - **Riga** (inspired by 1950s Latvian club sets) and **Staunton** were drawn from scratch for Chess Coach and are released under CC BY 4.0, like this project's other artwork.
