@@ -1,5 +1,5 @@
 // User activity (admin accounts only; the database checks the admin flag and returns nothing to anyone else)
-import { adminActivity } from './cloud.js?v=20261212200658';
+import { adminActivity } from './cloud.js?v=20261212201129';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -1,5 +1,5 @@
 // "Send feedback": a small form that saves a note to the feedback table in Supabase.
-import { sendFeedback, adminFeedback, feedbackDone } from './cloud.js?v=20261212200658';
+import { sendFeedback, adminFeedback, feedbackDone } from './cloud.js?v=20261212201129';
 
 let el = null, lastFocus = null;
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,7 @@ export function openFeedback({ signedIn = false } = {}) {
   }
   el.innerHTML = `<form class="bs-panel fb-panel" role="dialog" aria-modal="true" aria-labelledby="fbTitle" id="fbForm">
       <div class="bs-head"><h2 id="fbTitle">Send feedback</h2><button type="button" class="btn ghost" id="fbClose" style="padding:7px 14px">Close</button></div>
-      <p class="small muted" style="margin-top:0">Something confusing, broken, or a feature you'd love? It goes straight to the person building this.</p>
+      <p class="small muted" style="margin-top:0">Chess Coach is in beta and changes often. Something confusing, broken, or a feature you'd love? It goes straight to the person building this.</p>
       <textarea id="fbMsg" rows="5" maxlength="2000" required placeholder="What's on your mind?"></textarea>
       ${signedIn ? '' : '<input id="fbContact" type="email" maxlength="200" placeholder="Your email, if you\'d like a reply (optional)">'}
       <div class="fb-foot"><span class="small muted" id="fbStatus"></span><button class="btn" id="fbSend">Send</button></div>
