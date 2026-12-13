@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261212192928';
-import { makeSync } from './synccore.js?v=20261212192928';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261212193846';
+import { makeSync } from './synccore.js?v=20261212193846';
 
 let db = null;
 export async function client() {
@@ -298,6 +298,30 @@ export async function sendFeedback({ message, page, contact }) {
   const uid = data && data.session ? data.session.user.id : null;
   const { error } = await c.from('feedback').insert({ user_id: uid, message: message.slice(0, 2000), page: (page || '').slice(0, 100), contact: contact ? contact.slice(0, 200) : null });
   if (error) throw error;
+}
+// Activity log for the admin view: one small counter row per user per day (needs supabase/activity.sql; quietly does nothing without it)
+let puzzleQueue = 0, puzzleTimer = null;
+export async function logActivity(kind, n = 1) {
+  try {
+    const c = await client(); if (!c) return;
+    const { data } = await c.auth.getSession(); if (!data || !data.session) return;
+    await c.rpc('log_activity', { kind, n });
+  } catch (e) { /* activity is best-effort */ }
+}
+// Puzzle attempts are batched so a run of puzzles is one call, not one per move
+export function logPuzzle() {
+  puzzleQueue++;
+  clearTimeout(puzzleTimer);
+  puzzleTimer = setTimeout(flushPuzzles, 20000);
+}
+function flushPuzzles() { clearTimeout(puzzleTimer); if (!puzzleQueue) return; const n = puzzleQueue; puzzleQueue = 0; logActivity('puzzle', n); }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) flushPuzzles(); });
+export async function adminActivity() {
+  const c = await client(); if (!c) throw new Error('no_accounts');
+  try { await c.auth.refreshSession(); } catch (e) { /* use the current session */ }
+  const { data, error } = await c.rpc('admin_activity');
+  if (error) throw error;
+  return data;
 }
 // Feedback inbox (admin accounts only; the database checks the admin flag)
 export async function feedbackDone(id, done) {

@@ -1,11 +1,12 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import * as cloud from './cloud.js?v=20261212192928';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212192928';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261212192928';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212192928';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212192928';
-import { setRepRemote } from './rep.js?v=20261212192928';
-import { canInstall, installApp } from './install.js?v=20261212192928';
+import { openActivity } from './activity.js?v=20261212193846';
+import * as cloud from './cloud.js?v=20261212193846';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261212193846';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261212193846';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261212193846';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261212193846';
+import { setRepRemote } from './rep.js?v=20261212193846';
+import { canInstall, installApp } from './install.js?v=20261212193846';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -178,6 +179,7 @@ async function enter(u, fresh) {
     await lib.firstDownload();      // only does work for a site that hasn't been downloaded yet
     renderCard();
     cloud.touch(user.id);
+    if (!openLogged) { openLogged = true; cloud.logActivity('open'); }
     // Older games download in the background while you use the app
     lib.runBackfill().then(() => renderCard(), (e) => console.warn(e));
     lib.startPolling(3);
@@ -195,6 +197,8 @@ async function enter(u, fresh) {
 const ICON_REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_INSTALL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7M5 6.8 8 9.8l3-3M3 11.5v2h10v-2"/></svg>';
 const ICON_FEEDBACK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>';
+let openLogged = false;
+const ICON_ACTIVITY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.5h11"/><path d="M4.5 11V8M8 11V4.5M11.5 11V6.5"/></svg>';
 const ICON_INBOX = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 9.5l1.5-6h8l1.5 6v3.5h-11z"/><path d="M2.5 9.5h3l1 1.5h3l1-1.5h3"/></svg>';
 const ICON_LINK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></svg>';
 const ICON_BOARD = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M2 8h12M8 2v12" /><rect x="2" y="2" width="6" height="6" fill="currentColor" stroke="none" opacity=".35"/><rect x="8" y="8" width="6" height="6" fill="currentColor" stroke="none" opacity=".35"/></svg>';
@@ -226,13 +230,14 @@ function renderCard(note = null) {
     <button type="button" role="menuitem" id="mLinks">${ICON_LINK}Linked accounts</button>
     <button type="button" role="menuitem" id="mInstall" hidden>${ICON_INSTALL}Install app</button>
     <button type="button" role="menuitem" id="mFeedback">${ICON_FEEDBACK}Send feedback</button>
-    ${user.app_metadata && user.app_metadata.admin ? `<button type="button" role="menuitem" id="mInbox">${ICON_INBOX}Feedback inbox<span class="menu-count hidden" id="mInboxCount"></span></button>` : ''}
+    ${user.app_metadata && user.app_metadata.admin ? `<button type="button" role="menuitem" id="mInbox">${ICON_INBOX}Feedback inbox<span class="menu-count hidden" id="mInboxCount"></span></button><button type="button" role="menuitem" id="mActivity">${ICON_ACTIVITY}User activity</button>` : ''}
     <button type="button" role="menuitem" id="mOut">${ICON_OUT}Sign out</button>`;
   $('mLinks').onclick = () => { closeMenu(); renderLinkForm(false); };
   $('mBoard').onclick = () => { closeMenu(); H.openBoardSettings(); };
   $('mFeedback').onclick = () => { closeMenu(); H.openFeedback(); };
   $('mInstall').onclick = () => { closeMenu(); installApp(); };
   if ($('mInbox')) $('mInbox').onclick = () => { closeMenu(); H.openInbox({ onChange: setInboxBadge }); };
+  if ($('mActivity')) $('mActivity').onclick = () => { closeMenu(); openActivity(); };
   startInboxBadge();
   $('mOut').onclick = () => { closeMenu(); signOutFlow(); };
   // status line
