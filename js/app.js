@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212201129';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212201129';
-import { loadSaved, saveGames, forget } from './store.js?v=20261212201129';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212201129';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212201129';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261212201129';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212201129';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212201129';
-import { openBoardSettings } from './settings.js?v=20261212201129';
-import { openFeedback, openInbox } from './feedback.js?v=20261212201129';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212201129';
-import { maybeStartTour } from './tour.js?v=20261212201129';
-import { haptic } from './haptics.js?v=20261212201129';
-import * as REP from './rep.js?v=20261212201129';
-import * as M from './motifs.js?v=20261212201129';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261212203044';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261212203044';
+import { loadSaved, saveGames, forget } from './store.js?v=20261212203044';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261212203044';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261212203044';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261212203044';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261212203044';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261212203044';
+import { openBoardSettings } from './settings.js?v=20261212203044';
+import { openFeedback, openInbox } from './feedback.js?v=20261212203044';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261212203044';
+import { maybeStartTour } from './tour.js?v=20261212203044';
+import { haptic } from './haptics.js?v=20261212203044';
+import * as REP from './rep.js?v=20261212203044';
+import * as M from './motifs.js?v=20261212203044';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261212201129';
-import * as prog from './pzprogress.js?v=20261212201129';
-import * as daily from './daily.js?v=20261212201129';
-import { initInstall, wireInstallButton } from './install.js?v=20261212201129';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212201129';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212201129';
+import { Annotator } from './annotate.js?v=20261212203044';
+import * as prog from './pzprogress.js?v=20261212203044';
+import * as daily from './daily.js?v=20261212203044';
+import { initInstall, wireInstallButton } from './install.js?v=20261212203044';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261212203044';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261212203044';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -501,10 +501,39 @@ $('homeLink').addEventListener('click', (e) => {
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
-  if (b.dataset.t === 'more') { const open = $('tabs').classList.toggle('more-open'); b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Less' : 'More'; return; }
+  if (b.dataset.t === 'more') {
+    if (bottomBar()) { openMoreSheet(); return; }
+    const open = $('tabs').classList.toggle('more-open'); b.setAttribute('aria-expanded', String(open)); b.querySelector('span').textContent = open ? 'Less' : 'More'; return;
+  }
   if (b.dataset.t === 'analysis') { openAnalysis(); return; }
   openTab(b.dataset.t);
 }));
+// Phones and tablets: the tabs become a bottom bar; Habits, Weak spots and the extras live in a More sheet
+const bottomBar = () => window.matchMedia('(max-width: 959px)').matches;
+const MORE_ITEMS = [['habits', 'Patterns in how you play'], ['weak', 'The mistakes you repeat most'], ['analysis', 'A free board with the engine'], ['range', 'Your results over time'], ['coach', 'Ask about your games']];
+let moreSheet = null;
+function closeMoreSheet() { if (moreSheet) { moreSheet.remove(); moreSheet = null; document.querySelector('#tabs .tab-more').setAttribute('aria-expanded', 'false'); } }
+function openMoreSheet() {
+  if (moreSheet) { closeMoreSheet(); return; }
+  const cur = (document.querySelector('#tabs button.on') || {}).dataset || {};
+  const items = MORE_ITEMS.filter(([t]) => { const b = document.querySelector(`#tabs [data-t="${t}"]`); return b && !b.classList.contains('hidden'); });
+  moreSheet = document.createElement('div');
+  moreSheet.className = 'more-sheet';
+  moreSheet.innerHTML = `<div class="ms-panel" role="dialog" aria-modal="true" aria-label="More"><div class="ms-grab"></div>${items.map(([t, sub]) => {
+    const b = document.querySelector(`#tabs [data-t="${t}"]`);
+    return `<button type="button" data-t="${t}" class="${cur.t === t ? 'on' : ''}">${b.querySelector('svg').outerHTML}<span>${b.querySelector('span').textContent}<small>${sub}</small></span></button>`;
+  }).join('')}</div>`;
+  document.body.appendChild(moreSheet);
+  document.querySelector('#tabs .tab-more').setAttribute('aria-expanded', 'true');
+  moreSheet.addEventListener('click', (e) => {
+    const it = e.target.closest('button[data-t]');
+    if (it) { closeMoreSheet(); document.querySelector(`#tabs [data-t="${it.dataset.t}"]`).click(); return; }
+    if (!e.target.closest('.ms-panel')) closeMoreSheet();
+  });
+  const first = moreSheet.querySelector('button'); if (first) first.focus();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && moreSheet) closeMoreSheet(); });
+window.addEventListener('resize', () => { if (moreSheet && !bottomBar()) closeMoreSheet(); });
 function openTab(t, { scroll = true, train = null } = {}) {
   // leaving the training board (drills / endgames) for the normal puzzles: back to Up next
   if (t === 'puzzles' && !train && pz.train) { pz.train = null; pz.queue = 'next'; if (pz.report) setPzFilter(); }
@@ -520,6 +549,7 @@ function openTab(t, { scroll = true, train = null } = {}) {
   if (t === 'openings' && state.report) renderOpenings(state.report);
   if (t === 'overview' && $('progressCard')) renderProgress($('progressCard'));
   document.body.classList.toggle('pz-wide', t === 'puzzles');
+  { const m = document.querySelector('#tabs .tab-more'); if (m) m.classList.toggle('sub-on', ['habits', 'weak', 'range', 'coach'].includes(t)); }
   document.body.classList.add('report-wide');
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
   if (scroll) {

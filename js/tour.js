@@ -11,7 +11,8 @@ const markSeen = () => { try { localStorage.setItem(KEY, String(Date.now())); } 
 
 function highlight(tab) {
   document.querySelectorAll('#tabs button.tour-glow').forEach((b) => b.classList.remove('tour-glow'));
-  const b = document.querySelector(`#tabs button[data-t="${tab}"]`);
+  let b = document.querySelector(`#tabs button[data-t="${tab}"]`);
+  if (b && getComputedStyle(b).display === 'none') b = document.querySelector('#tabs .tab-more'); // phone bottom bar: it lives under More
   if (b) { b.classList.add('tour-glow'); const bar = b.parentElement; if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
 }
 function render() {

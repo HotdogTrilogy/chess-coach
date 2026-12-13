@@ -308,7 +308,35 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .h-note { font: 500 12.5px/1.2 Inter, system-ui, sans-serif; color: var(--muted); margin-left: 8px; }
 .ins-line { display: flex; align-items: flex-start; gap: 0; } .ins-line .tone-ic { margin-top: 1px; }
 /* tab strip on phones: soft fade on the right shows there's more to scroll */
-@media (max-width: 959px) { .tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; } }
+/* Phones and tablets: a bottom tab bar (Overview, Puzzles, Openings, Endgames, More); everything else lives in the More sheet */
+@media (max-width: 959px) {
+  body:has(#report:not(.hidden)) .tabs { position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; overflow: visible;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--card) 94%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+  body:has(#report:not(.hidden)) .tabs button { flex-direction: column; justify-content: center; gap: 3px; border: 0; background: none; color: var(--muted); padding: 6px 0 4px; border-radius: 10px; font-size: 11px; font-weight: 600; min-width: 0; }
+  body:has(#report:not(.hidden)) .tabs .ti { width: 22px; height: 22px; }
+  body:has(#report:not(.hidden)) .tabs button.on, body:has(#report:not(.hidden)) .tabs button.tab-more.sub-on { background: none; color: var(--accent); }
+  body:has(#report:not(.hidden)) .tabs button[data-t="habits"], body:has(#report:not(.hidden)) .tabs button[data-t="weak"], body:has(#report:not(.hidden)) .tabs button.tab-extra { display: none !important; }
+  body:has(#report:not(.hidden)) .tabs button[data-t="overview"] { order: 1; }
+  body:has(#report:not(.hidden)) .tabs button[data-t="puzzles"] { order: 2; }
+  body:has(#report:not(.hidden)) .tabs button[data-t="openings"] { order: 3; }
+  body:has(#report:not(.hidden)) .tabs button[data-t="endgames"] { order: 4; }
+  body:has(#report:not(.hidden)) .tabs button.tab-more { order: 5; }
+  body:has(#report:not(.hidden)) .tabs button[data-short] span { display: none; }
+  body:has(#report:not(.hidden)) .tabs button[data-short]::after { content: attr(data-short); }
+  body:has(#report:not(.hidden)) main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .more-sheet { position: fixed; inset: 0; z-index: 40; background: rgba(20, 18, 15, .35); display: flex; align-items: flex-end; }
+  .more-sheet .ms-panel { width: 100%; background: var(--card); border-radius: 18px 18px 0 0; padding: 8px 12px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0, 0, 0, .15); animation: msUp .18s ease-out; }
+  .more-sheet .ms-grab { width: 38px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 10px; }
+  .more-sheet button { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; padding: 13px 10px; border-radius: 12px; text-align: left; cursor: pointer; }
+  .more-sheet button:hover, .more-sheet button.on { background: var(--bg); }
+  .more-sheet button.on { color: var(--accent); }
+  .more-sheet button .ti { width: 22px; height: 22px; color: var(--muted); flex: none; }
+  .more-sheet button.on .ti { color: var(--accent); }
+  .more-sheet small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+}
+@media (max-width: 959px) { body:has(#report:not(.hidden)) .tour-card { bottom: calc(82px + env(safe-area-inset-bottom)); } }
+@keyframes msUp { from { transform: translateY(24px); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .more-sheet .ms-panel { animation: none; } }
 /* repertoire: White and Black clearly separated on phones */
 @media (max-width: 640px) { .rep-col + .rep-col { border-top: 1px solid var(--line); padding-top: 14px; } }
 /* desktop puzzles: truly full screen, no header or footer around the board */
@@ -882,7 +910,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <button data-t="weak"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="10" r=".8" fill="currentColor"/></svg><span>Weak spots</span></button>
       <button data-t="openings"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5c2.5-1 5-1 7 .5v11c-2-1.5-4.5-1.5-7-.5zM17 4.5c-2.5-1-5-1-7 .5v11c2-1.5 4.5-1.5 7-.5z"/></svg><span>Openings</span></button>
       <button data-t="endgames"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5v3M8.5 4h3M7 17h6M7.5 17l.8-6.5h3.4L12.5 17M7 10.5h6a2.2 2.2 0 0 0-2-3.2H9a2.2 2.2 0 0 0-2 3.2z"/></svg><span>Endgames</span></button>
-      <button data-t="puzzles"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3H4z"/></svg><span>Your puzzles</span></button>
+      <button data-t="puzzles" data-short="Puzzles"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3H4z"/></svg><span>Your puzzles</span></button>
       <button data-t="more" class="tab-more" aria-expanded="false"><svg class="ti" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg><span>More</span></button>
       <button data-t="analysis" class="tab-extra"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 10h14M10 3v14"/><path d="M3 3h7v7H3zM10 10h7v7h-7z" fill="currentColor" stroke="none" opacity=".35"/></svg><span>Analysis board</span></button>
       <button data-t="range" class="tab-extra"><svg class="ti" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg><span>By date</span></button>
@@ -986,6 +1014,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261212201129"></script>
+<script type="module" src="js/app.js?v=20261212203044"></script>
 </body>
 </html>
