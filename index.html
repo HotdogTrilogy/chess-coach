@@ -422,6 +422,7 @@ body { touch-action: manipulation; }
 .pzcheck:hover { background: var(--bg); }
 .pzcheck input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; margin: 0; }
 .pzcheck span { flex: 1; }
+.pzcheck small { align-self: center; line-height: 1; color: var(--muted); }
 .pzcheck small { color: var(--muted); }
 .pzselect { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
 .pz-actions, .pz-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -502,6 +503,16 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side.sheet-open .pz-top::before { content: 'Puzzle settings'; font-weight: 700; font-size: 16px; margin-bottom: 4px; }
   .pzm-scrim.on { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.4); }
   .pzthemes-panel { max-height: 50vh; }
+  /* in the sheet the list opens in place (no floating box) and the sheet itself scrolls */
+  .pz-side.sheet-open .pz-top { height: 85vh; height: 85dvh; overflow-y: auto; overscroll-behavior: contain; animation: sheet-up .22s ease-out; }
+  .pz-side.sheet-open #pzmBoard { margin-top: auto; flex: none; }
+  .pz-side.sheet-open .pzthemes summary { padding: 11px 14px; }
+  .pz-side.sheet-open .pzcheck { padding: 10px 6px; }
+  .pzm-scrim.on { animation: fade-in .22s ease-out; }
+  @keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+  @keyframes fade-in { from { opacity: 0; } }
+  .pz-side.sheet-open .pzthemes-panel { position: static; max-height: none; overflow: visible; box-shadow: none; margin-top: 6px; }
+  body:has(.pz-side.sheet-open) #pills { display: none; }
   .pzm-tools { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; justify-content: space-around; gap: 6px; padding: 8px max(18px, calc(env(safe-area-inset-right) + 8px)) max(14px, calc(env(safe-area-inset-bottom) + 4px)) max(18px, calc(env(safe-area-inset-left) + 8px)); background: var(--bg); border-top: 1px solid var(--line); }
   .pzm-tools button { flex: 1; max-width: 86px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 6px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
   .pzm-tools button.primary { background: var(--accent); color: var(--accent-ink); }
@@ -1024,6 +1035,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261214125703"></script>
+<script type="module" src="js/app.js?v=20261214132016"></script>
 </body>
 </html>
