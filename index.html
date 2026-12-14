@@ -411,6 +411,12 @@ body { touch-action: manipulation; }
 .pzthemes summary::-webkit-details-marker { display: none; }
 .pzthemes[open] summary svg { transform: rotate(180deg); }
 .pzthemes-panel { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 15; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 8px; max-height: 360px; overflow-y: auto; }
+.pztc { padding: 2px 4px 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.pztc-k { font-size: 12px; font-weight: 600; color: var(--muted); margin: 2px 0 6px; }
+.pztc-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pztc-row button { border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; text-decoration: line-through; }
+.pztc-row button small { font-size: 11px; opacity: .8; }
+.pztc-row button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); text-decoration: none; }
 .pzthemes-head { display: flex; justify-content: space-between; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .pzcheck { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
 .pzcheck:hover { background: var(--bg); }
@@ -1018,6 +1024,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261213153122"></script>
+<script type="module" src="js/app.js?v=20261214125703"></script>
 </body>
 </html>

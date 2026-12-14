@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261213153122';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261213153122';
-import { loadSaved, saveGames, forget } from './store.js?v=20261213153122';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261213153122';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261213153122';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261213153122';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261213153122';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261213153122';
-import { openBoardSettings } from './settings.js?v=20261213153122';
-import { openFeedback, openInbox } from './feedback.js?v=20261213153122';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261213153122';
-import { maybeStartTour } from './tour.js?v=20261213153122';
-import { haptic } from './haptics.js?v=20261213153122';
-import * as REP from './rep.js?v=20261213153122';
-import * as M from './motifs.js?v=20261213153122';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261214125703';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261214125703';
+import { loadSaved, saveGames, forget } from './store.js?v=20261214125703';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261214125703';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261214125703';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261214125703';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261214125703';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261214125703';
+import { openBoardSettings } from './settings.js?v=20261214125703';
+import { openFeedback, openInbox } from './feedback.js?v=20261214125703';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261214125703';
+import { maybeStartTour } from './tour.js?v=20261214125703';
+import { haptic } from './haptics.js?v=20261214125703';
+import * as REP from './rep.js?v=20261214125703';
+import * as M from './motifs.js?v=20261214125703';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261213153122';
-import * as prog from './pzprogress.js?v=20261213153122';
-import * as daily from './daily.js?v=20261213153122';
-import { initInstall, wireInstallButton } from './install.js?v=20261213153122';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261213153122';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261213153122';
+import { Annotator } from './annotate.js?v=20261214125703';
+import * as prog from './pzprogress.js?v=20261214125703';
+import * as daily from './daily.js?v=20261214125703';
+import { initInstall, wireInstallButton } from './install.js?v=20261214125703';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261214125703';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261214125703';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1143,6 +1143,30 @@ function renderOpenings(r) {
   }));
 }
 
+/* ---------- which time controls puzzles and endgames come from (bullet is off by default) ---------- */
+const TC_LIST = [['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapid'], ['classical', 'Classical'], ['daily', 'Daily']];
+let pzTcOff = new Set((() => { try { const v = JSON.parse(localStorage.getItem('wsc-pz-tc-off')); return Array.isArray(v) ? v : ['bullet']; } catch (e) { return ['bullet']; } })());
+function applyTc(r) {
+  if (!r) return r;
+  if (!r.puzzlesAll) { r.puzzlesAll = r.puzzles || []; r.endgamesAll = r.endgames || []; }
+  const ok = (x) => !x.tcls || !pzTcOff.has(x.tcls);
+  const pz = r.puzzlesAll.filter(ok);
+  // nothing left (say, someone who only plays bullet): show everything rather than an empty page
+  r.tcFallback = !pz.length && r.puzzlesAll.length > 0;
+  r.puzzles = r.tcFallback ? r.puzzlesAll : pz;
+  r.endgames = r.tcFallback ? r.endgamesAll : r.endgamesAll.filter(ok);
+  return r;
+}
+const buildReport = (games) => applyTc(buildFullReport(games));
+function setTcOff(cls, off) {
+  if (off) pzTcOff.add(cls); else pzTcOff.delete(cls);
+  try { localStorage.setItem('wsc-pz-tc-off', JSON.stringify([...pzTcOff])); } catch (e) { /* ignore */ }
+  const r = state.report; if (!r) return;
+  applyTc(r); pz.all = r.puzzles;
+  renderEndgames(r); renderWeak(r); renderDailyCard();
+  renderPzChips(r); setPzFilter();
+}
+
 /* ---------- puzzles ---------- */
 const pz = { list: [], all: [], idx: 0, filter: 'next', themes: new Set((() => { try { return JSON.parse(localStorage.getItem('wsc-pz-themes') || '[]'); } catch (e) { return []; } })()), session: new Map(), report: null, chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
 const pkey = (p) => p.fen + '|' + p.best;
@@ -1190,16 +1214,29 @@ function renderPzChips(r) {
   const box = $('pzThemes');
   const wasOpen = box.open, scroll = box.querySelector('.pzthemes-panel')?.scrollTop || 0;
   const label = !pz.themes.size ? 'All themes' : pz.themes.size === 1 ? (opts.find((o) => pz.themes.has(o[0])) || [0, 'Theme'])[1] : `${pz.themes.size} themes`;
-  box.innerHTML = `<summary><span>${esc(label)}</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+  const on = TC_LIST.filter(([k]) => !pzTcOff.has(k) && (r.puzzlesAll || []).some((p) => p.tcls === k)).map((x) => x[1]);
+  const tcNote = r.tcFallback || !pzTcOff.size || !(r.puzzlesAll || []).some((p) => pzTcOff.has(p.tcls)) ? '' : pzTcOff.size === 1 && pzTcOff.has('bullet') ? 'No bullet' : on.join(', ');
+  box.innerHTML = `<summary><span>${esc(label)}${tcNote ? `<span class="muted"> · ${esc(tcNote)}</span>` : ''}</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
     <div class="pzthemes-panel">
+      ${tcSection(r)}
       <div class="pzthemes-head"><button type="button" class="linkbtn" data-all>Select all</button><button type="button" class="linkbtn" data-clear>Clear</button></div>
       ${opts.map(([v, l, n]) => `<label class="pzcheck"><input type="checkbox" value="${esc(v)}" ${pz.themes.has(v) ? 'checked' : ''}><span>${esc(l)}</span><small>${n.toLocaleString()}</small></label>`).join('')}
       <p class="small muted" style="margin:6px 2px 0">No boxes checked shows every theme.</p>
     </div>`;
   box.open = wasOpen; box.querySelector('.pzthemes-panel').scrollTop = scroll;
+  box.querySelectorAll('[data-tc]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); setTcOff(b.dataset.tc, !pzTcOff.has(b.dataset.tc)); }));
   box.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', () => { if (c.checked) pz.themes.add(c.value); else pz.themes.delete(c.value); saveThemes(); setPzFilter(); }));
   box.querySelector('[data-all]').addEventListener('click', () => { opts.forEach((o) => pz.themes.add(o[0])); saveThemes(); setPzFilter(); });
   box.querySelector('[data-clear]').addEventListener('click', () => { pz.themes.clear(); saveThemes(); setPzFilter(); });
+}
+// Time-control toggles at the top of the themes panel: only the formats you actually have games in
+function tcSection(r) {
+  const all = r.puzzlesAll || r.puzzles, n = {};
+  all.forEach((p) => { if (p.tcls && pzOpen(p)) n[p.tcls] = (n[p.tcls] || 0) + 1; });
+  const have = TC_LIST.filter(([k]) => n[k] || all.some((p) => p.tcls === k));
+  if (have.length < 2) return '';
+  return `<div class="pztc"><div class="pztc-k">Time controls</div><div class="pztc-row">${have.map(([k, l]) => `<button type="button" data-tc="${k}" class="${pzTcOff.has(k) && !r.tcFallback ? '' : 'on'}" aria-pressed="${!pzTcOff.has(k)}">${l}<small>${(n[k] || 0).toLocaleString()}</small></button>`).join('')}</div>
+    ${r.tcFallback ? '<p class="small muted" style="margin:6px 2px 0">All your games are in the formats you turned off, so those are showing.</p>' : pzTcOff.has('bullet') && have.some(([k]) => k === 'bullet') ? '<p class="small muted" style="margin:6px 2px 0">Bullet is off by default: those slips are mostly about the clock.</p>' : ''}</div>`;
 }
 function saveThemes() { try { localStorage.setItem('wsc-pz-themes', JSON.stringify([...pz.themes])); } catch (e) { /* ignore */ } }
 function pzFiltered() {

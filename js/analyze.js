@@ -647,7 +647,7 @@ export function buildReport(games) {
             id: puzzles.length, fen: g.plies[m.i].before, best: m.best, bestSan: m.bestSan, pvSan: m.pvSan, pv: m.pv,
             played: m.san, loss: m.loss, cls: m.cls, primary: m.primary, tags: m.tags,
             moveNo: Math.floor(m.i / 2) + 1, color: m.color, opponent: g.opponent, link: g.link, date: g.date, replySan: m.replySan,
-            mateIn: m.mateIn, endTheme: m.endTheme,
+            mateIn: m.mateIn, endTheme: m.endTheme, tcls: g.tc ? g.tc.cls : null,
             clock: clockNote(g, m),
             playedUci: g.plies[m.i].uci,
             replyPv: (m.replyPv || []).slice(0, 8),
@@ -678,7 +678,7 @@ export function buildReport(games) {
     if (!m) continue;
     const fen = g.plies[m.i].before;
     if (rep.endgames.some((e) => e.key === fen.split(' ').slice(0, 4).join(' ') + '|endgame')) continue; // same position from another game
-    rep.endgames.push({ fen, color: m.color, goal, evalText: fmtEv(m), wp: m.wpBefore, opponent: g.opponent, moveNo: Math.floor(m.i / 2) + 1, date: g.date, link: g.link, outcome: g.outcome, tc: g.tc && g.tc.base ? { base: g.tc.base, inc: g.tc.inc || 0 } : null, left: m.clockBefore ?? null, key: fen.split(' ').slice(0, 4).join(' ') + '|endgame' });
+    rep.endgames.push({ fen, color: m.color, goal, evalText: fmtEv(m), wp: m.wpBefore, opponent: g.opponent, moveNo: Math.floor(m.i / 2) + 1, date: g.date, link: g.link, outcome: g.outcome, tcls: g.tc ? g.tc.cls : null, tc: g.tc && g.tc.base ? { base: g.tc.base, inc: g.tc.inc || 0 } : null, left: m.clockBefore ?? null, key: fen.split(' ').slice(0, 4).join(' ') + '|endgame' });
   }
   rep.endgames.sort((a, b) => (a.goal === b.goal ? 0 : a.goal === 'win' ? -1 : 1) || b.wp - a.wp);
 
