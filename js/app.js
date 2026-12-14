@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261214134426';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261214134426';
-import { loadSaved, saveGames, forget } from './store.js?v=20261214134426';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261214134426';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261214134426';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261214134426';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261214134426';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261214134426';
-import { openBoardSettings } from './settings.js?v=20261214134426';
-import { openFeedback, openInbox } from './feedback.js?v=20261214134426';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261214134426';
-import { maybeStartTour } from './tour.js?v=20261214134426';
-import { haptic } from './haptics.js?v=20261214134426';
-import * as REP from './rep.js?v=20261214134426';
-import * as M from './motifs.js?v=20261214134426';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261214140049';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261214140049';
+import { loadSaved, saveGames, forget } from './store.js?v=20261214140049';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261214140049';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261214140049';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261214140049';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261214140049';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261214140049';
+import { openBoardSettings } from './settings.js?v=20261214140049';
+import { openFeedback, openInbox } from './feedback.js?v=20261214140049';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261214140049';
+import { maybeStartTour } from './tour.js?v=20261214140049';
+import { haptic } from './haptics.js?v=20261214140049';
+import * as REP from './rep.js?v=20261214140049';
+import * as M from './motifs.js?v=20261214140049';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261214134426';
-import * as prog from './pzprogress.js?v=20261214134426';
-import * as daily from './daily.js?v=20261214134426';
-import { initInstall, wireInstallButton } from './install.js?v=20261214134426';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261214134426';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261214134426';
+import { Annotator } from './annotate.js?v=20261214140049';
+import * as prog from './pzprogress.js?v=20261214140049';
+import * as daily from './daily.js?v=20261214140049';
+import { initInstall, wireInstallButton } from './install.js?v=20261214140049';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261214140049';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261214140049';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -2415,6 +2415,41 @@ function pzmSheet(open) {
 $('pzmBack').addEventListener('click', () => openTab(pz.train && pz.train !== 'analysis' ? pz.train : 'overview'));
 $('pzmGear').addEventListener('click', () => pzmSheet(!document.querySelector('.pz-side').classList.contains('sheet-open')));
 $('pzmScrim').addEventListener('click', () => pzmSheet(false));
+// Pull the sheet down to close it: once it's scrolled to the top, keep dragging down and it follows your finger
+(function sheetDrag() {
+  const sheet = document.querySelector('.pz-side .pz-top'), scrim = $('pzmScrim');
+  if (!sheet) return;
+  let anchor = null, lastY = 0, lastT = 0, vel = 0, dy = 0, tracking = false;
+  const isOpen = () => sheet.parentElement.classList.contains('sheet-open');
+  const reset = () => { sheet.style.transition = ''; sheet.style.transform = ''; scrim.style.opacity = ''; };
+  sheet.addEventListener('touchstart', (e) => {
+    if (!isOpen() || e.touches.length !== 1) return;
+    tracking = true; anchor = null; dy = 0; vel = 0; lastY = e.touches[0].clientY; lastT = e.timeStamp;
+  }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => {
+    if (!tracking) return;
+    const y = e.touches[0].clientY;
+    vel = (y - lastY) / Math.max(1, e.timeStamp - lastT); lastY = y; lastT = e.timeStamp;
+    if (anchor === null) {
+      if (sheet.scrollTop > 0 || vel <= 0) return; // still scrolling the list
+      anchor = y; sheet.style.transition = 'none';
+    }
+    dy = Math.max(0, y - anchor);
+    if (dy > 0) e.preventDefault();
+    sheet.style.transform = `translateY(${dy}px)`;
+    scrim.style.opacity = String(Math.max(0, 1 - dy / (sheet.offsetHeight || 600)));
+  }, { passive: false });
+  const end = () => {
+    if (!tracking) return; tracking = false;
+    if (anchor === null) return;
+    sheet.style.transition = 'transform .2s ease-out';
+    if (dy > Math.min(140, sheet.offsetHeight * 0.25) || (vel > 0.6 && dy > 30)) {
+      sheet.style.transform = `translateY(${sheet.offsetHeight}px)`; scrim.style.transition = 'opacity .2s'; scrim.style.opacity = '0';
+      setTimeout(() => { pzmSheet(false); reset(); scrim.style.transition = ''; }, 200);
+    } else { sheet.style.transform = ''; scrim.style.opacity = ''; setTimeout(reset, 220); }
+  };
+  sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
+})();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pzmScrim').classList.contains('on')) pzmSheet(false); });
 $('pzmBoard').addEventListener('click', () => { pzmSheet(false); openBoardSettings(); });
 [['pzmHint', 'pzHint'], ['pzmShow', 'pzShow'], ['pzmPrev', 'pzBack'], ['pzmFwd', 'pzFwd'], ['pzmNext', 'pzNext']].forEach(([a, b]) => $(a).addEventListener('click', () => $(b).click()));

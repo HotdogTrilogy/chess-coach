@@ -505,7 +505,7 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   /* filters, themes and mute live in a sheet opened from the gear */
   .pz-side .pz-top { display: none; }
   .pz-side.sheet-open .pz-top { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--card); border-radius: 18px 18px 0 0; padding: 16px 14px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.25); }
-  .pz-side.sheet-open .pz-top::before { content: 'Puzzle settings'; font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+  .pz-side.sheet-open .pz-top::before { content: 'Puzzle settings'; font-weight: 700; font-size: 16px; margin-bottom: 4px; padding-top: 10px; background: linear-gradient(var(--line), var(--line)) top center / 40px 4px no-repeat; border-radius: 2px; }
   .pzm-scrim.on { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.4); }
   .pzthemes-panel { max-height: 50vh; }
   /* in the sheet the list opens in place (no floating box) and the sheet itself scrolls */
@@ -1040,6 +1040,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261214134426"></script>
+<script type="module" src="js/app.js?v=20261214140049"></script>
 </body>
 </html>
