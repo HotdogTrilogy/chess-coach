@@ -1,0 +1,6 @@
+{
+  "name": "chess-coach-dev",
+  "private": true,
+  "description": "Local copies of the CDN libraries, so the test browser works without internet access",
+  "dependencies": { "chess.js": "1.4.0", "chessground": "9.2.1" }
+}
