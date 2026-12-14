@@ -1,12 +1,12 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import { openActivity } from './activity.js?v=20261214132016';
-import * as cloud from './cloud.js?v=20261214132016';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261214132016';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261214132016';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261214132016';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261214132016';
-import { setRepRemote } from './rep.js?v=20261214132016';
-import { canInstall, installApp } from './install.js?v=20261214132016';
+import { openActivity } from './activity.js?v=20261214134426';
+import * as cloud from './cloud.js?v=20261214134426';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261214134426';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261214134426';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261214134426';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261214134426';
+import { setRepRemote } from './rep.js?v=20261214134426';
+import { canInstall, installApp } from './install.js?v=20261214134426';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }

@@ -256,7 +256,7 @@ body.pz-wide #pills { left: auto; right: 14px; transform: none; align-items: fle
 .pzbar { padding-left: 30px; }
 /* Eval bar: white share from the bottom (flipped when you play Black) */
 .evalbar { position: relative; width: 22px; flex: none; border-radius: 4px; overflow: hidden; background: #3a3632; transition: opacity .3s; }
-.evalbar-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f2efe6; transition: height .45s ease; }
+.evalbar-fill { position: absolute; left: 0; right: 0; bottom: 0; height: var(--evp, 50%); background: #f2efe6; transition: height .45s ease; }
 .evalbar.flip .evalbar-fill { bottom: auto; top: 0; }
 .evalbar-num { position: absolute; left: 0; right: 0; font-size: 10px; letter-spacing: -.2px; font-weight: 700; text-align: center; line-height: 1; padding: 3px 0; writing-mode: horizontal-tb; }
 .evalbar-num.top { top: 0; } .evalbar-num.bottom { bottom: 0; } .evalbar-num.onwhite { color: #3a3632; } .evalbar-num.onblack { color: #f2efe6; }
@@ -485,9 +485,14 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side .feedback.ok { background: var(--accent-soft); border-color: transparent; }
   .pz-side .feedback.bad { border-color: transparent; }
   .pz-boardcol .board-row { order: 2; }
-  .pz-layout .board-row { width: 100%; gap: 4px; }
-  .evalbar { width: 10px; border-radius: 0; }
-  .evalbar-num { display: none; }
+  /* eval bar lies flat under the board so the board can run edge to edge */
+  .pz-layout .board-row { width: 100%; gap: 0; flex-direction: column; }
+  .evalbar { order: 2; width: auto; height: 14px; border-radius: 0; }
+  .evalbar-fill, .evalbar.flip .evalbar-fill { top: 0; bottom: 0; left: 0; right: auto; height: auto; width: var(--evp, 50%); }
+  .evalbar.flip .evalbar-fill { left: auto; right: 0; }
+  .evalbar.off .evalbar-fill { width: 50% !important; height: auto !important; }
+  .evalbar-num { top: 0 !important; bottom: 0 !important; left: auto; right: auto; width: auto; padding: 0 6px; font-size: 10px; line-height: 14px; letter-spacing: 0; }
+  .evalbar-num.bottom { left: 0; } .evalbar-num.top { right: 0; }
   .board-row .board-wrap { border-radius: 0; }
   .pz-side .pzbar { order: 3; margin: 0 10px; }
   .pzbar .navbtn { display: none; }
@@ -534,7 +539,7 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side .pz-bottom { display: contents; }
   .pz-side .feedback { padding: 8px 12px; font-size: 15px; line-height: 1.35; }
   /* the board shrinks on short screens so everything still fits */
-  body.pz-wide .pz-layout .board-row { width: min(100%, calc(100dvh - 400px - env(safe-area-inset-bottom) - env(safe-area-inset-top))); align-self: center; flex: none; }
+  body.pz-wide .pz-layout .board-row { width: min(100%, calc(100dvh - 370px - env(safe-area-inset-bottom) - env(safe-area-inset-top))); align-self: center; flex: none; }
   .pz-side .pzbar { flex: none; }
   .pz-side .pzmoves { margin-top: 0; }
   .pzm-tabs:not(.hidden) { display: flex; order: 4; margin: 0 10px; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; flex: none; }
@@ -1035,6 +1040,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261214132016"></script>
+<script type="module" src="js/app.js?v=20261214134426"></script>
 </body>
 </html>
