@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218124400';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218124400';
-import { loadSaved, saveGames, forget } from './store.js?v=20261218124400';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218124400';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218124400';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218124400';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218124400';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218124400';
-import { openBoardSettings } from './settings.js?v=20261218124400';
-import { openFeedback, openInbox } from './feedback.js?v=20261218124400';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218124400';
-import { maybeStartTour } from './tour.js?v=20261218124400';
-import { haptic } from './haptics.js?v=20261218124400';
-import * as REP from './rep.js?v=20261218124400';
-import * as M from './motifs.js?v=20261218124400';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218130103';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218130103';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218130103';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218130103';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218130103';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218130103';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218130103';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218130103';
+import { openBoardSettings } from './settings.js?v=20261218130103';
+import { openFeedback, openInbox } from './feedback.js?v=20261218130103';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218130103';
+import { maybeStartTour } from './tour.js?v=20261218130103';
+import { haptic } from './haptics.js?v=20261218130103';
+import * as REP from './rep.js?v=20261218130103';
+import * as M from './motifs.js?v=20261218130103';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261218124400';
-import * as prog from './pzprogress.js?v=20261218124400';
-import * as daily from './daily.js?v=20261218124400';
-import { initInstall, wireInstallButton } from './install.js?v=20261218124400';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218124400';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218124400';
+import { Annotator } from './annotate.js?v=20261218130103';
+import * as prog from './pzprogress.js?v=20261218130103';
+import * as daily from './daily.js?v=20261218130103';
+import { initInstall, wireInstallButton } from './install.js?v=20261218130103';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218130103';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218130103';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -552,6 +552,7 @@ function openTab(t, { scroll = true, train = null } = {}) {
   { const m = document.querySelector('#tabs .tab-more'); if (m) m.classList.toggle('sub-on', ['habits', 'weak', 'range', 'coach'].includes(t)); }
   document.body.classList.add('report-wide');
   if (t === 'puzzles' && state.cg) setTimeout(() => state.cg.redrawAll(), 30);
+  if (t === 'puzzles') fitPzPhone();
   if (scroll) {
     if (getComputedStyle($('tabs')).position === 'fixed') {
       // sidebar layout: puzzles line up with the top of the screen, other tabs start at the top of the page
@@ -2056,10 +2057,10 @@ function updateMeta() {
   if (p.analysis) { $('pzMeta').innerHTML = ''; $('pzScore').textContent = ''; return; }
   const st = pzState(p);
   const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Missed before</span> ', later: '<span class="pill pzst due">Missed before</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
-  if (p.endgame) { $('pzMeta').innerHTML = `${badge}Endgame ${pz.idx + 1} of ${pz.list.length} · vs ${esc(p.opponent)} · move ${p.moveNo}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''} · <button type="button" class="linkbtn" id="pzToOpenings">← Endgames</button>`; $('pzToOpenings').onclick = () => openTab('endgames'); updateScore(); return; }
-  if (p.drill) { $('pzMeta').innerHTML = `${badge}Opening drill ${pz.idx + 1} of ${pz.list.length} · <b>${esc(p.family)}</b> · move ${p.moveNo} · <button type="button" class="linkbtn" id="pzToOpenings">← Openings</button>`; $('pzToOpenings').onclick = () => openTab('openings'); updateScore(); return; }
-  $('pzMeta').innerHTML = `${badge}Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''}${p.times > 1 ? ` · <b>${p.times}× in your games</b>` : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
-  updateScore();
+  if (p.endgame) { $('pzMeta').innerHTML = `${badge}<span class="pzm-hide">Endgame ${pz.idx + 1} of ${pz.list.length} · </span>vs ${esc(p.opponent)} · move ${p.moveNo}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''} · <button type="button" class="linkbtn" id="pzToOpenings">← Endgames</button>`; $('pzToOpenings').onclick = () => openTab('endgames'); updateScore(); return; }
+  if (p.drill) { $('pzMeta').innerHTML = `${badge}<span class="pzm-hide">Opening drill ${pz.idx + 1} of ${pz.list.length} · </span><b>${esc(p.family)}</b> · move ${p.moveNo} · <button type="button" class="linkbtn" id="pzToOpenings">← Openings</button>`; $('pzToOpenings').onclick = () => openTab('openings'); updateScore(); return; }
+  $('pzMeta').innerHTML = `${badge}<span class="pzm-hide">Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · </span>move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''}${p.times > 1 ? ` · <b>${p.times}× in your games</b>` : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
+  updateScore(); fitPzPhone();
 }
 const fmtClock = (s) => { s = Math.max(0, s); if (s < 10) return s.toFixed(1) + 's'; s = Math.round(s); const h = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return h ? `${h}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; };
 const fmtSpent = (s) => s < 1 ? 'under a second' : s < 60 ? `${Math.round(s)} second${Math.round(s) === 1 ? '' : 's'}` : `${Math.round(s / 60)} min`;
@@ -2071,10 +2072,46 @@ function renderClock(p) {
   const why = c.low
     ? `<b>Time trouble.</b> You had <b>${fmtClock(c.left)}</b> left in a ${esc(c.tc)} game.${spent} Low time likely played a part here.`
     : `<b>Quick move.</b> You played this in ${fmtSpent(c.spent)} with <b>${fmtClock(c.left)}</b> still on your clock. Slowing down here might have found it.`;
+  const short = c.low
+    ? `<b>Time trouble:</b> ${fmtClock(c.left)} left in a ${esc(c.tc)} game`
+    : `<b>Quick move:</b> ${fmtSpent(c.spent)} with ${fmtClock(c.left)} left. Slow down here.`;
   box.className = 'pzclock ' + (c.low ? 'low' : 'rushed');
-  box.innerHTML = `<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="9" r="5.6"/><path d="M8 6v3.2l2 1.3M6.3 1.8h3.4"/></svg><span>${why}</span>${opp}`;
+  box.innerHTML = `<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="9" r="5.6"/><path d="M8 6v3.2l2 1.3M6.3 1.8h3.4"/></svg><span class="pzc-long">${why}</span><span class="pzc-short">${short}</span>${opp}`;
 }
-function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; }
+function setFeedback(html, kind = '') { const f = $('pzFeedback'); f.innerHTML = html; f.className = 'feedback ' + kind; fitPzPhone(); }
+// Phone puzzle screen: everything fits on one screen. The message above the board shrinks its text to stay
+// within two lines, and the board gives up just enough size for what's under it. The board only ever shrinks
+// while the screen size stays the same, so it doesn't jump between puzzles.
+const pzPhone = () => window.matchMedia('(max-width: 640px)').matches && document.body.classList.contains('pz-wide') && !$('t-puzzles').classList.contains('hidden');
+let pzFitRaf = 0, pzFitKey = '', pzFitMin = Infinity;
+function fitPzPhone() { cancelAnimationFrame(pzFitRaf); pzFitRaf = requestAnimationFrame(fitPzPhoneNow); }
+function fitPzPhoneNow() {
+  const f = $('pzFeedback'), lay = document.querySelector('.pz-layout'), row = lay && lay.querySelector('.board-row');
+  if (!pzPhone() || !lay || !row) { if (f) f.style.fontSize = ''; return; }
+  // 1. the message: 15px, smaller only if it needs more than two lines
+  f.style.fontSize = ''; f.style.display = 'block'; f.style.webkitLineClamp = 'none'; // measured unclamped: clamped boxes report odd heights
+  for (let fs = 15; fs > 12 && f.scrollHeight > f.clientHeight + 1; fs -= 0.5) f.style.fontSize = (fs - 0.5) + 'px';
+  f.style.display = ''; f.style.webkitLineClamp = '';
+  // 2. the board: the space left after everything else (a scrolling panel keeps at least 40px)
+  const key = innerWidth + 'x' + innerHeight; if (key !== pzFitKey) { pzFitKey = key; pzFitMin = Infinity; }
+  const gap = parseFloat(getComputedStyle(lay).rowGap) || 0, flexy = ['pzExplain', 'pzLines'];
+  let used = 0, n = 0;
+  const walk = (el) => { for (const c of el.children) {
+    const cs = getComputedStyle(c); if (cs.display === 'none' || cs.position === 'fixed') continue;
+    if (cs.display === 'contents') { walk(c); continue; }
+    n++; if (c === row) { used += row.offsetHeight - row.querySelector('.board-wrap').offsetHeight; continue; }
+    used += flexy.includes(c.id) ? 40 : c.offsetHeight;
+  } };
+  walk(lay);
+  if (lay.dataset.mtab === 'solve') used += 60; // room for the Details / Why tabs that appear after solving, so the board doesn't shrink then
+  const fit = Math.floor((lay.clientHeight - used - gap * Math.max(0, n - 1)) / 8) * 8;
+  const size = Math.max(240, Math.min(lay.clientWidth, fit, pzFitMin));
+  pzFitMin = size;
+  if (lay.style.getPropertyValue('--pzb') !== size + 'px') { lay.style.setProperty('--pzb', size + 'px'); if (state && state.cg) setTimeout(() => state.cg.redrawAll(), 0); }
+}
+window.addEventListener('resize', fitPzPhone);
+// some code fills the message directly, so refit whenever its text changes
+new MutationObserver(fitPzPhone).observe($('pzFeedback'), { childList: true, subtree: true, characterData: true });
 function updateScore() {
   if (anOn()) { $('pzScore').textContent = ''; return; }
   if (pz.queue === 'endgames' && pz.egList) { const f = pz.egList.filter((p) => prog.stateOf(p) === 'solved').length; $('pzScore').textContent = `${f} of ${pz.egList.length} endgames converted`; return; }
@@ -2532,6 +2569,7 @@ function renderPzmTools() {
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
   if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'analysis' ? 'Analysis' : pz.queue === 'drills' ? 'Drills' : pz.queue === 'endgames' ? 'Endgames' : 'Puzzles';
   if (anOn()) { $('pzmHint').classList.add('hidden'); $('pzmShow').classList.add('hidden'); $('pzmCount').textContent = ''; }
+  fitPzPhone();
 }
 $('pzmTabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.mtab = b.dataset.m; renderPzmTools(); }));
 // Mouse wheel scrolls the move list sideways (it has no visible scrollbar)

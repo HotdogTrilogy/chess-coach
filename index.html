@@ -468,7 +468,7 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side .pz-info { order: 99; }
 }
 /* Phone puzzle screen: app-style header, message above the board, board edge to edge, toolbar at the bottom */
-.pzm-head, .pzm-tools, .pzm-scrim, .pzm-only { display: none; }
+.pzm-head, .pzm-tools, .pzm-scrim, .pzm-only, .pzm-only-in { display: none; }
 @media (max-width: 640px) {
   body.pz-wide .topbar, body.pz-wide #acctStatus, body.pz-wide .hero, body.pz-wide .tabs, body.pz-wide footer { display: none !important; }
   body.pz-wide main { padding: 0 0 96px; }
@@ -539,7 +539,7 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   .pz-side .pz-bottom { display: contents; }
   .pz-side .feedback { padding: 8px 12px; font-size: 15px; line-height: 1.35; }
   /* the board shrinks on short screens so everything still fits */
-  body.pz-wide .pz-layout .board-row { width: min(100%, calc(100dvh - 370px - env(safe-area-inset-bottom) - env(safe-area-inset-top))); align-self: center; flex: none; }
+  body.pz-wide .pz-layout .board-row { width: var(--pzb, min(100%, calc(100dvh - 370px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))); align-self: center; flex: none; }
   .pz-side .pzbar { flex: none; }
   .pz-side .pzmoves { margin-top: 0; }
   .pzm-tabs:not(.hidden) { display: flex; order: 4; margin: 0 10px; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; flex: none; }
@@ -549,7 +549,8 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   body.pz-wide .pz-layout .pz-side > .pzexplain, body.pz-wide .pz-layout .pz-side > .pzlines { order: 6; flex: 1 1 0 !important; min-height: 0 !important; max-height: none; overflow-y: auto !important; overscroll-behavior: contain; }
   body.pz-wide .pz-layout .pzreview { order: 8; flex: none; }
   .pz-side .pz-info { order: 5; margin: 0 14px; flex: none; }
-  .pz-layout[data-mtab="why"] .pz-side > .pzlines, .pz-layout[data-mtab="why"] .pzreview, .pz-layout[data-mtab="why"] .pzclock, .pz-layout[data-mtab="why"] .pz-info { display: none !important; }
+  .pz-layout[data-mtab="why"] .pz-side > .pzlines, .pz-layout[data-mtab="why"] .pzreview, .pz-layout[data-mtab="why"] .pz-info { display: none !important; }
+  .pz-layout[data-mtab="info"] .pzclock { display: none !important; }
   .pz-layout[data-mtab="engine"] .pz-side > .pzexplain, .pz-layout[data-mtab="engine"] .pzclock, .pz-layout[data-mtab="engine"] .pz-info { display: none !important; }
   .pz-layout[data-mtab="info"] .pz-side > .pzexplain, .pz-layout[data-mtab="info"] .pz-side > .pzlines { display: none !important; }
   /* not enough room for engine lines under the board on a phone: Details holds the opponent switch and the analysis-board link instead */
@@ -564,7 +565,37 @@ body.pz-wide .pzcard { background: none; border: 0; padding: 0; margin-top: 8px;
   body.pz-wide .pz-side .pzclock { order: 5; flex: none; gap: 6px; padding: 5px 9px; font-size: 12px; line-height: 1.35; border-radius: 8px; align-items: center; flex-wrap: nowrap; }
   body.pz-wide .pz-side .pzclock svg { width: 14px; height: 14px; margin: 0; }
   body.pz-wide .pz-side .pzclock .pzc-opp { display: none; }
-  body.pz-wide .pz-side .pzclock > span:first-of-type { flex: 1 1 auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body.pz-wide .pz-side .pzclock .pzc-long { display: none; }
+  body.pz-wide .pz-side .pzclock .pzc-short { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the message box: the padding above and below is a transparent border, so a clipped third line can't peek into it */
+  body.pz-wide .pz-side .feedback { padding: 0 12px; border: 8px solid transparent; border-left-width: 0; border-right-width: 0; height: 56px; line-height: 20px; outline: 1px solid var(--line); outline-offset: -1px; }
+  body.pz-wide .pz-side .feedback.ok, body.pz-wide .pz-side .feedback.bad { outline: 0; }
+  /* details under the board: the puzzle count is already in the header; the score shows in Details after solving */
+  .pzm-hide { display: none; }
+  body.pz-wide .pz-side .pz-info { font-size: 12px; line-height: 1.45; margin: 0 12px; }
+  body.pz-wide .pz-side .pz-info .pill { font-size: 11px; padding: 1px 7px; }
+  body.pz-wide #pzScore { display: none !important; }
+  .pzm-only-in { display: inline; }
+  body.pz-wide .pz-side .pz-info { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body.pz-wide .pzm-tabs:not(.hidden) { padding: 2px; }
+  body.pz-wide .pzm-tabs button { padding: 4px; }
+  /* opponent switch and analysis link on one row */
+  body.pz-wide .pz-layout .pzreview { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 10px; }
+  body.pz-wide .pzreview .pzopp .seg { width: auto; }
+  body.pz-wide .pzreview .pz-analyze { align-self: center; }
+  body.pz-wide .pzreview .pzopp { gap: 6px; min-width: 0; }
+  body.pz-wide .pzreview .pzopp .seg button { padding: 4px 10px; font-size: 12px; white-space: nowrap; flex: none; }
+  body.pz-wide .pzreview .pz-analyze { white-space: nowrap; font-size: 12px; }
+  body.pz-wide .evalbar { height: 12px; }
+  body.pz-wide .evalbar-num { line-height: 12px; }
+  body.pz-wide .pzm-head { padding: 2px 4px 0; }
+  body.pz-wide .pzm-icon { width: 40px; height: 40px; }
+  /* slimmer toolbar: more height for the board */
+  body.pz-wide #t-puzzles:not(.hidden) { padding-bottom: calc(57px + max(8px, env(safe-area-inset-bottom))); }
+  body.pz-wide .pzm-tools { padding-top: 6px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  body.pz-wide .pzm-tools button { padding: 6px 4px 5px; gap: 2px; }
+  body.pz-wide .pzm-tools button svg { width: 20px; height: 20px; }
+  body.pz-wide #pills { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 /* Puzzle moves + navigation */
 .pzmoves { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; margin-top: 10px; padding: 6px 8px; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 14px; scrollbar-width: none; white-space: nowrap; }
@@ -999,7 +1030,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
             <div class="pzreview hidden" id="pzReview">
               <div class="seg small" id="pzCont" role="group" aria-label="Line to show"><button type="button" data-c="best" class="on">Best line</button><button type="button" data-c="game">Your game</button></div>
               <div class="pzopp"><span class="small muted">Opponent</span><div class="seg small" id="pzOpp" role="group" aria-label="Who moves the opponent"><button type="button" data-o="both">I move it</button><button type="button" data-o="engine">Engine</button></div></div>
-              <button type="button" class="linkbtn small pz-analyze" id="pzAnalyze" title="Open this position on the analysis board">Open on analysis board →</button>
+              <button type="button" class="linkbtn small pz-analyze" id="pzAnalyze" title="Open this position on the analysis board"><span class="pzm-hide">Open on a</span><span class="pzm-only-in">A</span>nalysis board →</button>
             </div>
             <div class="pzclock hidden" id="pzClock" role="note"></div>
             <div class="pz-bottom">
@@ -1050,6 +1081,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261218124400"></script>
+<script type="module" src="js/app.js?v=20261218130103"></script>
 </body>
 </html>
