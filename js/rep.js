@@ -3,10 +3,10 @@
 // Each of your moves is a card with spaced repetition; you train whole lines from move 1.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { cgOptions, soundForMove, playSound } from './board.js?v=20261218123224';
-import { uciToSan } from './analyze.js?v=20261218123224';
-import { bookInfo, loadBook } from './book.js?v=20261218123224';
-import * as prog from './pzprogress.js?v=20261218123224';
+import { cgOptions, soundForMove, playSound } from './board.js?v=20261218124400';
+import { uciToSan } from './analyze.js?v=20261218124400';
+import { bookInfo, bookAt, loadBook } from './book.js?v=20261218124400';
+import * as prog from './pzprogress.js?v=20261218124400';
 
 const MAXPLY = 24;          // repertoire covers the first 12 moves
 const EDIT_KEY = 'wsc-rep-edits';
@@ -108,11 +108,11 @@ function lineName(moves) {
 export function repSummary(rep) {
   const cs = [...rep.cards.values()];
   const st = (c) => prog.repState(c.ref);
-  return { cards: cs.length, lines: rep.lines.length, newN: cs.filter((c) => st(c) === 'new').length, due: cs.filter((c) => st(c) === 'due').length, learned: cs.filter((c) => st(c) === 'later').length, fixes: cs.filter((c) => c.reason === 'fix').length };
+  return { cards: cs.length, lines: rep.lines.length, newN: cs.filter((c) => st(c) === 'new').length, due: cs.filter((c) => st(c) === 'due').length, learned: cs.filter((c) => st(c) === 'later').length, fixes: cs.filter((c) => c.reason === 'fix').length, missed: cs.filter((c) => prog.repMissed(c.ref)).length };
 }
 
 /* ---------- training ---------- */
-let el = null, cg = null, R = null, queue = [], li = 0, ply = 0, chess = null, mode = 'train', token = 0, missedHere = false, lastWrong = null, hooks = {}, done = { ok: 0, miss: 0 };
+let el = null, cg = null, R = null, queue = [], li = 0, ply = 0, chess = null, mode = 'train', token = 0, missedHere = false, lastWrong = null, hooks = {}, done = { ok: 0, miss: 0 }, lineMissed = false, requeued = new Set();
 const lineNow = () => queue[li];
 function say(html, kind = '') { const f = $('rpMsg'); f.innerHTML = html; f.className = 'feedback ' + kind; }
 function dests() { const d = new Map(); for (const m of chess.moves({ verbose: true })) { if (!d.has(m.from)) d.set(m.from, []); d.get(m.from).push(m.to); } return d; }
@@ -134,7 +134,10 @@ function step() {
   const l = lineNow(), t = token;
   cg.setAutoShapes([]);
   if (ply >= l.moves.length) {
-    say(`✓ End of this line.${li < queue.length - 1 ? ' Next one coming up.' : ' That\'s the session!'}`, 'ok');
+    // a line you slipped on comes back once at the end of the session
+    let again = false;
+    if (lineMissed && mode !== 'learn' && !requeued.has(l)) { requeued.add(l); queue.push(l); again = true; }
+    say(`✓ End of this line.${again ? ' You slipped once, so it comes back at the end.' : ''}${li < queue.length - 1 ? ' Next one coming up.' : ' That\'s the session!'}`, 'ok');
     $('rpChange').classList.add('hidden');
     if (li < queue.length - 1) setTimeout(() => { if (t === token) loadLine(li + 1); }, 1100);
     else { $('rpNext').classList.add('hidden'); setTimeout(() => { if (t === token && hooks.onDone) hooks.onDone(done); }, 0); }
@@ -153,10 +156,10 @@ function step() {
   if (mode === 'learn' && st === 'new') {
     arrow(card.san);
     say(`<b>New move:</b> play <b>${esc(card.san)}</b>.${card.reason === 'fix' ? ` (In your games you usually play ${esc(card.usual)} here, which the engine flags as a mistake.)` : ''}`);
-  } else say(`Your move. What do you play here?`);
+  } else say(`Your move. What do you play here?${card && prog.repMissed(card.ref) ? ' <span class="pz-again">Missed before</span>' : ''}`);
   sync();
 }
-function onMove(orig, dest) {
+async function onMove(orig, dest) {
   const l = lineNow(), want = l.moves[ply], card = cardAt();
   const before = chess.fen();
   let mv = null; try { mv = chess.move({ from: orig, to: dest, promotion: 'q' }); } catch (e) { /* illegal */ }
@@ -175,9 +178,33 @@ function onMove(orig, dest) {
     setTimeout(step, 250);
     return;
   }
-  // not your repertoire move
+  // another good book move (in the opening book and rated close by the engine): fine, just not your repertoire move
+  const book = bookAt(before);
+  if (book && book.moves.includes(mv.san) && hooks.altOk && !missedHere) {
+    const t = token, uci = mv.from + mv.to + (mv.promotion || '');
+    chess = new Chess(before);
+    cg.set({ movable: { color: undefined, dests: new Map() } });
+    say('Checking…');
+    let good = false;
+    try { good = await hooks.altOk(before, uci); } catch (e) { /* treat as a miss */ }
+    if (t !== token) return;
+    if (!good) { chess.move({ from: orig, to: dest, promotion: 'q' }); return missMove(mv, before, want, card); }
+    chess = new Chess(before);
+    arrow(want);
+    say(`<b>${esc(mv.san)}</b> is a good move too (it's in the opening book). Your repertoire move here is <b>${esc(want)}</b> (green arrow).`);
+    lastWrong = mv.san;
+    $('rpChange').textContent = `Make ${mv.san} my move here instead`;
+    $('rpChange').classList.remove('hidden');
+    sync();
+    return;
+  }
+  missMove(mv, before, want, card);
+}
+// not your repertoire move
+function missMove(mv, before, want, card) {
   chess = new Chess(before);
   playSound('wrong');
+  lineMissed = true;
   if (card && !missedHere) { prog.recordRep(card.ref, false); done.miss++; }
   missedHere = true; lastWrong = mv.san;
   arrow(want);
@@ -186,8 +213,9 @@ function onMove(orig, dest) {
   $('rpChange').classList.remove('hidden');
   sync();
 }
+if (/[?&]dev\b/.test(location.search)) window.__rp = { get fen() { return chess && chess.fen(); } };
 function loadLine(i) {
-  li = i; ply = 0; token++; chess = new Chess();
+  li = i; ply = 0; token++; chess = new Chess(); lineMissed = false;
   $('rpChange').classList.add('hidden'); $('rpNext').classList.remove('hidden');
   cg.set({ fen: chess.fen(), orientation: R.color === 'w' ? 'white' : 'black', lastMove: undefined, check: false });
   cg.setAutoShapes([]);
@@ -205,14 +233,14 @@ function changeMove() {
 
 // Lines for a session: ones with moves due for review first, then ones with new moves (learn mode)
 export function sessionLines(rep, which, max = 8) {
-  const has = (l, s) => l.cards.some((k) => prog.repState(rep.cards.get(k).ref) === s);
+  const has = (l, s) => l.cards.some((k) => (s === 'missed' ? prog.repMissed(rep.cards.get(k).ref) : prog.repState(rep.cards.get(k).ref) === s));
   const pick = rep.lines.filter((l) => has(l, which));
   // spread out: prefer lines that share fewer moves with the previous pick
   return pick.slice(0, max);
 }
 export function openTrainer(rep, lines, opts = {}) {
   if (!lines.length) return;
-  R = rep; queue = lines; mode = opts.mode || 'train'; hooks = opts; done = { ok: 0, miss: 0 };
+  R = rep; queue = lines.slice(); mode = opts.mode || 'train'; hooks = opts; done = { ok: 0, miss: 0 }; requeued = new Set();
   loadBook();
   if (!el) {
     el = document.createElement('div');
@@ -243,7 +271,7 @@ export function openTrainer(rep, lines, opts = {}) {
       if (!myTurn()) return;
       const want = lineNow().moves[ply], card = cardAt();
       if (card && !missedHere && !(mode === 'learn' && prog.repState(card.ref) === 'new')) { prog.recordRep(card.ref, false); done.miss++; }
-      missedHere = true; arrow(want); say(`Play <b>${esc(want)}</b>.`); sync();
+      missedHere = true; lineMissed = true; arrow(want); say(`Play <b>${esc(want)}</b>.`); sync();
     });
   }
   el.classList.remove('hidden'); document.body.style.overflow = 'hidden';

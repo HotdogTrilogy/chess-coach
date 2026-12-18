@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218123224';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218123224';
-import { loadSaved, saveGames, forget } from './store.js?v=20261218123224';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218123224';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218123224';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218123224';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218123224';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218123224';
-import { openBoardSettings } from './settings.js?v=20261218123224';
-import { openFeedback, openInbox } from './feedback.js?v=20261218123224';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218123224';
-import { maybeStartTour } from './tour.js?v=20261218123224';
-import { haptic } from './haptics.js?v=20261218123224';
-import * as REP from './rep.js?v=20261218123224';
-import * as M from './motifs.js?v=20261218123224';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218124400';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218124400';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218124400';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218124400';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218124400';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218124400';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218124400';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218124400';
+import { openBoardSettings } from './settings.js?v=20261218124400';
+import { openFeedback, openInbox } from './feedback.js?v=20261218124400';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218124400';
+import { maybeStartTour } from './tour.js?v=20261218124400';
+import { haptic } from './haptics.js?v=20261218124400';
+import * as REP from './rep.js?v=20261218124400';
+import * as M from './motifs.js?v=20261218124400';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261218123224';
-import * as prog from './pzprogress.js?v=20261218123224';
-import * as daily from './daily.js?v=20261218123224';
-import { initInstall, wireInstallButton } from './install.js?v=20261218123224';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218123224';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218123224';
+import { Annotator } from './annotate.js?v=20261218124400';
+import * as prog from './pzprogress.js?v=20261218124400';
+import * as daily from './daily.js?v=20261218124400';
+import { initInstall, wireInstallButton } from './install.js?v=20261218124400';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218124400';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218124400';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -972,13 +972,19 @@ function endgameCard(r) {
   const list = (r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' }));
   if (!list.length) return '';
   const left = list.filter((e) => !e.solved).length, wins = list.filter((e) => e.goal === 'win').length;
+  const missed = list.filter((e) => ['due', 'later'].includes(prog.stateOf(egRef(e)))).length;
   return `<div class="card egcard"><div class="op-head"><div><h2>Endgame practice</h2><p class="muted small">${wins ? `${wins} winning endgame${wins === 1 ? '' : 's'} you didn't convert` : ''}${wins && list.length - wins ? ' and ' : ''}${list.length - wins ? `${list.length - wins} holdable endgame${list.length - wins === 1 ? '' : 's'} you lost` : ''}. Play them out against the engine until you get them right.</p></div>
-    <button type="button" class="btn ${left ? '' : 'secondary'}" id="egAll">${left ? `Practice endgames (${left === list.length ? left : `${left} left of ${list.length}`})` : `All ${list.length} converted ✓`}</button></div></div>`;
+    <div class="actions" style="margin:0"><button type="button" class="btn ${left ? '' : 'secondary'}" id="egAll">${left ? `Practice endgames (${left === list.length ? left : `${left} left of ${list.length}`})` : `All ${list.length} converted ✓`}</button>${missed ? `<button type="button" class="btn ghost" id="egMissed">Missed before (${missed})</button>` : ''}</div></div></div>`;
 }
 function wireEndgames(r) {
   const b = $('egAll'); if (!b) return;
   b.addEventListener('click', () => {
     const list = prog.order((r.endgames || []).map((e) => ({ ...e, solved: prog.stateOf(egRef(e)) === 'solved' })), (e) => prog.stateOf(egRef(e)));
+    openEndgameBoard(list, 0);
+  });
+  const m = $('egMissed');
+  if (m) m.addEventListener('click', () => {
+    const list = prog.order((r.endgames || []).filter((e) => ['due', 'later'].includes(prog.stateOf(egRef(e)))), (e) => prog.stateOf(egRef(e)));
     openEndgameBoard(list, 0);
   });
 }
@@ -1086,7 +1092,7 @@ function repertoireCard() {
       <p class="small muted">${s.cards} move${s.cards === 1 ? '' : 's'} to know in ${s.lines} line${s.lines === 1 ? '' : 's'}${s.fixes ? ` · ${s.fixes} fixed from your mistakes` : ''}</p>
       <div class="rep-bar" title="${s.learned} of ${s.cards} learned"><i style="width:${pct}%"></i></div>
       <p class="small muted" style="margin:4px 0 10px">${s.learned} learned · ${s.due} due · ${s.newN} new</p>
-      <div class="actions">${s.newN ? `<button type="button" class="btn ${s.due ? 'secondary' : ''}" data-rep-learn="${rep.color}">Learn new moves</button>` : ''}${s.due ? `<button type="button" class="btn" data-rep-train="${rep.color}">Train ${s.due} due</button>` : ''}${!s.newN && !s.due ? `<span class="small">✓ All caught up. Come back later for reviews.</span>` : ''}</div>
+      <div class="actions">${s.newN ? `<button type="button" class="btn ${s.due ? 'secondary' : ''}" data-rep-learn="${rep.color}">Learn new moves</button>` : ''}${s.due ? `<button type="button" class="btn" data-rep-train="${rep.color}">Train ${s.due} due</button>` : ''}${!s.newN && !s.due ? `<span class="small">✓ All caught up. Come back later for reviews.</span>` : ''}${s.missed ? `<button type="button" class="btn ghost" data-rep-missed="${rep.color}">Missed before (${s.missed})</button>` : ''}</div>
       <details class="rep-lines"><summary>See your lines</summary><ol>${lines}</ol>${rep.lines.length > 40 ? `<p class="small muted">and ${rep.lines.length - 40} more</p>` : ''}${REP.editCount(rep.color) ? `<button type="button" class="linkbtn" data-rep-reset="${rep.color}">Undo my changes (${REP.editCount(rep.color)})</button>` : ''}</details></div>`;
   };
   return `<div class="card repcard"><h2>Your repertoire</h2><p class="muted small">Built from the moves you play in your first 12 moves, with your usual mistakes swapped for the better move (<span class="rp-fix">underlined</span>). Your opponent's moves are the replies they actually play against you. Learn new moves, then train the ones that are due.</p>
@@ -1094,13 +1100,22 @@ function repertoireCard() {
 }
 function wireRepertoire() {
   const t = $('t-openings');
-  const open = (color, mode) => {
+  const open = (color, mode) => { // mode: learn | train | missed
     const rep = (state.reps || []).find((x) => x.color === color); if (!rep) return;
-    const lines = REP.sessionLines(rep, mode === 'learn' ? 'new' : 'due', mode === 'learn' ? 5 : 10);
-    REP.openTrainer(rep, lines, { mode, onClose: () => { if (state.report) renderOpenings(state.report); } });
+    const lines = REP.sessionLines(rep, mode === 'learn' ? 'new' : mode === 'missed' ? 'missed' : 'due', mode === 'learn' ? 5 : 10);
+    if (mode === 'missed') mode = 'train';
+    // another move counts as fine (not a miss) when it's close to the best by the engine's look
+    const altOk = async (fen, uci) => {
+      const list = await topMoves(fen); if (!list || !list.length) return false;
+      const pov = (x) => (fen.split(' ')[1] === 'w' ? winPctWhite(x) : 100 - winPctWhite(x));
+      const hit = list.find((x) => x.move.slice(0, 4) === uci.slice(0, 4));
+      return !!hit && pov(list[0]) - pov(hit) <= GOOD_GAP;
+    };
+    REP.openTrainer(rep, lines, { mode, altOk, onClose: () => { if (state.report) renderOpenings(state.report); } });
   };
   t.querySelectorAll('[data-rep-learn]').forEach((b) => b.addEventListener('click', () => open(b.dataset.repLearn, 'learn')));
   t.querySelectorAll('[data-rep-train]').forEach((b) => b.addEventListener('click', () => open(b.dataset.repTrain, 'train')));
+  t.querySelectorAll('[data-rep-missed]').forEach((b) => b.addEventListener('click', () => open(b.dataset.repMissed, 'missed')));
   t.querySelectorAll('[data-rep-reset]').forEach((b) => b.addEventListener('click', () => { REP.resetEdits(b.dataset.repReset); renderOpenings(state.report); }));
 }
 function renderOpenings(r) {
@@ -1163,7 +1178,7 @@ function setTcOff(cls, off) {
 /* ---------- puzzles ---------- */
 const pz = { list: [], all: [], idx: 0, filter: 'next', themes: new Set((() => { try { return JSON.parse(localStorage.getItem('wsc-pz-themes') || '[]'); } catch (e) { return []; } })()), session: new Map(), report: null, chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
 // Test hook: open the page with ?dev and the test scripts in dev/ can read the puzzle state
-if (/[?&]dev\b/.test(location.search)) window.__cc = { pz, state, get both() { return pzBoth; } };
+if (/[?&]dev\b/.test(location.search)) window.__cc = { pz, state, get both() { return pzBoth; }, refresh() { applyTc(state.report); renderEndgames(state.report); renderOpenings(state.report); } };
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.report = r; pz.session = new Map();
@@ -2069,8 +2084,10 @@ function updateScore() {
   $('pzScore').textContent = `${c.new} new · ${c.due + c.later} missed · ${c.solved} solved`;
 }
 
+// Small tag on a puzzle, endgame or drill you got wrong before
+const missedTag = (p) => (['due', 'later'].includes(prog.stateOf(p)) ? ' <span class="pz-again">Missed before</span>' : '');
 function loadPuzzle() {
-  pzBoth = prefBoth(); pz.missedNow = false;
+  pzBoth = prefBoth(); if (!pz.egKeepRecord) pz.missedNow = false; // Try again on a failed endgame: still goes to the back on Next
   loadBook();
   const p = pz.list[pz.idx];
   // a new position is being set up: a soft shuffle of pieces (only when you're looking at the puzzles)
@@ -2119,16 +2136,17 @@ function loadPuzzle() {
   }
   if (p.endgame) {
     pz.mode = 'review'; pz.analyzing = true; pz.done = true; pz.egDone = false; pz.egOver = false; pz.egRecorded = !!pz.egKeepRecord; pz.egKeepRecord = false; pzBoth = false;
-    setFeedback(p.goal === 'win'
+    setFeedback((p.goal === 'win'
       ? `<b>Convert the win.</b> You were winning here (${esc(p.evalText)}) but the game ended in a ${p.outcome === 'loss' ? 'loss' : 'draw'}. Win it against the engine.`
-      : `<b>Hold the draw.</b> This was holdable (${esc(p.evalText)}) but you lost it. Hold it against the engine for 15 moves.`);
+      : `<b>Hold the draw.</b> This was holdable (${esc(p.evalText)}) but you lost it. Hold it against the engine for 15 moves.`) + missedTag(p));
+    topMoves(pz.line[pz.base].fen).catch(() => {}); // ready to name a stronger first move
     showAt(pz.base);
     updateMeta(); updateScore();
     egTools(); egClockReset(); egClockStart();
     return;
   }
-  if (p.drill) setFeedback(`<b>Key moment in your ${esc(p.family)}.</b> In your games you played <b>${esc(p.played)}</b> here${p.times > 1 ? ` (${p.times} times)` : ''}. Find the stronger move.`);
-  else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}${['due', 'later'].includes(prog.stateOf(p)) ? ' <span class="pz-again">Missed before</span>' : ''}`);
+  if (p.drill) setFeedback(`<b>Key moment in your ${esc(p.family)}.</b> In your games you played <b>${esc(p.played)}</b> here${p.times > 1 ? ` (${p.times} times)` : ''}. Find the stronger move.${missedTag(p)}`);
+  else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}${missedTag(p)}`);
   updateMeta();
   updateScore();
   if (!p.endgame && !p.analysis) verifyPuzzle(p).then(() => { if (pz.list[pz.idx] === p && p.verified && p.verified.ok === false && pz.mode === 'solve' && !pz.done) setFeedback(`${$('pzFeedback').innerHTML}<br><span class="small muted">On a deeper look, ${esc(p.played)} wasn't really a mistake here, so this one won't count against you.</span>`); });
@@ -2336,6 +2354,19 @@ async function egCheck(p, at, mv) {
   if (p.goal === 'draw' && w < 30) return finish(false, `<b>${esc(mv.san)}</b> loses: the engine now rates it ${evs}. Press ◀ to try another move.`);
   if (p.goal === 'win' && w >= 97 && mine >= 3) return finish(true, `✓ Converted! After <b>${esc(mv.san)}</b> the engine rates it ${evs}. The rest is technique.`);
   if (p.goal === 'draw' && mine >= 15) return finish(true, `✓ Held for 15 moves (${evs}). That's a draw.`);
+  // your move kept it: name a clearly stronger one if the engine (looking while you thought) found one
+  let tip = '';
+  try {
+    const list = await Promise.race([topMoves(pz.line[at - 1].fen), new Promise((r) => setTimeout(() => r(null), 60))]);
+    const top = list && list[0], uci = mv.from + mv.to + (mv.promotion || '');
+    const mateFor = (x) => (x && x.mate !== undefined && x.mate !== null && (p.color === 'w') === (x.mate > 0) ? Math.abs(x.mate) : 0);
+    if (top && top.move.slice(0, 4) !== uci.slice(0, 4)) {
+      const san = esc(uciToSan(pz.line[at - 1].fen, top.move));
+      if (povOf(p, top) - w >= 5) tip = ` Stronger was <b>${san}</b>.`;
+      else if (mateFor(top) && !mateFor(ev)) tip = ` Faster was <b>${san}</b> (mate in ${mateFor(top)}).`;
+    }
+  } catch (e) { /* no tip */ }
+  if (token !== pzToken || pz.view !== at) return;
   const reply = ev.best;
   if (!reply) { showAt(at); return; }
   await new Promise((r) => setTimeout(r, 300));
@@ -2345,7 +2376,8 @@ async function egCheck(p, at, mv) {
   const c2 = new Chess(pz.line[at + 1].fen);
   if (c2.isCheckmate()) return finish(false, 'Checkmate. The engine got you. Press ◀ to try again.');
   { const end = nodeEnd(at + 1); if (end) return p.goal === 'win' ? finish(false, `Draw. ${DRAW_WHY[end]}, so the win slipped away. Press ◀ to try again.`) : finish(true, `✓ Draw. ${DRAW_WHY[end]}. You held it!`); }
-  setFeedback(`${p.goal === 'win' ? 'Still winning' : 'Still holding'} (${evs}). Your move.${p.goal === 'draw' ? ` ${mine} of 15.` : ''}`);
+  setFeedback(`${p.goal === 'win' ? 'Still winning' : 'Still holding'} (${evs}).${tip} Your move.${p.goal === 'draw' ? ` ${mine} of 15.` : ''}`);
+  topMoves(pz.line[at + 1].fen).catch(() => {}); // look at your options while you think
   egClockStart();
 }
 function egFinish(p, ok, msg) {
@@ -2430,10 +2462,10 @@ function lineFrom(p) {
   p.pvSan.forEach((s, i) => { if (white) out += `${n}. ${s} `; else out += (i === 0 ? `${n}… ` : '') + s + ' '; if (!white) n++; white = !white; });
   return out.trim();
 }
-// Next. A puzzle you just missed goes to the back of the list (Up next and Review), so you meet it again after the rest
+// Next. A puzzle, endgame or drill you just missed goes to the back of the list, so you meet it again after the rest
 $('pzNext').addEventListener('click', () => {
   const cur = pz.list[pz.idx];
-  if (pz.missedNow && cur && (pz.queue === 'next' || pz.queue === 'review') && pz.idx < pz.list.length - 1) {
+  if (pz.missedNow && cur && ['next', 'endgames', 'drills'].includes(pz.queue) && pz.idx < pz.list.length - 1) {
     pz.list.splice(pz.idx, 1); pz.list.push(cur); loadPuzzle(); return;
   }
   if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); }

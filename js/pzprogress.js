@@ -73,6 +73,8 @@ export function recordRep(p, ok) {
 }
 // 'new' (never seen) | 'due' | 'later' (learned, not due yet); st = how many reviews in a row you got right
 export function repState(p, now = Date.now()) { const r = get(p); if (!r) return 'new'; return !r.due || r.due <= now ? 'due' : 'later'; }
+// A repertoire move you got wrong (or needed shown) and haven't got right since
+export function repMissed(p) { const r = get(p); return !!r && r.st === -1 && r.n > 1; }
 export function repStreak(p) { const r = get(p); return r ? r.st : -1; }
 
 async function flush() {
