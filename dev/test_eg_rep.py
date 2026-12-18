@@ -94,7 +94,7 @@ async def main(w):
         await move(pg, alt, '#rpBoard'); await pg.wait_for_timeout(600)
         msg = await pg.inner_text('#rpMsg'); check('another book move is not a miss', 'good move too' in msg, msg[:100])
         # now a plain wrong move: counts as a miss
-        await move(pg, 'a2a3', '#rpBoard'); await pg.wait_for_timeout(600)
+        await move(pg, 'g2g4', '#rpBoard'); await pg.wait_for_timeout(600)
         msg = await pg.inner_text('#rpMsg'); check('a non-book move is a miss', 'repertoire move here is' in msg and 'good move too' not in msg, msg[:80])
         total = await pg.evaluate("document.getElementById('rpCount').textContent")
         # finish the line: Show move, then play it, until the line ends

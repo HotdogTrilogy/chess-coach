@@ -9,3 +9,4 @@ Type a Chess.com or Lichess username and the app pulls your recent games, analyz
 4. After a minute, your app is live at `https://<your-username>.github.io/chess-coach/`.
 
 Stockfish (GPLv3), chessground (GPLv3) and chess.js (BSD) are used under their licenses.
+The opening book comes from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Practice puzzles in `puzzles/` are a curated set from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0), built by `dev/puzzles/build.py`.

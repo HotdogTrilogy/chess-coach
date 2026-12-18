@@ -22,10 +22,11 @@ async def main(w):
         t0 = await pg.inner_text(sel); check('puzzle screen shows todays count', '0/5' in t0, t0)
         n = await pg.evaluate("__cc.pz.list.length")
         for i in range(min(n, 3)):
-            await pg.evaluate("document.getElementById('pzShow').click()"); await pg.wait_for_timeout(1500)
+            await pg.evaluate("document.getElementById('pzShow').click()")
+            await pg.wait_for_function("__cc.pz.mode === 'review'", timeout=15000); await pg.wait_for_timeout(300)
             await pg.evaluate("document.getElementById('pzNext').click()"); await pg.wait_for_timeout(1200)
         t1 = await pg.inner_text(sel); exp = f"{min(n, 3)}/5"
-        check('finished Up next puzzles count', exp in t1, t1)
+        check('finished Up next puzzles count', exp in t1, repr(t1))
         # the first five complete the day and start a streak
         d = await pg.evaluate("""async () => { const m = await import('./js/daily.js' + [...document.scripts].map(s => s.src).find(s => s.includes('app.js')).replace(/^.*app\\.js/, ''));
           ['a','b','c','d','e','f'].forEach(k => m.markDone('test-' + k)); return m.getDaily(); }""")
