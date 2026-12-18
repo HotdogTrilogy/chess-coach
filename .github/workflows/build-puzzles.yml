@@ -1,0 +1,39 @@
+name: Build outside puzzles
+
+# Downloads the Lichess puzzle database (CC0) and saves a curated set into puzzles/.
+# Runs when the build script changes, or by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: ['dev/puzzles/build.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-puzzles
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install zstandard
+      - run: python dev/puzzles/build.py
+      - name: Commit the puzzle set
+        run: |
+          git config user.name "puzzle-build"
+          git config user.email "puzzle-build@users.noreply.github.com"
+          git add puzzles
+          git diff --cached --quiet && { echo "No changes"; exit 0; }
+          git commit -m "Outside puzzles: curated set from the Lichess puzzle database (CC0)"
+          git pull --rebase origin main
+          git push origin HEAD:main
