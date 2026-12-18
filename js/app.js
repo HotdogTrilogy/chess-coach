@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261214142527';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261214142527';
-import { loadSaved, saveGames, forget } from './store.js?v=20261214142527';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261214142527';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261214142527';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261214142527';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261214142527';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261214142527';
-import { openBoardSettings } from './settings.js?v=20261214142527';
-import { openFeedback, openInbox } from './feedback.js?v=20261214142527';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261214142527';
-import { maybeStartTour } from './tour.js?v=20261214142527';
-import { haptic } from './haptics.js?v=20261214142527';
-import * as REP from './rep.js?v=20261214142527';
-import * as M from './motifs.js?v=20261214142527';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218121807';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218121807';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218121807';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218121807';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218121807';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218121807';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218121807';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218121807';
+import { openBoardSettings } from './settings.js?v=20261218121807';
+import { openFeedback, openInbox } from './feedback.js?v=20261218121807';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218121807';
+import { maybeStartTour } from './tour.js?v=20261218121807';
+import { haptic } from './haptics.js?v=20261218121807';
+import * as REP from './rep.js?v=20261218121807';
+import * as M from './motifs.js?v=20261218121807';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261214142527';
-import * as prog from './pzprogress.js?v=20261214142527';
-import * as daily from './daily.js?v=20261214142527';
-import { initInstall, wireInstallButton } from './install.js?v=20261214142527';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261214142527';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261214142527';
+import { Annotator } from './annotate.js?v=20261218121807';
+import * as prog from './pzprogress.js?v=20261218121807';
+import * as daily from './daily.js?v=20261218121807';
+import { initInstall, wireInstallButton } from './install.js?v=20261218121807';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218121807';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218121807';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1275,9 +1275,10 @@ document.addEventListener('keydown', (e) => { const b = $('pzThemes'); if (e.key
 function pzRecord(p, result) {
   const k = prog.puzzleKey(p);
   if (pz.recorded) return;
-  pz.recorded = true;
+  pz.recorded = true; pz.missedNow = result === 'missed';
   logPuzzle();
-  if (!pz.session.has(k)) pz.session.set(k, prog.stateOf(p));
+  if (result === 'missed' && !p.drill && !p.endgame) pz.session.set(k, 'later'); // missed: back of the list, even when it refreshes
+  else if (!pz.session.has(k)) pz.session.set(k, prog.stateOf(p));
   const d = daily.markDone(k); // before recording, so today's set still holds it
   prog.record(p, result);
   if (d.completed) setTimeout(() => {
@@ -1678,14 +1679,22 @@ function applyVerified(p, v) {
     p.best = v.b; p.bestSan = v.bs; p.pv = v.pv;
     p.mateIn = v.m || undefined;
   }
-  p.verified = { gap: v.g, ok: v.ok, list: v.list || null };
+  p.verified = { gap: v.g, ok: v.ok, list: v.list || null, l: v.l || null };
+}
+// Moves that solve the puzzle: within 4% winning chances of the best one (from the deeper check)
+const GOOD_GAP = 4, BETTER_GAP = 1.5;
+function goodMoves(p) {
+  const l = p.verified && p.verified.l; if (!l || !l.length) return null;
+  return l.filter((x) => l[0][2] - x[2] <= GOOD_GAP);
 }
 function verifyPuzzle(p) {
   if (!p || p.endgame || !p.best) return Promise.resolve();
   if (p._verify) return p._verify;
   const key = prog.puzzleKey(p), saved = verStore()[key];
-  if (saved) { applyVerified(p, saved); return (p._verify = Promise.resolve()); }
-  p._verify = pzRun((e) => e.analyseMulti(p.fen, 1500, 3)).then((list) => {
+  if (saved) applyVerified(p, saved); // keeps the answer you saw before stable
+  if (saved && saved.l) return (p._verify = Promise.resolve());
+  // older checks only kept the single best move: look again so every good answer is known
+  p._verify = pzRun((e) => e.analyseMulti(p.fen, 2000, 5)).then((list) => {
     if (!list || !list.length) return;
     const top = list[0], w0 = povOf(p, top);
     const mine = list.find((x) => x.move === p.best);
@@ -1698,7 +1707,10 @@ function verifyPuzzle(p) {
     const ok = !(playedHit && povOf(p, best) - povOf(p, playedHit) < 4); // the game move turned out fine: not a real mistake
     let bs = p.bestSan;
     try { bs = new Chess(p.fen).move({ from: best.move.slice(0, 2), to: best.move.slice(2, 4), promotion: best.move[4] || 'q' }).san; } catch (e) { /* keep */ }
-    const v = { b: best.move, bs, pv: (best.pv || [best.move]).slice(0, 10), g: gap, ok, m: best.mate !== undefined && ((p.color === 'w') === (best.mate > 0)) ? Math.abs(best.mate) : 0 };
+    const sanOf = (u) => { try { return new Chess(p.fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }).san; } catch (e) { return u; } };
+    // every move the engine looked at, with its winning chances for you: [uci, san, win%, line]
+    const l = list.map((x) => [x.move, sanOf(x.move), Math.round(povOf(p, x) * 10) / 10, (x.pv || [x.move]).slice(0, 10)]).sort((a, b) => b[2] - a[2]);
+    const v = { b: best.move, bs, pv: (best.pv || [best.move]).slice(0, 10), g: gap, ok, l, m: best.mate !== undefined && ((p.color === 'w') === (best.mate > 0)) ? Math.abs(best.mate) : 0 };
     verStore()[key] = v; verSave();
     applyVerified(p, { ...v, list });
   }).catch(() => {});
@@ -2060,7 +2072,7 @@ function updateScore() {
 }
 
 function loadPuzzle() {
-  pzBoth = prefBoth();
+  pzBoth = prefBoth(); pz.missedNow = false;
   loadBook();
   const p = pz.list[pz.idx];
   // a new position is being set up: a soft shuffle of pieces (only when you're looking at the puzzles)
@@ -2154,6 +2166,18 @@ async function onUserMove(orig, dest) {
     setFeedback('Checking your move…');
     await p._verify;
     if (token !== pzToken) return;
+  }
+  const good = goodMoves(p), me = good && good.find((x) => x[0] === uci || x[0].slice(0, 4) === uci.slice(0, 4) && !x[0][4]);
+  if (me) {
+    // any good move solves it; then say which moves were better, if any
+    const better = good.filter((x) => x !== me && x[2] - me[2] >= BETTER_GAP);
+    const also = good.filter((x) => x !== me && !better.includes(x));
+    const names = (xs) => xs.map((x) => `<b>${esc(x[1])}</b>`).join(' or ');
+    pz.altTop = better.length ? better[0][0] : null;
+    const msg = better.length
+      ? `✓ You played <b>${esc(mv.san)}</b>. That works! Even better: ${names(better.slice(0, 2))} (green arrow).`
+      : `✓ You played <b>${esc(mv.san)}</b>. That's it!${also.length ? ` Also good: ${names(also.slice(0, 2))}.` : ''}`;
+    return solved(p, msg, me[3] && me[3].length ? me[3] : [uci]);
   }
   if (uci === p.best || (p.best.length === 4 && uci.slice(0, 4) === p.best)) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. That's it!`, p.pv && p.pv.length ? p.pv : [uci]);
   if (c.isCheckmate()) return solved(p, `✓ You played <b>${esc(mv.san)}</b>. Checkmate!`, [uci]);
@@ -2408,7 +2432,14 @@ function lineFrom(p) {
   p.pvSan.forEach((s, i) => { if (white) out += `${n}. ${s} `; else out += (i === 0 ? `${n}… ` : '') + s + ' '; if (!white) n++; white = !white; });
   return out.trim();
 }
-$('pzNext').addEventListener('click', () => { if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } else if (pz.queue === 'daily') { pz.queue = 'next'; setPzFilter(); } });
+// Next. A puzzle you just missed goes to the back of the list (Up next and Review), so you meet it again after the rest
+$('pzNext').addEventListener('click', () => {
+  const cur = pz.list[pz.idx];
+  if (pz.missedNow && cur && (pz.queue === 'next' || pz.queue === 'review') && pz.idx < pz.list.length - 1) {
+    pz.list.splice(pz.idx, 1); pz.list.push(cur); loadPuzzle(); return;
+  }
+  if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } else if (pz.queue === 'daily') { pz.queue = 'next'; setPzFilter(); }
+});
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
 /* ---------- phone puzzle screen: header, settings sheet, bottom toolbar ---------- */
 function pzmSheet(open) {
@@ -2521,7 +2552,8 @@ $('pzShow').addEventListener('click', async () => {
   appendUcis(pz.base, pz.solveLine);
   showAt(pz.base);
   pz.solvedSan = p.bestSan; pz.solvedUci = p.best;
-  setFeedback(`Answer: <b>${esc(p.bestSan)}</b>. In the game you played ${esc(p.played)}.<br><span class="small">Press ▶ to play through the line, or make your own moves against the engine.</span>`);
+  const also = (goodMoves(p) || []).filter((x) => x[0].slice(0, 4) !== p.best.slice(0, 4)).slice(0, 2);
+  setFeedback(`Answer: <b>${esc(p.bestSan)}</b>${also.length ? ` (${also.map((x) => `<b>${esc(x[1])}</b>`).join(' or ')} also works)` : ''}. In the game you played ${esc(p.played)}.<br><span class="small">Press ▶ to play through the line, or make your own moves.</span>`);
   showExplain(p);
   updateScore();
 });

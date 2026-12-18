@@ -113,10 +113,10 @@ export async function useAccount(userId, api) {
 }
 export function useGuest() { remote = null; dirty.clear(); localKey = 'wsc-pz-progress'; loadLocal(); emit(); }
 
-// Order puzzles: due reviews first, then new ones (biggest mistakes first), then later reviews; solved last.
-// stateFn lets the page pin puzzles you touched this visit to where they were, so the list doesn't jump around.
+// Order puzzles: new ones first (biggest mistakes first), then missed ones at the back (ready for review first,
+// oldest miss first); solved last. stateFn lets the page pin puzzles you touched this visit so the list doesn't jump.
 export function order(list, stateFn = (p) => stateOf(p)) {
-  const rank = { due: 0, new: 1, later: 2, solved: 3 };
+  const rank = { new: 0, due: 1, later: 2, solved: 3 };
   return list.map((p, i) => ({ p, i, s: stateFn(p) })).sort((a, b) => rank[a.s] - rank[b.s] || ((a.s === 'due' || a.s === 'later') && get(a.p) && get(b.p) ? (get(a.p).due || 0) - (get(b.p).due || 0) : a.i - b.i)).map((x) => x.p);
 }
 export function counts(list, now = Date.now()) {
