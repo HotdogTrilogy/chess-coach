@@ -1,29 +1,30 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218130415';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218130415';
-import { loadSaved, saveGames, forget } from './store.js?v=20261218130415';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218130415';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218130415';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218130415';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218130415';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218130415';
-import { openBoardSettings } from './settings.js?v=20261218130415';
-import { openFeedback, openInbox } from './feedback.js?v=20261218130415';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218130415';
-import { maybeStartTour } from './tour.js?v=20261218130415';
-import { haptic } from './haptics.js?v=20261218130415';
-import * as REP from './rep.js?v=20261218130415';
-import * as M from './motifs.js?v=20261218130415';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218133925';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218133925';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218133925';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218133925';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218133925';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218133925';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218133925';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218133925';
+import { openBoardSettings } from './settings.js?v=20261218133925';
+import { openFeedback, openInbox } from './feedback.js?v=20261218133925';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218133925';
+import { maybeStartTour } from './tour.js?v=20261218133925';
+import { haptic } from './haptics.js?v=20261218133925';
+import * as REP from './rep.js?v=20261218133925';
+import * as M from './motifs.js?v=20261218133925';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261218130415';
-import * as prog from './pzprogress.js?v=20261218130415';
-import * as daily from './daily.js?v=20261218130415';
-import { initInstall, wireInstallButton } from './install.js?v=20261218130415';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218130415';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218130415';
+import { Annotator } from './annotate.js?v=20261218133925';
+import * as prog from './pzprogress.js?v=20261218133925';
+import * as daily from './daily.js?v=20261218133925';
+import * as PR from './prating.js?v=20261218133925';
+import { initInstall, wireInstallButton } from './install.js?v=20261218133925';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218133925';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218133925';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1183,6 +1184,7 @@ if (/[?&]dev\b/.test(location.search)) window.__cc = { pz, state, get both() { r
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.report = r; pz.session = new Map();
+  seedRating(r);
   if (pz.train === 'analysis') { renderPzChips(r); return; } // don't pull you off the analysis board
   pz.queue = 'next';
   renderPzChips(r);
@@ -1205,7 +1207,23 @@ function renderPzDaily() {
   const d = daily.getDaily();
   document.querySelectorAll('.pz-daily').forEach((el) => { el.innerHTML = `<span class="daily-dots sm" aria-hidden="true">${Array.from({ length: d.goal }, (_, i) => `<i class="${i < d.n ? 'on' : ''}"></i>`).join('')}</span>${d.finishedToday && d.streak ? `<span class="streak">${FLAME}${d.streak}</span>` : `<span>${d.n}/${d.goal} today</span>`}`;
   el.title = d.finishedToday ? `Daily 5 done${d.streak ? ` · ${d.streak}-day streak` : ''}` : 'Daily 5: your first five puzzles today from Up next'; });
+  renderPzRating();
 }
+// Your puzzle rating, small: "1520 ▲". Right after a puzzle it shows the change ("+14") for a moment.
+let ratingFlash = null;
+function renderPzRating(change) {
+  const g = PR.getRating();
+  if (typeof change === 'number' && change) { ratingFlash = change; clearTimeout(renderPzRating.t); renderPzRating.t = setTimeout(() => { ratingFlash = null; renderPzRating(); }, 2600); }
+  const arrow = g.trend >= 5 ? '<i class="up" aria-label="trending up">▲</i>' : g.trend <= -5 ? '<i class="down" aria-label="trending down">▼</i>' : '';
+  const html = ratingFlash ? `<span class="chg ${ratingFlash > 0 ? 'up' : 'down'}">${ratingFlash > 0 ? '+' : ''}${ratingFlash}</span>` : `${g.r}${g.settled ? '' : '?'}${arrow}`;
+  const title = `Puzzle rating ${g.r}${g.settled ? '' : ' (still settling)'} · ${g.n} rated puzzle${g.n === 1 ? '' : 's'}${g.trend ? ` · ${g.trend > 0 ? '+' : ''}${g.trend} over the last 10` : ''}`;
+  document.querySelectorAll('.pz-daily').forEach((el) => {
+    let c = el.querySelector('.pz-rating');
+    if (!c) { c = document.createElement('span'); c.className = 'pz-rating'; el.prepend(c); }
+    c.innerHTML = html; c.title = title;
+  });
+}
+PR.onRatingChange((ch) => renderPzRating(ch));
 // Which puzzles: a three-way switch (up next / to review / solved) plus one theme dropdown
 function renderPzChips(r) {
   const open = r.puzzles.filter(pzOpen);
@@ -1270,7 +1288,47 @@ function pzFiltered() {
   if (pz.themes.has('missed') && q !== 'solved') list = list.filter(isMissed);
   const th = [...pz.themes].filter((t) => t !== 'missed');
   if (th.length) list = list.filter((p) => (th.includes('lowtime') && p.clock && p.clock.low) || (p.tags || []).some((t) => th.includes(t)));
-  return q === 'solved' ? list : prog.order(list, pzState);
+  if (q === 'solved') return list;
+  const out = prog.order(list, pzState);
+  return q === 'next' ? byLevel(out) : out;
+}
+/* ---------- difficulty: serve new puzzles near your level ---------- */
+// Your own puzzles have no rating, so estimate one: your rating in that game, then easier for a loose piece
+// or a mate in 1, harder for quiet moves, long lines, subtle slips and positions with only one good move.
+const diffCache = new Map();
+function pzDifficulty(p) {
+  if (p.ext) return { r: p.rating, rd: p.rd || 80 };
+  const k = prog.puzzleKey(p) + (p.verified ? '|v' : '');
+  if (diffCache.has(k)) return diffCache.get(k);
+  const t = new Set(p.tags || []), san = p.bestSan || '';
+  let d = 0;
+  if (t.has('hanging')) d -= 150;
+  if (t.has('quiet') || (!san.includes('x') && !san.includes('+') && !san.includes('#'))) d += 150;
+  if (p.mateIn) d += p.mateIn === 1 ? -150 : 80 * (p.mateIn - 1);
+  if (p.cls === 'blunder') d -= 60; else if (p.cls === 'inaccuracy') d += 120;
+  if ((p.pv || []).length >= 5) d += 80;
+  if (p.verified && typeof p.verified.gap === 'number') d += p.verified.gap >= 25 ? -60 : p.verified.gap < 8 ? 60 : 0;
+  if (p.drill) d -= 100;
+  const base = (p.elo || PR.getRating().r - 200) + 200;
+  const v = { r: Math.max(500, Math.min(2800, Math.round(base + d))), rd: 150 };
+  diffCache.set(k, v);
+  return v;
+}
+// New puzzles closest to the level you're at come first; missed ones stay at the back
+function byLevel(list) {
+  const tgt = PR.targetLevel(), isNew = (p) => pzState(p) === 'new';
+  const fresh = list.filter(isNew).map((p) => [Math.abs(pzDifficulty(p).r - tgt), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  return fresh.concat(list.filter((p) => !isNew(p)));
+}
+// Your rating moved: re-pick what comes next (from the puzzle about to load onward)
+function reorderFrom(i) { if ((pz.queue || 'next') !== 'next' || i >= pz.list.length) return; pz.list = pz.list.slice(0, i).concat(byLevel(pz.list.slice(i))); }
+// Seed the rating from your game rating (median of your recent non-bullet games)
+function seedRating(r) {
+  const elos = (r.puzzlesAll || r.puzzles || []).filter((p) => p.elo && p.tcls !== 'bullet').map((p) => p.elo);
+  const all = elos.length ? elos : (r.puzzlesAll || r.puzzles || []).filter((p) => p.elo).map((p) => p.elo);
+  if (!all.length) return;
+  all.sort((a, b) => a - b);
+  PR.seedFromGames(all[Math.floor(all.length / 2)]);
 }
 // keep: changing themes or time controls leaves the puzzle on screen if it still fits (no board flash on every tap)
 function setPzFilter(keep = false) {
@@ -1294,7 +1352,10 @@ function pzRecord(p, result) {
   if (result === 'missed' && !p.drill && !p.endgame) pz.session.set(k, 'later'); // missed: back of the list, even when it refreshes
   else if (!pz.session.has(k)) pz.session.set(k, prog.stateOf(p));
   const d = !p.drill && !p.endgame && (pz.queue || 'next') === 'next' ? daily.markDone(k) : { completed: false }; // first five from Up next count
+  const firstTry = !prog.get(p);
   prog.record(p, result);
+  // your rating moves on a first try only (like Lichess), and not for positions that turned out not to be mistakes
+  if (firstTry && !p.drill && !p.endgame && !p.analysis && !(p.verified && p.verified.ok === false)) { const df = pzDifficulty(p); PR.rate(df.r, df.rd, result === 'clean'); }
   if (d.completed) setTimeout(() => {
     const f = $('pzFeedback'); if (!f) return;
     const n = document.createElement('div'); n.className = 'daily-done';
@@ -2503,9 +2564,9 @@ function lineFrom(p) {
 $('pzNext').addEventListener('click', () => {
   const cur = pz.list[pz.idx];
   if (pz.missedNow && cur && ['next', 'endgames', 'drills'].includes(pz.queue) && pz.idx < pz.list.length - 1) {
-    pz.list.splice(pz.idx, 1); pz.list.push(cur); loadPuzzle(); return;
+    pz.list.splice(pz.idx, 1); pz.list.push(cur); reorderFrom(pz.idx); loadPuzzle(); return;
   }
-  if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); }
+  if (pz.idx < pz.list.length - 1) { pz.idx++; reorderFrom(pz.idx); loadPuzzle(); }
 });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
 /* ---------- phone puzzle screen: header, settings sheet, bottom toolbar ---------- */

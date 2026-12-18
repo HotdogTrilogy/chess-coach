@@ -647,7 +647,7 @@ export function buildReport(games) {
             id: puzzles.length, fen: g.plies[m.i].before, best: m.best, bestSan: m.bestSan, pvSan: m.pvSan, pv: m.pv,
             played: m.san, loss: m.loss, cls: m.cls, primary: m.primary, tags: m.tags,
             moveNo: Math.floor(m.i / 2) + 1, color: m.color, opponent: g.opponent, link: g.link, date: g.date, replySan: m.replySan,
-            mateIn: m.mateIn, endTheme: m.endTheme, tcls: g.tc ? g.tc.cls : null,
+            mateIn: m.mateIn, endTheme: m.endTheme, tcls: g.tc ? g.tc.cls : null, elo: parseInt(g.userElo, 10) || null,
             clock: clockNote(g, m),
             playedUci: g.plies[m.i].uci,
             replyPv: (m.replyPv || []).slice(0, 8),

@@ -1,12 +1,13 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import { openActivity } from './activity.js?v=20261218130415';
-import * as cloud from './cloud.js?v=20261218130415';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261218130415';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261218130415';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261218130415';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261218130415';
-import { setRepRemote } from './rep.js?v=20261218130415';
-import { canInstall, installApp } from './install.js?v=20261218130415';
+import { openActivity } from './activity.js?v=20261218133925';
+import * as cloud from './cloud.js?v=20261218133925';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261218133925';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261218133925';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261218133925';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261218133925';
+import { useRatingAccount, useRatingGuest } from './prating.js?v=20261218133925';
+import { setRepRemote } from './rep.js?v=20261218133925';
+import { canInstall, installApp } from './install.js?v=20261218133925';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }
@@ -153,6 +154,7 @@ async function enter(u, fresh) {
   setRepRemote((e) => cloud.saveRepEdits(e), u.user_metadata && u.user_metadata.rep);
   setRemoteSave((p) => cloud.saveBoardPrefs(p));
   useDailyAccount(u.id, u.user_metadata && u.user_metadata.daily, (st) => cloud.saveDaily(st));
+  useRatingAccount(u.id, u.user_metadata && u.user_metadata.prating, (st) => cloud.savePRating(st));
   usePzAccount(u.id, { push: (rows) => cloud.pushPuzzleProgress(u.id, rows), pull: () => cloud.pullPuzzleProgress(u.id) });
   setGuestSilently();
   profile = await cloud.getProfile(u.id);
@@ -282,7 +284,7 @@ function stopInboxBadge() { clearInterval(inboxTimer); inboxTimer = null; setInb
 function hideTopbarAccount() { H.show('acctWrap', false); H.show('acctStatus', false); closeMenu(); clearInterval(agoTimer); }
 async function signOutFlow() {
   stopInboxBadge(); setRepRemote(null);
-  if (lib) lib.stop(); lib = null; pill(''); setRemote(null); setRemoteSave(null); usePzGuest(); useDailyGuest(); H.signedOut();
+  if (lib) lib.stop(); lib = null; pill(''); setRemote(null); setRemoteSave(null); usePzGuest(); useDailyGuest(); useRatingGuest(); H.signedOut();
   await cloud.signOut(); user = profile = null; mode = 'signin';
   hideTopbarAccount(); renderSignedOut();
 }

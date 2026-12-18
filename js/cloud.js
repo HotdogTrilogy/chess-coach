@@ -1,6 +1,6 @@
 // Accounts: sign-in (Supabase), the user's saved games, and keeping them up to date.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261218130415';
-import { makeSync } from './synccore.js?v=20261218130415';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261218133925';
+import { makeSync } from './synccore.js?v=20261218133925';
 
 let db = null;
 export async function client() {
@@ -58,6 +58,7 @@ export async function pullPuzzleProgress(userId) {
 }
 
 // Daily 5 progress rides along on the sign-in record too
+export async function savePRating(prating) { const c = await client(); const { error } = await c.auth.updateUser({ data: { prating } }); if (error) throw error; }
 export async function saveDaily(daily) { const c = await client(); const { error } = await c.auth.updateUser({ data: { daily } }); if (error) throw error; }
 
 // Board and pieces settings ride along on the sign-in record (no table needed)

@@ -680,6 +680,11 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .daily-dots i.on { background: var(--accent); border-color: var(--accent); }
 .pz-daily { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .pz-daily:empty { display: none; }
+.pz-rating { font-weight: 600; color: var(--ink); opacity: .75; font-variant-numeric: tabular-nums; margin-right: 2px; cursor: default; }
+.pz-rating i { font-style: normal; font-size: 8px; margin-left: 2px; vertical-align: 1px; }
+.pz-rating i.up, .pz-rating .chg.up { color: var(--accent); }
+.pz-rating i.down, .pz-rating .chg.down { color: #c0392b; }
+.pz-rating .chg { font-weight: 700; }
 .pzcheck-missed { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px !important; }
 .pz-again { display: inline-block; font-size: 11px; font-weight: 600; color: var(--warn, #b7791f); background: color-mix(in srgb, var(--warn, #b7791f) 12%, transparent); border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
 .daily-dots.sm { gap: 3px; margin: 0; }
@@ -1081,6 +1086,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261218130415"></script>
+<script type="module" src="js/app.js?v=20261218133925"></script>
 </body>
 </html>
