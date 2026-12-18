@@ -1,31 +1,31 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218135507';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218135507';
-import { loadSaved, saveGames, forget } from './store.js?v=20261218135507';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218135507';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218135507';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218135507';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218135507';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218135507';
-import { openBoardSettings } from './settings.js?v=20261218135507';
-import { openFeedback, openInbox } from './feedback.js?v=20261218135507';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218135507';
-import { maybeStartTour } from './tour.js?v=20261218135507';
-import { haptic } from './haptics.js?v=20261218135507';
-import * as REP from './rep.js?v=20261218135507';
-import * as M from './motifs.js?v=20261218135507';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218141701';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218141701';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218141701';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218141701';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218141701';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218141701';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218141701';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218141701';
+import { openBoardSettings } from './settings.js?v=20261218141701';
+import { openFeedback, openInbox } from './feedback.js?v=20261218141701';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218141701';
+import { maybeStartTour } from './tour.js?v=20261218141701';
+import { haptic } from './haptics.js?v=20261218141701';
+import * as REP from './rep.js?v=20261218141701';
+import * as M from './motifs.js?v=20261218141701';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261218135507';
-import * as prog from './pzprogress.js?v=20261218135507';
-import * as daily from './daily.js?v=20261218135507';
-import * as PR from './prating.js?v=20261218135507';
-import * as EXT from './extpuzzles.js?v=20261218135507';
-import { initInstall, wireInstallButton } from './install.js?v=20261218135507';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218135507';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218135507';
+import { Annotator } from './annotate.js?v=20261218141701';
+import * as prog from './pzprogress.js?v=20261218141701';
+import * as daily from './daily.js?v=20261218141701';
+import * as PR from './prating.js?v=20261218141701';
+import * as EXT from './extpuzzles.js?v=20261218141701';
+import { initInstall, wireInstallButton } from './install.js?v=20261218141701';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218141701';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218141701';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -977,7 +977,7 @@ function endgameCard(r) {
   const left = list.filter((e) => !e.solved).length, wins = list.filter((e) => e.goal === 'win').length;
   const missed = list.filter((e) => ['due', 'later'].includes(prog.stateOf(egRef(e)))).length;
   return `<div class="card egcard"><div class="op-head"><div><h2>Endgame practice</h2><p class="muted small">${wins ? `${wins} winning endgame${wins === 1 ? '' : 's'} you didn't convert` : ''}${wins && list.length - wins ? ' and ' : ''}${list.length - wins ? `${list.length - wins} holdable endgame${list.length - wins === 1 ? '' : 's'} you lost` : ''}. Play them out against the engine until you get them right.</p></div>
-    <div class="actions" style="margin:0"><button type="button" class="btn ${left ? '' : 'secondary'}" id="egAll">${left ? `Practice endgames (${left === list.length ? left : `${left} left of ${list.length}`})` : `All ${list.length} converted ✓`}</button>${missed ? `<button type="button" class="btn ghost" id="egMissed">Missed before (${missed})</button>` : ''}</div></div></div>`;
+    <div class="actions" style="margin:0;flex-wrap:wrap"><span class="small muted" style="flex-basis:100%">Engine: <b>${PR.egLevel() >= PR.EG_MAX ? 'Full Stockfish' : `${PR.EG_LEVELS[PR.egLevel()]} strength`}</b></span><button type="button" class="btn ${left ? '' : 'secondary'}" id="egAll">${left ? `Practice endgames (${left === list.length ? left : `${left} left of ${list.length}`})` : `All ${list.length} converted ✓`}</button>${missed ? `<button type="button" class="btn ghost" id="egMissed">Missed before (${missed})</button>` : ''}</div></div></div>`;
 }
 function wireEndgames(r) {
   const b = $('egAll'); if (!b) return;
@@ -1181,7 +1181,7 @@ function setTcOff(cls, off) {
 /* ---------- puzzles ---------- */
 const pz = { list: [], all: [], idx: 0, filter: 'next', themes: new Set((() => { try { return JSON.parse(localStorage.getItem('wsc-pz-themes') || '[]'); } catch (e) { return []; } })()), session: new Map(), report: null, chess: null, done: false, line: null, base: 0, view: 0, mode: 'solve' };
 // Test hook: open the page with ?dev and the test scripts in dev/ can read the puzzle state
-if (/[?&]dev\b/.test(location.search)) window.__cc = { pz, state, get both() { return pzBoth; }, refresh() { applyTc(state.report); renderEndgames(state.report); renderOpenings(state.report); } };
+if (/[?&]dev\b/.test(location.search)) window.__cc = { pz, state, get both() { return pzBoth; }, refresh() { applyTc(state.report); renderEndgames(state.report); renderOpenings(state.report); }, rebuild() { updatePuzzles(state.report); } };
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.report = r; pz.session = new Map();
@@ -1296,7 +1296,9 @@ function pzFiltered() {
   const vs = verStore();
   const real = (p) => { const v = vs[prog.puzzleKey(p)]; return !v || v.ok !== false; };
   const base = (pzSrc.own ? pz.all : []).concat(q === 'next' ? extMissed() : []);
-  let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : base.filter(pzOpen);
+  const cur = pz.list && pz.list[pz.idx];
+  const doneNow = (p) => p !== cur && pz.attempted && pz.attempted.has(prog.puzzleKey(p)) && prog.stateOf(p) === 'solved';
+  let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : base.filter((p) => pzOpen(p) && !doneNow(p));
   if (q !== 'solved') list = list.filter(real);
   // "Missed puzzles" narrows to ones you got wrong before; among the other themes, any checked one matches
   const isMissed = (p) => ['due', 'later'].includes(pzState(p));
@@ -1332,6 +1334,14 @@ function pickExt() {
   return p;
 }
 // On Next: time for a practice puzzle? (puts it at position i)
+// Never show a puzzle you saw in your last 25: bring the next unseen one forward (or a practice puzzle)
+function avoidRecent(i) {
+  const recent = new Set((pz.recent || []).slice(-25)), seen = (p) => p && recent.has(prog.puzzleKey(p));
+  if (!seen(pz.list[i])) return;
+  const j = pz.list.findIndex((p, x) => x > i && !seen(p));
+  if (j > i) { const [p] = pz.list.splice(j, 1); pz.list.splice(i, 0, p); return; }
+  if (pzSrc.ext && (pz.queue || 'next') === 'next') { const e = pickExt(); if (e) pz.list.splice(i, 0, e); }
+}
 function maybeExt(i) {
   if (!pzSrc.ext || (pz.queue || 'next') !== 'next') return;
   pz.sinceExt = (pz.sinceExt || 0) + 1;
@@ -1357,14 +1367,16 @@ function pzDifficulty(p) {
   if ((p.pv || []).length >= 5) d += 80;
   if (p.verified && typeof p.verified.gap === 'number') d += p.verified.gap >= 25 ? -60 : p.verified.gap < 8 ? 60 : 0;
   if (p.drill) d -= 100;
-  const base = (p.elo || PR.getRating().r - 200) + 200;
-  const v = { r: Math.max(500, Math.min(2800, Math.round(base + d))), rd: 150 };
+  // a position you actually got wrong in a game is harder than its numbers suggest: rate it well above that
+  // game's rating, and as uncertain (so one result moves your rating less)
+  const base = (p.elo || PR.getRating().r - 150) + 300;
+  const v = { r: Math.max(500, Math.min(2800, Math.round(base + d))), rd: 250 };
   diffCache.set(k, v);
   return v;
 }
 // New puzzles closest to the level you're at come first; missed ones stay at the back
 function byLevel(list) {
-  const tgt = PR.targetLevel(), isNew = (p) => pzState(p) === 'new';
+  const tgt = PR.targetLevel(), isNew = (p) => pzState(p) === 'new' && !(pz.attempted && pz.attempted.has(prog.puzzleKey(p)));
   const fresh = list.filter(isNew).map((p) => [Math.abs(pzDifficulty(p).r - tgt), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   return fresh.concat(list.filter((p) => !isNew(p)));
 }
@@ -1401,6 +1413,7 @@ function pzRecord(p, result) {
   if (pz.recorded) return;
   pz.recorded = true; pz.missedNow = result === 'missed';
   logPuzzle();
+  (pz.attempted = pz.attempted || new Set()).add(k);
   if (result === 'missed' && p.ext) { rememberExtMiss(p); extMissedCache = null; }
   if (result === 'missed' && !p.drill && !p.endgame) pz.session.set(k, 'later'); // missed: back of the list, even when it refreshes
   else if (!pz.session.has(k)) pz.session.set(k, prog.stateOf(p));
@@ -1408,7 +1421,8 @@ function pzRecord(p, result) {
   const firstTry = !prog.get(p);
   prog.record(p, result);
   // your rating moves on a first try only (like Lichess), and not for positions that turned out not to be mistakes
-  if (firstTry && !p.drill && !p.endgame && !p.analysis && !(p.verified && p.verified.ok === false)) { const df = pzDifficulty(p); PR.rate(df.r, df.rd, result === 'clean'); }
+  // after a hint the puzzle doesn't count for your rating at all (no loss, no gain)
+  if (firstTry && !pz.hinted && !p.drill && !p.endgame && !p.analysis && !(p.verified && p.verified.ok === false)) { const df = pzDifficulty(p); PR.rate(df.r, df.rd, result === 'clean'); }
   if (d.completed) setTimeout(() => {
     const f = $('pzFeedback'); if (!f) return;
     const n = document.createElement('div'); n.className = 'daily-done';
@@ -2244,6 +2258,7 @@ function updateScore() {
 // Small tag on a puzzle, endgame or drill you got wrong before
 const missedTag = (p) => (['due', 'later'].includes(prog.stateOf(p)) ? ' <span class="pz-again">Missed before</span>' : '');
 function loadPuzzle() {
+  { const cp = pz.list[pz.idx]; if (cp && !cp.analysis) { pz.recent = (pz.recent || []).filter((x) => x !== prog.puzzleKey(cp)); pz.recent.push(prog.puzzleKey(cp)); if (pz.recent.length > 40) pz.recent.shift(); } }
   pzBoth = prefBoth(); if (!pz.egKeepRecord) pz.missedNow = false; // Try again on a failed endgame: still goes to the back on Next
   loadBook();
   const p = pz.list[pz.idx];
@@ -2493,6 +2508,24 @@ function gameOverText(i) {
   return drawText(end);
 }
 // Endgame practice: after each of your moves the engine checks you're still winning (or still holding), then replies
+// The engine's reply in endgame practice. Full Stockfish plays the best move. Lower levels pick at random
+// among moves close to the best (closer as the level rises), favouring better ones. They never give away a piece
+// (no reply more than 2.5 pawns worse than the best) and never miss a mate they have.
+const EG_SLACK = [0, [12, 250], [9, 180], [6, 120], [4, 80], [2, 40], [1, 15], [0, 0]]; // [win% , centipawns]
+function egPickReply(p, list, lvl) {
+  if (lvl >= PR.EG_MAX || list.length < 2) return list[0].move;
+  const opp = (x) => 100 - povOf(p, x); // the engine's own winning chances
+  const cpOpp = (x) => (x.mate !== undefined && x.mate !== null ? ((p.color === 'w') === (x.mate < 0) ? 10000 : -10000) : (p.color === 'w' ? -x.cp : x.cp));
+  const best = list[0];
+  if (best.mate !== undefined && best.mate !== null && (p.color === 'w') === (best.mate < 0)) return best.move; // it has a mate: it plays it
+  const [dw, dcp] = EG_SLACK[lvl];
+  const ok = list.filter((x) => opp(best) - opp(x) <= dw && cpOpp(best) - cpOpp(x) <= dcp);
+  if (ok.length < 2) return best.move;
+  const wts = ok.map((x) => 1 / (1 + Math.max(0, opp(best) - opp(x))));
+  let r = Math.random() * wts.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ok.length; i++) { r -= wts[i]; if (r <= 0) return ok[i].move; }
+  return ok[0].move;
+}
 async function egCheck(p, at, mv) {
   const token = pzToken, c = new Chess(pz.line[at].fen);
   state.cg.set({ movable: { color: undefined, dests: new Map() } });
@@ -2503,7 +2536,11 @@ async function egCheck(p, at, mv) {
   { const end = nodeEnd(at); if (end) return p.goal === 'win' ? finish(false, `<b>${esc(mv.san)}</b> ends it in a draw. ${DRAW_WHY[end]}, so the win slipped away. Press ◀ to try another move.`) : finish(true, `✓ Draw. ${DRAW_WHY[end]}. You held it!`); }
   setFeedback('Checking…');
   let ev;
-  try { ev = await pzRun((e) => e.analyse(c.fen(), 500)); } catch (e) { setFeedback("The engine isn't ready. Try again in a moment."); showAt(at); return; }
+  let replies;
+  const lvl = PR.egLevel();
+  try { replies = await pzRun((e) => (lvl >= PR.EG_MAX ? e.analyse(c.fen(), 500).then((x) => [{ ...x, move: x.best }]) : e.analyseMulti(c.fen(), 500, 4))); } catch (e) { setFeedback("The engine isn't ready. Try again in a moment."); showAt(at); return; }
+  if (!replies || !replies.length) { showAt(at); return; }
+  ev = { ...replies[0], best: egPickReply(p, replies, lvl) }; // judged against best defence; the reply depends on the level
   if (token !== pzToken || pz.view !== at) return;
   const w = povOf(p, ev), evs = (() => { const x = p.color === 'w' ? ev : { cp: -ev.cp, mate: ev.mate !== undefined ? -ev.mate : undefined }; return fmtEval(x); })();
   const mine = Math.ceil(at / 2);
@@ -2537,9 +2574,16 @@ async function egCheck(p, at, mv) {
   topMoves(pz.line[at + 1].fen).catch(() => {}); // look at your options while you think
   egClockStart();
 }
+const egLevelName = (l) => (l >= PR.EG_MAX ? 'Full Stockfish' : `${PR.EG_LEVELS[l]} strength`);
 function egFinish(p, ok, msg) {
   egClockStop();
   const first = !pz.egOver; pz.egOver = true;
+  // each try moves the engine's level: up when you convert or hold, down when it slips
+  if (first) {
+    const { from, to } = PR.egResult(ok);
+    if (to !== from) msg += ` <span class="small eg-lvlchg">${to > from ? `Engine steps up: <b>${egLevelName(to)}</b>.` : `Engine eases off: <b>${egLevelName(to)}</b>.`}</span>`;
+    egTools();
+  }
   if (!pz.egRecorded) { pz.egRecorded = true; pzRecord(p, ok ? 'clean' : 'missed'); }
   if (ok) { pz.egDone = true; pz.egShow = true; }
   else pz.egShow = true;
@@ -2568,7 +2612,8 @@ function egTools() {
   if (egClockMode === 'game' && !tc) note = "This game didn't record a clock, so it's untimed.";
   else if (spec && spec.game) note = p.left != null ? `You start with the ${fmtClock(spec.base)} you had left in the game${spec.inc ? `, +${spec.inc}s a move` : ''}.` : `The game's full clock${spec.inc ? `, +${spec.inc}s a move` : ''}.`;
   else if (spec) note = `${spec.inc ? `+${spec.inc}s a move. ` : ''}Run out and the try counts as a miss.`;
-  box.innerHTML = `<div class="an-row"><span class="small muted">Clock</span><div class="seg small" id="egClockSeg" role="group" aria-label="Time control">${opts.map(([v, l]) => `<button type="button" data-s="${v}" class="${v === egClockMode ? 'on' : ''}"${v === 'game' && !tc ? ' title="No clock was recorded for this game"' : ''}>${l}</button>`).join('')}</div><span class="eg-clock hidden" id="egClockNum" role="timer" aria-live="off"></span></div>${note ? `<span class="small muted">${note}</span>` : ''}`;
+  const lvl = PR.egLevel();
+  box.innerHTML = `<div class="an-row eg-lvl-row"><span class="small muted">Engine</span><span class="eg-lvl" title="The engine gets stronger as you convert endgames and eases off when one slips">${lvl >= PR.EG_MAX ? 'Full Stockfish' : `${esc(PR.EG_LEVELS[lvl])} strength`}<span class="eg-lvl-dots" aria-hidden="true">${Array.from({ length: PR.EG_MAX }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span></span></div><div class="an-row"><span class="small muted">Clock</span><div class="seg small" id="egClockSeg" role="group" aria-label="Time control">${opts.map(([v, l]) => `<button type="button" data-s="${v}" class="${v === egClockMode ? 'on' : ''}"${v === 'game' && !tc ? ' title="No clock was recorded for this game"' : ''}>${l}</button>`).join('')}</div><span class="eg-clock hidden" id="egClockNum" role="timer" aria-live="off"></span></div>${note ? `<span class="small muted">${note}</span>` : ''}`;
   box.querySelectorAll('#egClockSeg button').forEach((b) => b.addEventListener('click', () => {
     egClockMode = b.dataset.s; try { localStorage.setItem('wsc-eg-clock', egClockMode); } catch (e) { /* ignore */ }
     // a new clock starts the position over
@@ -2623,9 +2668,9 @@ function lineFrom(p) {
 $('pzNext').addEventListener('click', () => {
   const cur = pz.list[pz.idx];
   if (pz.missedNow && cur && ['next', 'endgames', 'drills'].includes(pz.queue) && pz.idx < pz.list.length - 1) {
-    pz.list.splice(pz.idx, 1); pz.list.push(cur); reorderFrom(pz.idx); maybeExt(pz.idx); loadPuzzle(); return;
+    pz.list.splice(pz.idx, 1); pz.list.push(cur); reorderFrom(pz.idx); maybeExt(pz.idx); avoidRecent(pz.idx); loadPuzzle(); return;
   }
-  if (pz.idx < pz.list.length - 1 || (pzSrc.ext && (pz.queue || 'next') === 'next')) { pz.idx++; reorderFrom(pz.idx); maybeExt(pz.idx); if (pz.idx >= pz.list.length) { pz.idx--; return; } loadPuzzle(); }
+  if (pz.idx < pz.list.length - 1 || (pzSrc.ext && (pz.queue || 'next') === 'next')) { pz.idx++; reorderFrom(pz.idx); maybeExt(pz.idx); if (pz.idx >= pz.list.length) { pz.idx--; return; } if ((pz.queue || 'next') === 'next') avoidRecent(pz.idx); loadPuzzle(); }
 });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
 /* ---------- phone puzzle screen: header, settings sheet, bottom toolbar ---------- */

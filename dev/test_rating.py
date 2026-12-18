@@ -18,7 +18,7 @@ async def main(w):
         await load_games(pg)
         await pg.evaluate("document.querySelector('[data-t=puzzles]').click()"); await pg.wait_for_timeout(1000)
         r0 = await pg.evaluate(RATING)
-        check('rating starts near game rating (1500 games -> about 1700)', 1650 <= r0['r'] <= 1750 and r0['n'] == 0, r0)
+        check('rating starts near game rating (1500 games -> about 1650)', 1600 <= r0['r'] <= 1700 and r0['n'] == 0, r0)
         chip = await pg.inner_text(sel); check('rating shows on the puzzle screen', str(r0['r']) in chip, chip)
         # new puzzles are ordered by closeness to the target level
         d = await pg.evaluate("""(async () => { const v = [...document.scripts].map(s => s.src).find(s => s.includes('app.js')).replace(/^.*app\\.js/, '');
@@ -29,14 +29,21 @@ async def main(w):
         best = await pg.evaluate("__cc.pz.list[__cc.pz.idx].best")
         await move(pg, best); await pg.wait_for_timeout(1500)
         r1 = await pg.evaluate(RATING); flash = await pg.inner_text(sel)
-        check('solving raises the rating', r1['r'] > r0['r'] and r1['n'] == 1, f"{r0['r']} -> {r1['r']}, chip shows {flash}")
+        check('solving raises the rating, by 25 at most', 0 < r1['r'] - r0['r'] <= 25 and r1['n'] == 1, f"{r0['r']} -> {r1['r']}, chip shows {flash}")
         check('the change flashes in the chip', flash.startswith('+'), flash)
+        # a hint, then the answer: no rating change at all
+        await pg.evaluate("document.getElementById('pzNext').click()"); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.getElementById('pzHint').click()"); await pg.wait_for_timeout(2500)
+        hb = await pg.evaluate("__cc.pz.list[__cc.pz.idx].best")
+        await move(pg, hb); await pg.wait_for_timeout(1800)
+        rh = await pg.evaluate(RATING)
+        check('a hint means no rating change', rh['r'] == r1['r'] and rh['n'] == r1['n'], f"{r1['r']} -> {rh['r']}, n {r1['n']} -> {rh['n']}")
         # miss the next with Answer
         await pg.evaluate("document.getElementById('pzNext').click()"); await pg.wait_for_timeout(1500)
         missed_key = await pg.evaluate("__cc.pz.list[__cc.pz.idx].fen")
         await pg.evaluate("document.getElementById('pzShow').click()"); await pg.wait_for_timeout(2500)
         r2 = await pg.evaluate(RATING)
-        check('missing lowers the rating', r2['r'] < r1['r'] and r2['n'] == 2, f"{r1['r']} -> {r2['r']}")
+        check('missing lowers the rating, by 25 at most', 0 < r1['r'] - r2['r'] <= 25 and r2['n'] == 2, f"{r1['r']} -> {r2['r']}")
         # replay the missed one later: no rating change
         for _ in range(5):
             await pg.evaluate("document.getElementById('pzNext').click()"); await pg.wait_for_timeout(1200)

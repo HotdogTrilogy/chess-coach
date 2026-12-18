@@ -689,6 +689,11 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .pill.practice { background: color-mix(in srgb, #2f6fb3 14%, transparent); color: #2f6fb3; }
 .pzsrc { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; }
 .pzsrc .pztc-k { margin: 0 4px 2px; }
+.eg-lvl { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.eg-lvl-dots { display: inline-flex; gap: 3px; }
+.eg-lvl-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.eg-lvl-dots i.on { background: var(--accent); }
+.eg-lvlchg { display: block; margin-top: 4px; }
 .pzcheck-missed { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px !important; }
 .pz-again { display: inline-block; font-size: 11px; font-weight: 600; color: var(--warn, #b7791f); background: color-mix(in srgb, var(--warn, #b7791f) 12%, transparent); border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
 .daily-dots.sm { gap: 3px; margin: 0; }
@@ -1090,6 +1095,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261218135507"></script>
+<script type="module" src="js/app.js?v=20261218141701"></script>
 </body>
 </html>

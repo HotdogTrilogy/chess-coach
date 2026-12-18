@@ -1,15 +1,17 @@
 // Your puzzle rating: Glicko-2 (the system Lichess uses for puzzles). Each first try at a puzzle moves it,
-// by more while it's still uncertain. It starts near your game rating, so it settles after a few puzzles.
+// by more while it's still uncertain, but never more than 25 points at once. Hints don't count either way. It starts near your game rating, so it settles after a few puzzles.
 // Kept in this browser and, when signed in, on the account (user metadata "prating") so every device shares it.
 
-const SCALE = 173.7178, TAU = 0.75, MIN_RD = 50, MAX_RD = 350, START_RD = 200;
-const blank = () => ({ r: 1500, rd: MAX_RD, vol: 0.09, n: 0, seeded: false, hist: [], t: 0 });
+const SCALE = 173.7178, TAU = 0.5, MIN_RD = 50, MAX_RD = 350, START_RD = 120, MAX_STEP = 25, VERSION = 2;
+const blank = () => ({ v: VERSION, r: 1500, rd: MAX_RD, vol: 0.06, n: 0, seeded: false, hist: [], t: 0 });
+// v1 swung too far (a few misses could cost hundreds of points): start the rating over, keep the endgame level
+const upgrade = (o) => (o && o.v === VERSION ? o : { ...blank(), eg: o && o.eg, egN: o && o.egN });
 let st = blank(), storeKey = 'wsc-prating', remoteSave = null, saveTimer = null;
 const listeners = new Set();
 export function onRatingChange(fn) { listeners.add(fn); }
 const emit = (change) => listeners.forEach((fn) => { try { fn(change); } catch (e) { console.warn(e); } });
 
-function loadLocal() { try { st = { ...blank(), ...JSON.parse(localStorage.getItem(storeKey) || '{}') }; } catch (e) { st = blank(); } }
+function loadLocal() { try { const o = JSON.parse(localStorage.getItem(storeKey) || 'null'); st = o ? { ...blank(), ...upgrade(o) } : blank(); } catch (e) { st = blank(); } }
 function save(change) {
   try { localStorage.setItem(storeKey, JSON.stringify(st)); } catch (e) { /* ignore */ }
   if (remoteSave) { clearTimeout(saveTimer); saveTimer = setTimeout(() => remoteSave({ ...st }).catch((e) => console.warn('Could not save puzzle rating', e)), 1500); }
@@ -20,16 +22,17 @@ loadLocal();
 // Signed in: use the account's copy (whichever has more puzzles counted wins)
 export function useRatingAccount(userId, remote, saveFn) {
   storeKey = 'wsc-prating:' + userId; loadLocal();
-  if (remote && typeof remote === 'object' && (remote.n || 0) > st.n) st = { ...blank(), ...remote };
+  const used = (x) => (x.n || 0) + (x.egN || 0);
+  if (remote && typeof remote === 'object' && used(upgrade(remote)) > used(st)) st = { ...blank(), ...upgrade(remote) };
   remoteSave = saveFn;
   save(null);
 }
 export function useRatingGuest() { remoteSave = null; storeKey = 'wsc-prating'; loadLocal(); emit(null); }
 
-// Start near your game rating (puzzle ratings run about 200 above game ratings)
+// Start near your game rating (puzzle ratings run a little above game ratings)
 export function seedFromGames(gameRating) {
   if (st.seeded || st.n > 0 || !(gameRating > 0)) return;
-  st.r = Math.max(600, Math.min(2600, Math.round(gameRating + 200)));
+  st.r = Math.max(600, Math.min(2600, Math.round(gameRating + 150)));
   st.rd = START_RD; st.seeded = true;
   save(null);
 }
@@ -65,7 +68,8 @@ export function rate(pr, prd, solved) {
   const phiNew = 1 / Math.sqrt(1 / (phiStar * phiStar) + 1 / v);
   const muNew = mu + phiNew * phiNew * g * (s - E);
   const before = st.r;
-  st.r = Math.max(400, Math.min(3200, muNew * SCALE + 1500));
+  // never more than 25 points for one puzzle, like the daily-puzzle ratings people are used to
+  st.r = Math.max(400, Math.min(3200, st.r + Math.max(-MAX_STEP, Math.min(MAX_STEP, muNew * SCALE + 1500 - st.r))));
   st.rd = Math.max(MIN_RD, Math.min(MAX_RD, phiNew * SCALE));
   st.vol = Math.min(0.2, vol);
   st.n++; st.t = Date.now();
@@ -73,4 +77,18 @@ export function rate(pr, prd, solved) {
   const change = Math.round(st.r) - Math.round(before);
   save(change);
   return change;
+}
+
+/* ---------- endgame level: how hard the engine defends (or attacks) in endgame practice ---------- */
+// 1 Beginner … 7 Full Stockfish. Starts easy; a converted (or held) endgame moves it up, a slip moves it down.
+export const EG_LEVELS = ['', 'Beginner', 'Casual', 'Club', 'Strong club', 'Expert', 'Master', 'Full Stockfish'];
+export const EG_MAX = 7;
+export function egLevel() { return Math.max(1, Math.min(EG_MAX, st.eg || 2)); }
+// ok: you converted / held it. Returns { from, to }.
+export function egResult(ok) {
+  const from = egLevel();
+  st.eg = Math.max(1, Math.min(EG_MAX, from + (ok ? 1 : -1)));
+  st.egN = (st.egN || 0) + 1; st.t = Date.now();
+  save(null);
+  return { from, to: st.eg };
 }
