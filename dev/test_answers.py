@@ -28,6 +28,17 @@ async def main(w):
         b = await pg.evaluate(CUR)
         last = await pg.evaluate("(() => { const z = __cc.pz, p = z.list[z.list.length - 1]; return p.fen + '|' + p.best; })()")
         check('missed puzzle moved to the back', last == a['key'] and b['key'] != a['key'], f"now {b['idx'] + 1} of {b['n']}")
+        # it's tagged when it comes up again, and the Missed puzzles theme finds it
+        await pg.evaluate("document.querySelector('#pzThemes summary').click()"); await pg.wait_for_timeout(300)
+        opts = await pg.evaluate("[...document.querySelectorAll('#pzThemes input[type=checkbox]')].map(c => c.value || c.dataset.t || c.name)")
+        has = await pg.evaluate("[...document.querySelectorAll('#pzThemes label')].some(l => l.textContent.includes('Missed before'))")
+        check('Missed before option in the themes list', has, '')
+        await pg.evaluate("[...document.querySelectorAll('#pzThemes label')].find(l => l.textContent.includes('Missed before')).querySelector('input').click()"); await pg.wait_for_timeout(1000)
+        m = await pg.evaluate("__cc.pz.list.map(p => p.fen + '|' + p.best)")
+        fbm = await pg.inner_text('#pzFeedback')
+        check('Missed before shows only the missed one, tagged', m == [a['key']] and 'Missed before' in fbm, (len(m), fbm[:70].replace('\n', ' ')))
+        await pg.evaluate("[...document.querySelectorAll('#pzThemes label')].find(l => l.textContent.includes('Missed before')).querySelector('input').click()"); await pg.wait_for_timeout(1000)
+        await pg.evaluate("document.querySelector('#pzThemes').open = false")
         # switching lists and back keeps it at the back
         await pg.evaluate("document.querySelector('#pzQueue [data-q=solved]')?.click()"); await pg.wait_for_timeout(500)
         await pg.evaluate("document.querySelector('#pzQueue [data-q=next]').click()"); await pg.wait_for_timeout(1000)

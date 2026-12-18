@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218122437';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218122437';
-import { loadSaved, saveGames, forget } from './store.js?v=20261218122437';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218122437';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218122437';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218122437';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218122437';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218122437';
-import { openBoardSettings } from './settings.js?v=20261218122437';
-import { openFeedback, openInbox } from './feedback.js?v=20261218122437';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218122437';
-import { maybeStartTour } from './tour.js?v=20261218122437';
-import { haptic } from './haptics.js?v=20261218122437';
-import * as REP from './rep.js?v=20261218122437';
-import * as M from './motifs.js?v=20261218122437';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218123000';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218123000';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218123000';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218123000';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218123000';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218123000';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218123000';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218123000';
+import { openBoardSettings } from './settings.js?v=20261218123000';
+import { openFeedback, openInbox } from './feedback.js?v=20261218123000';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218123000';
+import { maybeStartTour } from './tour.js?v=20261218123000';
+import { haptic } from './haptics.js?v=20261218123000';
+import * as REP from './rep.js?v=20261218123000';
+import * as M from './motifs.js?v=20261218123000';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261218122437';
-import * as prog from './pzprogress.js?v=20261218122437';
-import * as daily from './daily.js?v=20261218122437';
-import { initInstall, wireInstallButton } from './install.js?v=20261218122437';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218122437';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218122437';
+import { Annotator } from './annotate.js?v=20261218123000';
+import * as prog from './pzprogress.js?v=20261218123000';
+import * as daily from './daily.js?v=20261218123000';
+import { initInstall, wireInstallButton } from './install.js?v=20261218123000';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218123000';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218123000';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -1196,20 +1196,22 @@ function renderPzChips(r) {
   const review = r.puzzles.filter((p) => ['due', 'later'].includes(pzState(p)));
   const due = review.filter((p) => pzState(p) === 'due').length;
   const solved = r.puzzles.length - open.length;
+  if (pz.queue === 'review') pz.queue = 'next'; // the Review list is gone: missed puzzles live in Up next
   const q = pz.queue || 'next';
   const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${typeof n === 'number' ? n.toLocaleString() : n}</small></button>`;
-  $('pzQueue').innerHTML = btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
+  $('pzQueue').innerHTML = btn('next', 'Up next', open.length) + btn('solved', 'Solved', solved);
   $('pzThemes').classList.toggle('hidden', q === 'drills');
   renderPzDaily();
   $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); pzmSheet(false); }));
-  const pool = q === 'solved' ? r.puzzles.filter((p) => !pzOpen(p)) : q === 'review' ? review : open;
+  const pool = q === 'solved' ? r.puzzles.filter((p) => !pzOpen(p)) : open;
   const tags = {};
   pool.forEach((p) => (p.tags || []).forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
   const lowN = pool.filter((p) => p.clock && p.clock.low).length;
   const opts = [];
+  if (q !== 'solved' && (review.length || pz.themes.has('missed'))) opts.push(['missed', 'Missed before', review.length]);
   if (lowN) opts.push(['lowtime', 'Low on time', lowN]);
   Object.entries(tags).sort((a, b) => b[1] - a[1]).forEach(([t, n]) => opts.push([t, TAGS[t]?.label || t, n]));
-  for (const t of pz.themes) if (!opts.some((o) => o[0] === t)) opts.push([t, t === 'lowtime' ? 'Low on time' : (TAGS[t]?.label || t), 0]);
+  for (const t of pz.themes) if (!opts.some((o) => o[0] === t)) opts.push([t, t === 'lowtime' ? 'Low on time' : t === 'missed' ? 'Missed before' : (TAGS[t]?.label || t), 0]);
   const box = $('pzThemes');
   const wasOpen = box.open, scroll = box.querySelector('.pzthemes-panel')?.scrollTop || 0;
   const label = !pz.themes.size ? 'All themes' : pz.themes.size === 1 ? (opts.find((o) => pz.themes.has(o[0])) || [0, 'Theme'])[1] : `${pz.themes.size} themes`;
@@ -1219,13 +1221,13 @@ function renderPzChips(r) {
     <div class="pzthemes-panel">
       ${tcSection(r)}
       <div class="pzthemes-head"><button type="button" class="linkbtn" data-all>Select all</button><button type="button" class="linkbtn" data-clear>Clear</button></div>
-      ${opts.map(([v, l, n]) => `<label class="pzcheck"><input type="checkbox" value="${esc(v)}" ${pz.themes.has(v) ? 'checked' : ''}><span>${esc(l)}</span><small>${n.toLocaleString()}</small></label>`).join('')}
+      ${opts.map(([v, l, n]) => `<label class="pzcheck${v === 'missed' ? ' pzcheck-missed' : ''}"><input type="checkbox" value="${esc(v)}" ${pz.themes.has(v) ? 'checked' : ''}><span>${esc(l)}</span><small>${n.toLocaleString()}</small></label>`).join('')}
       <p class="small muted" style="margin:6px 2px 0">No boxes checked shows every theme.</p>
     </div>`;
   box.open = wasOpen; box.querySelector('.pzthemes-panel').scrollTop = scroll;
   box.querySelectorAll('[data-tc]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); setTcOff(b.dataset.tc, !pzTcOff.has(b.dataset.tc)); }));
   box.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', () => { if (c.checked) pz.themes.add(c.value); else pz.themes.delete(c.value); saveThemes(); setPzFilter(true); }));
-  box.querySelector('[data-all]').addEventListener('click', () => { opts.forEach((o) => pz.themes.add(o[0])); saveThemes(); setPzFilter(true); });
+  box.querySelector('[data-all]').addEventListener('click', () => { opts.forEach((o) => { if (o[0] !== 'missed') pz.themes.add(o[0]); }); saveThemes(); setPzFilter(true); });
   box.querySelector('[data-clear]').addEventListener('click', () => { pz.themes.clear(); saveThemes(); setPzFilter(true); });
 }
 // Time-control toggles at the top of the themes panel: only the formats you actually have games in
@@ -1245,10 +1247,13 @@ function pzFiltered() {
   if (q === 'endgames') return pz.egList || [];
   const vs = verStore();
   const real = (p) => { const v = vs[prog.puzzleKey(p)]; return !v || v.ok !== false; };
-  let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : q === 'review' ? pz.all.filter((p) => ['due', 'later'].includes(pzState(p))) : pz.all.filter(pzOpen);
-  // any checked theme matches
+  let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : pz.all.filter(pzOpen);
   if (q !== 'solved') list = list.filter(real);
-  if (pz.themes.size) list = list.filter((p) => (pz.themes.has('lowtime') && p.clock && p.clock.low) || (p.tags || []).some((t) => pz.themes.has(t)));
+  // "Missed puzzles" narrows to ones you got wrong before; among the other themes, any checked one matches
+  const isMissed = (p) => ['due', 'later'].includes(pzState(p));
+  if (pz.themes.has('missed') && q !== 'solved') list = list.filter(isMissed);
+  const th = [...pz.themes].filter((t) => t !== 'missed');
+  if (th.length) list = list.filter((p) => (th.includes('lowtime') && p.clock && p.clock.low) || (p.tags || []).some((t) => th.includes(t)));
   return q === 'solved' ? list : prog.order(list, pzState);
 }
 // keep: changing themes or time controls leaves the puzzle on screen if it still fits (no board flash on every tap)
@@ -2035,7 +2040,7 @@ function updateMeta() {
   renderClock(p);
   if (p.analysis) { $('pzMeta').innerHTML = ''; $('pzScore').textContent = ''; return; }
   const st = pzState(p);
-  const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Review</span> ', later: '<span class="pill pzst due">Review (early)</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
+  const badge = { new: '<span class="pill pzst new">New</span> ', due: '<span class="pill pzst due">Missed before</span> ', later: '<span class="pill pzst due">Missed before</span> ', solved: '<span class="pill pzst solved">Solved</span> ' }[st] || '';
   if (p.endgame) { $('pzMeta').innerHTML = `${badge}Endgame ${pz.idx + 1} of ${pz.list.length} · vs ${esc(p.opponent)} · move ${p.moveNo}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''} · <button type="button" class="linkbtn" id="pzToOpenings">← Endgames</button>`; $('pzToOpenings').onclick = () => openTab('endgames'); updateScore(); return; }
   if (p.drill) { $('pzMeta').innerHTML = `${badge}Opening drill ${pz.idx + 1} of ${pz.list.length} · <b>${esc(p.family)}</b> · move ${p.moveNo} · <button type="button" class="linkbtn" id="pzToOpenings">← Openings</button>`; $('pzToOpenings').onclick = () => openTab('openings'); updateScore(); return; }
   $('pzMeta').innerHTML = `${badge}Puzzle ${pz.idx + 1} of ${pz.list.length.toLocaleString()} · move ${p.moveNo} vs ${esc(p.opponent)}${p.date ? ' · ' + esc(p.date) : ''}${p.times > 1 ? ` · <b>${p.times}× in your games</b>` : ''} · <span class="pill ${p.cls}">${p.cls}</span> ${esc(TAGS[p.primary]?.label || '')}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">game ↗</a>` : ''}`;
@@ -2061,7 +2066,7 @@ function updateScore() {
   if (pz.queue === 'drills' && pz.drillList) { const f = pz.drillList.filter((p) => prog.stateOf(p) === 'solved').length; $('pzScore').textContent = `${f} of ${pz.drillList.length} opening drills fixed`; return; }
   if (!pz.all.length) { $('pzScore').textContent = ''; return; }
   const c = prog.counts(pz.all);
-  $('pzScore').textContent = `${c.solved} solved · ${c.due} due for review${c.later ? ` (${c.later} later)` : ''} · ${c.new} new`;
+  $('pzScore').textContent = `${c.new} new · ${c.due + c.later} missed · ${c.solved} solved`;
 }
 
 function loadPuzzle() {
@@ -2123,7 +2128,7 @@ function loadPuzzle() {
     return;
   }
   if (p.drill) setFeedback(`<b>Key moment in your ${esc(p.family)}.</b> In your games you played <b>${esc(p.played)}</b> here${p.times > 1 ? ` (${p.times} times)` : ''}. Find the stronger move.`);
-  else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}`);
+  else setFeedback(`<b>${color === 'white' ? 'White' : 'Black'} to move.</b> ${p.mateIn ? `There's a mate in ${p.mateIn}.` : 'Find the strongest move.'}${['due', 'later'].includes(prog.stateOf(p)) ? ' <span class="pz-again">Missed before</span>' : ''}`);
   updateMeta();
   updateScore();
   if (!p.endgame && !p.analysis) verifyPuzzle(p).then(() => { if (pz.list[pz.idx] === p && p.verified && p.verified.ok === false && pz.mode === 'solve' && !pz.done) setFeedback(`${$('pzFeedback').innerHTML}<br><span class="small muted">On a deeper look, ${esc(p.played)} wasn't really a mistake here, so this one won't count against you.</span>`); });

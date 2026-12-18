@@ -17,7 +17,7 @@ async def main(w):
         await pg.click('#dailyGo'); await pg.wait_for_timeout(1200)
         q = await pg.evaluate("__cc.pz.queue"); check('Start opens Up next', q == 'next', q)
         tabs = await pg.evaluate("[...document.querySelectorAll('#pzQueue button')].map(b => b.dataset.q)")
-        check('no separate Daily 5 list', 'daily' not in tabs, tabs)
+        check('only Up next and Solved lists', tabs == ['next', 'solved'], tabs)
         sel = '.pzm-title .pz-daily' if phone else '#pzDaily'
         t0 = await pg.inner_text(sel); check('puzzle screen shows todays count', '0/5' in t0, t0)
         n = await pg.evaluate("__cc.pz.list.length")
@@ -26,11 +26,6 @@ async def main(w):
             await pg.evaluate("document.getElementById('pzNext').click()"); await pg.wait_for_timeout(1200)
         t1 = await pg.inner_text(sel); exp = f"{min(n, 3)}/5"
         check('finished Up next puzzles count', exp in t1, t1)
-        # a puzzle done from Review doesn't count
-        await pg.evaluate("document.querySelector('#pzQueue [data-q=review]').click()"); await pg.wait_for_timeout(800)
-        if await pg.evaluate("__cc.pz.list.length && __cc.pz.mode === 'solve'"):
-            await pg.evaluate("document.getElementById('pzShow').click()"); await pg.wait_for_timeout(1500)
-        t2 = await pg.inner_text(sel); check('Review puzzles do not count', exp in t2, t2)
         # the first five complete the day and start a streak
         d = await pg.evaluate("""async () => { const m = await import('./js/daily.js' + [...document.scripts].map(s => s.src).find(s => s.includes('app.js')).replace(/^.*app\\.js/, ''));
           ['a','b','c','d','e','f'].forEach(k => m.markDone('test-' + k)); return m.getDaily(); }""")
