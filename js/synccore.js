@@ -1,6 +1,6 @@
 // Game download + save logic, shared by the web app (signed-in user) and the
 // background job (service key). `db` is a supabase-js client.
-import { chesscomRow, lichessRow, parseNdjson } from './gamerows.js?v=20261218121807';
+import { chesscomRow, lichessRow, parseNdjson } from './gamerows.js?v=20261218122437';
 
 const CC = 'https://api.chess.com/pub/player/';
 const LI = 'https://lichess.org/api/games/user/';

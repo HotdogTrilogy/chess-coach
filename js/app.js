@@ -1,29 +1,29 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218121807';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218121807';
-import { loadSaved, saveGames, forget } from './store.js?v=20261218121807';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218121807';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218121807';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218121807';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218121807';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218121807';
-import { openBoardSettings } from './settings.js?v=20261218121807';
-import { openFeedback, openInbox } from './feedback.js?v=20261218121807';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218121807';
-import { maybeStartTour } from './tour.js?v=20261218121807';
-import { haptic } from './haptics.js?v=20261218121807';
-import * as REP from './rep.js?v=20261218121807';
-import * as M from './motifs.js?v=20261218121807';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218122437';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218122437';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218122437';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218122437';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218122437';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218122437';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218122437';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218122437';
+import { openBoardSettings } from './settings.js?v=20261218122437';
+import { openFeedback, openInbox } from './feedback.js?v=20261218122437';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218122437';
+import { maybeStartTour } from './tour.js?v=20261218122437';
+import { haptic } from './haptics.js?v=20261218122437';
+import * as REP from './rep.js?v=20261218122437';
+import * as M from './motifs.js?v=20261218122437';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261218121807';
-import * as prog from './pzprogress.js?v=20261218121807';
-import * as daily from './daily.js?v=20261218121807';
-import { initInstall, wireInstallButton } from './install.js?v=20261218121807';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218121807';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218121807';
+import { Annotator } from './annotate.js?v=20261218122437';
+import * as prog from './pzprogress.js?v=20261218122437';
+import * as daily from './daily.js?v=20261218122437';
+import { initInstall, wireInstallButton } from './install.js?v=20261218122437';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218122437';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218122437';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -595,31 +595,24 @@ function renderReport() {
 
 /* ---------- Daily 5 ---------- */
 const FLAME = '<svg class="flame" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5c.4 2.3 2.9 3.6 2.9 6.6a2.9 2.9 0 0 1-1 2.3c.1-1.3-.6-2.3-1.5-3-.2 1.4-1.1 2.2-2 2.9A3 3 0 0 0 5.2 13 4.6 4.6 0 0 1 3.4 9.4C3.4 6 7 5 8 1.5z" fill="currentColor"/></svg>';
-// Today's five: reviews that are due first, then the biggest new mistakes (never already-solved ones)
-function ensureDaily(r) {
-  if (!r || !r.puzzles) return daily.getDaily();
-  const open = r.puzzles.filter((p) => prog.stateOf(p) !== 'solved');
-  const valid = new Set(open.map(prog.puzzleKey));
-  return daily.ensureSet(valid, () => prog.order(open, (p) => prog.stateOf(p)).map(prog.puzzleKey));
-}
+// Daily 5: the first five puzzles you finish from Up next each day
 function renderDailyCard() {
   const el = $('dailyCard'); if (!el || !state.report) return;
-  const d = ensureDaily(state.report);
-  if (!d.keys.length) { el.classList.add('hidden'); return; }
+  const d = daily.getDaily();
+  if (!(state.report.puzzles || []).length) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
-  const n = d.done.length, total = d.keys.length;
-  const label = d.finishedToday ? "Review today's puzzles" : n ? `Continue (${n}/${total})` : 'Start';
+  const label = d.finishedToday ? 'Keep going' : d.n ? `Continue (${d.n}/${d.goal})` : 'Start';
   el.innerHTML = `<div class="daily-row">
       <div class="daily-main">
         <div class="daily-head"><h2>Daily 5</h2>${d.streak ? `<span class="streak">${FLAME}${d.streak}-day streak</span>` : ''}</div>
-        <div class="daily-dots" aria-label="${n} of ${total} done">${d.keys.map((k) => `<i class="${d.done.includes(k) ? 'on' : ''}"></i>`).join('')}</div>
-        <p class="small muted">${d.finishedToday ? 'Done for today. New puzzles tomorrow.' : 'Five puzzles from your own games: reviews that are due, then your biggest new mistakes.'}</p>
+        <div class="daily-dots" aria-label="${d.n} of ${d.goal} done">${Array.from({ length: d.goal }, (_, i) => `<i class="${i < d.n ? 'on' : ''}"></i>`).join('')}</div>
+        <p class="small muted">${d.finishedToday ? 'Done for today. Keep going in Up next if you like.' : 'Your first five puzzles each day from Up next count. New mistakes from your games come first.'}</p>
       </div>
       <button type="button" class="btn ${d.finishedToday ? 'secondary' : ''}" id="dailyGo">${label}</button>
     </div>`;
-  $('dailyGo').addEventListener('click', () => { pz.queue = 'daily'; openTab('puzzles'); setPzFilter(); });
+  $('dailyGo').addEventListener('click', () => { pz.queue = 'next'; openTab('puzzles'); setPzFilter(); });
 }
-daily.onDailyChange(() => { renderDailyCard(); if (pz.report) renderPzChips(pz.report); });
+daily.onDailyChange(() => { renderDailyCard(); renderPzDaily(); });
 
 /* ---------- progress over time (Overview) ---------- */
 const CLS_NAMES = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily' };
@@ -1174,9 +1167,8 @@ if (/[?&]dev\b/.test(location.search)) window.__cc = { pz, state, get both() { r
 const pkey = (p) => p.fen + '|' + p.best;
 function renderPuzzles(r) {
   pz.all = r.puzzles; pz.report = r; pz.session = new Map();
-  const dl = ensureDaily(r);
   if (pz.train === 'analysis') { renderPzChips(r); return; } // don't pull you off the analysis board
-  pz.queue = dl.keys.length && !dl.finishedToday ? 'daily' : 'next';
+  pz.queue = 'next';
   renderPzChips(r);
   setPzFilter();
 }
@@ -1192,6 +1184,12 @@ function updatePuzzles(r) {
 // Where a puzzle stood when this visit started (so solving one doesn't reshuffle the list under you)
 const pzState = (p) => pz.session.get(prog.puzzleKey(p)) ?? prog.stateOf(p);
 const pzOpen = (p) => pzState(p) !== 'solved';
+// Daily 5 progress beside the list switch: five dots, a flame once today's five are done
+function renderPzDaily() {
+  const d = daily.getDaily();
+  document.querySelectorAll('.pz-daily').forEach((el) => { el.innerHTML = `<span class="daily-dots sm" aria-hidden="true">${Array.from({ length: d.goal }, (_, i) => `<i class="${i < d.n ? 'on' : ''}"></i>`).join('')}</span>${d.finishedToday && d.streak ? `<span class="streak">${FLAME}${d.streak}</span>` : `<span>${d.n}/${d.goal} today</span>`}`;
+  el.title = d.finishedToday ? `Daily 5 done${d.streak ? ` · ${d.streak}-day streak` : ''}` : 'Daily 5: your first five puzzles today from Up next'; });
+}
 // Which puzzles: a three-way switch (up next / to review / solved) plus one theme dropdown
 function renderPzChips(r) {
   const open = r.puzzles.filter(pzOpen);
@@ -1200,10 +1198,9 @@ function renderPzChips(r) {
   const solved = r.puzzles.length - open.length;
   const q = pz.queue || 'next';
   const btn = (k, label, n) => `<button type="button" data-q="${k}" class="${q === k ? 'on' : ''}">${label}<small>${typeof n === 'number' ? n.toLocaleString() : n}</small></button>`;
-  const dl = ensureDaily(r);
-  const drillBtn = '';
-  $('pzQueue').innerHTML = drillBtn + (dl.keys.length ? btn('daily', 'Daily 5', `${dl.done.length}/${dl.keys.length}`) : '') + btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
-  $('pzThemes').classList.toggle('hidden', q === 'daily' || q === 'drills');
+  $('pzQueue').innerHTML = btn('next', 'Up next', open.length) + btn('review', 'Review', due || review.length) + btn('solved', 'Solved', solved);
+  $('pzThemes').classList.toggle('hidden', q === 'drills');
+  renderPzDaily();
   $('pzQueue').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pz.queue = b.dataset.q; setPzFilter(); pzmSheet(false); }));
   const pool = q === 'solved' ? r.puzzles.filter((p) => !pzOpen(p)) : q === 'review' ? review : open;
   const tags = {};
@@ -1246,10 +1243,6 @@ function pzFiltered() {
   if (q === 'analysis') return pz.anItem ? [pz.anItem] : [];
   if (q === 'drills') return pz.drillList || [];
   if (q === 'endgames') return pz.egList || [];
-  if (q === 'daily') {
-    const byKey = new Map(pz.all.map((p) => [prog.puzzleKey(p), p]));
-    return daily.getDaily().keys.map((k) => byKey.get(k)).filter(Boolean);
-  }
   const vs = verStore();
   const real = (p) => { const v = vs[prog.puzzleKey(p)]; return !v || v.ok !== false; };
   let list = q === 'solved' ? pz.all.filter((p) => !pzOpen(p)) : q === 'review' ? pz.all.filter((p) => ['due', 'later'].includes(pzState(p))) : pz.all.filter(pzOpen);
@@ -1279,7 +1272,7 @@ function pzRecord(p, result) {
   logPuzzle();
   if (result === 'missed' && !p.drill && !p.endgame) pz.session.set(k, 'later'); // missed: back of the list, even when it refreshes
   else if (!pz.session.has(k)) pz.session.set(k, prog.stateOf(p));
-  const d = daily.markDone(k); // before recording, so today's set still holds it
+  const d = !p.drill && !p.endgame && (pz.queue || 'next') === 'next' ? daily.markDone(k) : { completed: false }; // first five from Up next count
   prog.record(p, result);
   if (d.completed) setTimeout(() => {
     const f = $('pzFeedback'); if (!f) return;
@@ -2229,7 +2222,7 @@ function solved(p, msg, line) {
   pz.solvedMsg = `${msg} ${p.drill ? 'In your games' : 'In the game'} you played <b>${esc(p.played)}</b>${p.playedUci && line && line[0] && line[0].slice(0, 4) !== p.playedUci.slice(0, 4) ? ' <span class="redarrow">(red arrow)</span>' : ''}.`;
   updateScore();
   const hasNext = pz.idx < pz.list.length - 1;
-  if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">${pz.queue === 'daily' ? "That's today's five. Next puzzle continues with Up next." : 'That was the last puzzle in this set. Step through the line or keep playing.'}</span>`, 'ok'); showExplain(p); return; }
+  if (!hasNext) { pz.analyzing = true; setFeedback(`${pz.solvedMsg}<br><span class="small">That was the last puzzle in this set. Step through the line or keep playing.</span>`, 'ok'); showExplain(p); return; }
   // Stay on the puzzle: your game move shows as a red arrow; Forward (or your next move) continues the line
   pz.analyzing = false;
   enterAnalysis({ reply: false });
@@ -2438,7 +2431,7 @@ $('pzNext').addEventListener('click', () => {
   if (pz.missedNow && cur && (pz.queue === 'next' || pz.queue === 'review') && pz.idx < pz.list.length - 1) {
     pz.list.splice(pz.idx, 1); pz.list.push(cur); loadPuzzle(); return;
   }
-  if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); } else if (pz.queue === 'daily') { pz.queue = 'next'; setPzFilter(); }
+  if (pz.idx < pz.list.length - 1) { pz.idx++; loadPuzzle(); }
 });
 $('pzPrev').addEventListener('click', () => { if (pz.idx > 0) { pz.idx--; loadPuzzle(); } });
 /* ---------- phone puzzle screen: header, settings sheet, bottom toolbar ---------- */
@@ -2498,7 +2491,7 @@ function renderPzmTools() {
   const isEg = pz.list[pz.idx] && pz.list[pz.idx].endgame;
   $('pzmHint').classList.toggle('hidden', review && !isEg); $('pzmShow').classList.toggle('hidden', review);
   $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
-  $('pzmNext').disabled = pz.idx >= pz.list.length - 1 && pz.queue !== 'daily';
+  $('pzmNext').disabled = pz.idx >= pz.list.length - 1;
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
   if ($('pzmLabel')) $('pzmLabel').textContent = pz.queue === 'analysis' ? 'Analysis' : pz.queue === 'drills' ? 'Drills' : pz.queue === 'endgames' ? 'Endgames' : 'Puzzles';
   if (anOn()) { $('pzmHint').classList.add('hidden'); $('pzmShow').classList.add('hidden'); $('pzmCount').textContent = ''; }

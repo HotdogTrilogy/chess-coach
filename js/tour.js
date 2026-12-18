@@ -1,7 +1,7 @@
 // First visit: three quick tips that point at the tabs worth knowing. Shown once per device.
 const KEY = 'wsc-tour-done';
 const STEPS = [
-  { tab: 'puzzles', title: 'Puzzles from your own mistakes', body: 'Every puzzle comes from a position where you went wrong in a real game. Do the Daily 5 to keep a streak going, and missed ones come back for review.' },
+  { tab: 'puzzles', title: 'Puzzles from your own mistakes', body: 'Every puzzle comes from a position where you went wrong in a real game. Your first five each day count as your Daily 5 and keep a streak going. Missed ones come back at the end of the list.' },
   { tab: 'habits', title: 'Your habits', body: 'When you play your worst: time of day, long sittings, right after a loss, and how you use your clock. Most chess apps never show you this.' },
   { tab: 'openings', title: 'Openings and drills', body: 'See where your openings go wrong, then drill the exact moves you keep getting wrong until they stick.' },
 ];

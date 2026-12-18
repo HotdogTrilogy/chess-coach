@@ -1,4 +1,4 @@
-// Daily 5: five puzzles a day (due reviews first, then new mistakes) and a streak for finishing them.
+// Daily 5: the first five puzzles you finish from Up next each day, and a streak for doing five a day.
 // Kept in this browser and, when signed in, on the account (user metadata "daily") so every device shares it.
 
 const blank = () => ({ date: '', keys: [], done: [], streak: 0, best: 0, lastDone: '' });
@@ -37,25 +37,18 @@ export function useDailyAccount(userId, remote, save) {
 }
 export function useDailyGuest() { remoteSave = null; storeKey = 'wsc-daily'; loadLocal(); emit(); }
 
-// Today's set; pick(n) returns puzzle keys to add (best candidates first)
-export function ensureSet(validKeys, pick) {
+export const GOAL = 5;
+// A puzzle from Up next was finished (solved or not). The first five of the day count. Returns { completed } when that made five.
+export function markDone(key) {
   const t = today();
   if (st.date !== t) { st.date = t; st.keys = []; st.done = []; }
-  const before = st.keys.join();
-  st.keys = st.keys.filter((k) => validKeys.has(k) || st.done.includes(k));
-  if (st.keys.length < 5) for (const k of pick(10)) { if (st.keys.length >= 5) break; if (!st.keys.includes(k)) st.keys.push(k); }
-  if (st.keys.join() !== before) save();
-  return getDaily();
-}
-// A puzzle from today's set was attempted (solved or not). Returns { completed } when that finished the set.
-export function markDone(key) {
-  if (st.date !== today() || !st.keys.includes(key) || st.done.includes(key)) return { completed: false };
-  st.done.push(key);
+  if (st.done.includes(key) || st.done.length >= GOAL) return { completed: false };
+  st.done.push(key); st.keys = st.done.slice();
   let completed = false;
-  if (st.done.length >= st.keys.length && st.keys.length >= 1 && st.lastDone !== today()) {
+  if (st.done.length >= GOAL && st.lastDone !== t) {
     st.streak = st.lastDone === yesterday() ? st.streak + 1 : 1;
     st.best = Math.max(st.best || 0, st.streak);
-    st.lastDone = today();
+    st.lastDone = t;
     completed = true;
   }
   save();
@@ -64,5 +57,6 @@ export function markDone(key) {
 export function getDaily() {
   const t = today();
   const live = st.lastDone === t || st.lastDone === yesterday();
-  return { keys: st.date === t ? st.keys.slice() : [], done: st.date === t ? st.done.slice() : [], streak: live ? st.streak : 0, best: st.best || 0, finishedToday: st.lastDone === t };
+  const done = st.date === t ? st.done.slice(0, GOAL) : [];
+  return { done, n: done.length, goal: GOAL, streak: live ? st.streak : 0, best: st.best || 0, finishedToday: st.lastDone === t };
 }

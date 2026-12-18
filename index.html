@@ -647,6 +647,13 @@ cg-board square.mated { background: radial-gradient(circle, rgba(225, 40, 40, .9
 .daily-dots { display: flex; gap: 8px; margin: 10px 0 6px; }
 .daily-dots i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: var(--bg); }
 .daily-dots i.on { background: var(--accent); border-color: var(--accent); }
+.pz-daily { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pz-daily:empty { display: none; }
+.daily-dots.sm { gap: 3px; margin: 0; }
+.daily-dots.sm i { width: 8px; height: 8px; border-width: 1.5px; }
+.pz-daily .streak { font-size: 12px; }
+@media (max-width: 640px) { .pzd-only { display: none !important; } }
+body.pz-train .pz-daily { display: none; }
 .daily-done { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.08); font-size: 14px; }
 /* Progress chart */
 .prog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
@@ -951,7 +958,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
       <div class="card pzcard">
         <div class="pzm-head">
           <button type="button" class="pzm-icon" id="pzmBack" aria-label="Back to overview"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <div class="pzm-title"><b id="pzmLabel" style="font:inherit">Puzzles</b> <span id="pzmCount"></span></div>
+          <div class="pzm-title"><b id="pzmLabel" style="font:inherit">Puzzles</b> <span id="pzmCount"></span> <span class="pz-daily"></span></div>
           <button type="button" class="pzm-icon" id="pzmGear" aria-label="Puzzle settings" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         </div>
         <div class="pz-layout">
@@ -966,6 +973,7 @@ footer { margin-top: 30px; font-size: 12px; color: var(--muted); }
               <div class="pz-toprow">
                 <div class="pz-train-title" id="pzTrainTitle"></div>
                 <div class="seg small pzqueue" id="pzQueue" role="group" aria-label="Which puzzles"></div>
+                <span class="pz-daily pzd-only" id="pzDaily"></span>
                 <button type="button" class="navbtn pzmute" id="pzShare" aria-label="Share this puzzle" title="Share this puzzle with a friend"></button>
                 <button type="button" class="navbtn pzmute" id="pzMute" aria-pressed="false" aria-label="Mute sounds" title="Mute sounds"></button>
               </div>
@@ -1040,6 +1048,6 @@ setTimeout(function () {
   }
 }, 12000);
 </script>
-<script type="module" src="js/app.js?v=20261218121807"></script>
+<script type="module" src="js/app.js?v=20261218122437"></script>
 </body>
 </html>
