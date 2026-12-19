@@ -1,13 +1,13 @@
 // Account screens: create account, sign in, linked chess accounts, background downloads.
-import { openActivity } from './activity.js?v=20261218141701';
-import * as cloud from './cloud.js?v=20261218141701';
-import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261218141701';
-import { adoptRemote, setRemoteSave } from './board.js?v=20261218141701';
-import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261218141701';
-import { useDailyAccount, useDailyGuest } from './daily.js?v=20261218141701';
-import { useRatingAccount, useRatingGuest } from './prating.js?v=20261218141701';
-import { setRepRemote } from './rep.js?v=20261218141701';
-import { canInstall, installApp } from './install.js?v=20261218141701';
+import { openActivity } from './activity.js?v=20261218193514';
+import * as cloud from './cloud.js?v=20261218193514';
+import { setRemote, importRemote, uploadLocal } from './evalcache.js?v=20261218193514';
+import { adoptRemote, setRemoteSave } from './board.js?v=20261218193514';
+import { useAccount as usePzAccount, useGuest as usePzGuest } from './pzprogress.js?v=20261218193514';
+import { useDailyAccount, useDailyGuest } from './daily.js?v=20261218193514';
+import { useRatingAccount, useRatingGuest } from './prating.js?v=20261218193514';
+import { setRepRemote } from './rep.js?v=20261218193514';
+import { canInstall, installApp } from './install.js?v=20261218193514';
 
 const $ = (id) => document.getElementById(id);
 let H = null;          // hooks from app.js: { analyze(rows, names), rowsChanged(rows), show, esc }

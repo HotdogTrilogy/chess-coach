@@ -1,31 +1,31 @@
 window.__appBooted = true;
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Chessground } from 'https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.min.js';
-import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218141701';
-import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218141701';
-import { loadSaved, saveGames, forget } from './store.js?v=20261218141701';
-import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218141701';
-import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218141701';
-import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218141701';
-import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218141701';
-import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218141701';
-import { openBoardSettings } from './settings.js?v=20261218141701';
-import { openFeedback, openInbox } from './feedback.js?v=20261218141701';
-import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218141701';
-import { maybeStartTour } from './tour.js?v=20261218141701';
-import { haptic } from './haptics.js?v=20261218141701';
-import * as REP from './rep.js?v=20261218141701';
-import * as M from './motifs.js?v=20261218141701';
+import { Engine, EnginePool, parseGames, candidatePgns, pgnKey, filterByClass, analyseGame, buildReport as buildFullReport, TAGS, winPctWhite, lineToText, uciToSan } from './analyze.js?v=20261218193514';
+import { fetchChessCom, fetchLichess, downloadLinks, HttpError } from './fetchgames.js?v=20261218193514';
+import { loadSaved, saveGames, forget } from './store.js?v=20261218193514';
+import { parseHistory, buildHabits, rowsToRecords } from './habits.js?v=20261218193514';
+import { initAccounts, accountActive, analyzeAccount, coachPreview } from './account.js?v=20261218193514';
+import { coachStatus, coachAsk, logPuzzle, logGuest } from './cloud.js?v=20261218193514';
+import { getEvals, putEvals, gameKey, allSavedEvals } from './evalcache.js?v=20261218193514';
+import { loadLocal as loadBoardPrefs, cgOptions, onPrefsChange, playSound, soundForMove, getPrefs, update as updateBoardPrefs } from './board.js?v=20261218193514';
+import { openBoardSettings } from './settings.js?v=20261218193514';
+import { openFeedback, openInbox } from './feedback.js?v=20261218193514';
+import { shareLink, sharedFromUrl, openShared } from './sharepz.js?v=20261218193514';
+import { maybeStartTour } from './tour.js?v=20261218193514';
+import { haptic } from './haptics.js?v=20261218193514';
+import * as REP from './rep.js?v=20261218193514';
+import * as M from './motifs.js?v=20261218193514';
 const VER_KEY = 'wsc-pz-verified';
 let verCache = null;
-import { Annotator } from './annotate.js?v=20261218141701';
-import * as prog from './pzprogress.js?v=20261218141701';
-import * as daily from './daily.js?v=20261218141701';
-import * as PR from './prating.js?v=20261218141701';
-import * as EXT from './extpuzzles.js?v=20261218141701';
-import { initInstall, wireInstallButton } from './install.js?v=20261218141701';
-import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218141701';
-import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218141701';
+import { Annotator } from './annotate.js?v=20261218193514';
+import * as prog from './pzprogress.js?v=20261218193514';
+import * as daily from './daily.js?v=20261218193514';
+import * as PR from './prating.js?v=20261218193514';
+import * as EXT from './extpuzzles.js?v=20261218193514';
+import { initInstall, wireInstallButton } from './install.js?v=20261218193514';
+import { loadBook, bookInfo, onBookReady } from './book.js?v=20261218193514';
+import { connectLichess, finishLichessLogin, explorerConnected, explore, explorerSource, setExplorerSource, disconnectLichess } from './explorer.js?v=20261218193514';
 // Back from "Connect Lichess": finish it (this also clears the sign-in code from the address bar right away)
 finishLichessLogin().then((r) => {
   if (!r) return;
@@ -2591,6 +2591,7 @@ function egFinish(p, ok, msg) {
   // a failed try: a button to start the position over (the ◀ arrows still let you try another move from where it went wrong)
   setFeedback(ok ? msg : `${msg.replace(/ Press ◀ to try (another move|again)\./, '')}<div class="eg-retry"><button type="button" class="btn an-btn" id="egRetry">↻ Try again</button>${pz.egClock && pz.egClock.flagged ? '' : `<span class="small muted">or press ◀ to replay from the slip${first && pz.egClock && pz.egClock.on ? ' (no clock)' : ''}</span>`}</div>`, ok ? 'ok' : 'bad');
   if (!ok) $('egRetry').onclick = () => { pz.egKeepRecord = true; loadPuzzle(); };
+  renderPzmTools();
   showAt(pz.view); updateScore(); egClockRender();
 }
 /* ---------- endgame clock: optional time control for the endgame trainer ---------- */
@@ -2720,6 +2721,7 @@ $('pzmScrim').addEventListener('click', () => pzmSheet(false));
 })();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pzmScrim').classList.contains('on')) pzmSheet(false); });
 $('pzmBoard').addEventListener('click', () => { pzmSheet(false); openBoardSettings(); });
+$('pzmRetry').addEventListener('click', () => { const b = $('egRetry'); if (b) b.click(); else { pz.egKeepRecord = true; loadPuzzle(); } });
 [['pzmHint', 'pzHint'], ['pzmShow', 'pzShow'], ['pzmPrev', 'pzBack'], ['pzmFwd', 'pzFwd'], ['pzmNext', 'pzNext']].forEach(([a, b]) => $(a).addEventListener('click', () => $(b).click()));
 function renderPzmTools() {
   const review = pz.mode === 'review';
@@ -2728,7 +2730,10 @@ function renderPzmTools() {
   if (lay) lay.dataset.mtab = review ? (pz.mtab || 'info') : 'solve';
   $('pzmTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === (pz.mtab || 'info')));
   const isEg = pz.list[pz.idx] && pz.list[pz.idx].endgame;
-  $('pzmHint').classList.toggle('hidden', review && !isEg); $('pzmShow').classList.toggle('hidden', review);
+  // a failed endgame (slipped or out of time): Try again takes Hint's place (the message box is too short for its button)
+  const egFailed = !!(isEg && pz.egOver && !pz.egDone);
+  $('pzmHint').classList.toggle('hidden', (review && !isEg) || egFailed); $('pzmShow').classList.toggle('hidden', review);
+  $('pzmRetry').classList.toggle('hidden', !egFailed);
   $('pzmPrev').disabled = $('pzBack').disabled; $('pzmFwd').disabled = $('pzFwd').disabled;
   $('pzmNext').disabled = pz.idx >= pz.list.length - 1 && !(pzSrc.ext && (pz.queue || 'next') === 'next');
   $('pzmCount').textContent = pz.list.length ? `${(pz.idx + 1).toLocaleString()} / ${pz.list.length.toLocaleString()}` : '';
