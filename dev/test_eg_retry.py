@@ -1,5 +1,5 @@
 """Failed endgame on a phone: "Try again" shows in the bottom toolbar (in place of Hint) and starts the position over,
-for a slip and for running out of time. Run: python3 dev/test_eg_retry.py [width]"""
+for a slip and for running out of time. Run: python3 dev/test_eg_retry.py"""
 import asyncio, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from harness import start, load_games, move, OUT
@@ -38,4 +38,4 @@ async def main(w):
         await br.close(); await pw.stop()
     print('ALL PASSED' if ok else 'SOME FAILED')
 
-asyncio.run(main(int(sys.argv[1]) if len(sys.argv) > 1 else 393))
+asyncio.run(main(393))  # phone only: on desktop Try again sits in the message box
